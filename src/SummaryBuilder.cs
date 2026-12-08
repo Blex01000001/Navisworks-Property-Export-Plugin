@@ -1,4 +1,4 @@
-// 累計「類別 + 屬性」的出現次數與前 3 個範例值，供 summary.csv 使用。
+﻿// 累計「類別 + 屬性」的出現次數與前 3 個範例值，供 summary.csv 使用。
 // 分組鍵使用內部名稱（不受語系影響），顯示名稱取第一次看到的值。
 using System.Collections.Generic;
 

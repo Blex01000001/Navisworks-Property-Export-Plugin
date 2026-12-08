@@ -1,4 +1,4 @@
-// summary.csv 輸出：UTF-8 含 BOM（Excel 直接開啟不亂碼）。
+﻿// summary.csv 輸出：UTF-8 含 BOM（Excel 直接開啟不亂碼）。
 using System.Collections.Generic;
 using System.IO;
 using System.Text;

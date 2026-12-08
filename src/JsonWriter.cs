@@ -1,4 +1,4 @@
-// 自寫的串流式 JSON 輸出，不依賴 System.Web.Extensions。
+﻿// 自寫的串流式 JSON 輸出，不依賴 System.Web.Extensions。
 // 優點：不會把整份資料放進記憶體；NaN / Infinity 與控制字元由這裡統一處理。
 using System;
 using System.Collections.Generic;

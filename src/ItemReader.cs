@@ -1,4 +1,4 @@
-// 把一個 ModelItem 讀成 ItemRecord。唯讀。
+﻿// 把一個 ModelItem 讀成 ItemRecord。唯讀。
 // 任何單一欄位讀取失敗都只記錄在 Error，不中斷整個匯出。
 using System;
 using Autodesk.Navisworks.Api;

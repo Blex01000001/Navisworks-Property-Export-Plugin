@@ -1,4 +1,4 @@
-// 兩個簡單的 WinForms 視窗，全部用程式碼建立（沒有設計器檔案）。
+﻿// 兩個簡單的 WinForms 視窗，全部用程式碼建立（沒有設計器檔案）。
 // 注意：這個檔案刻意不引用 Autodesk.Navisworks.Api，避免 Application 名稱衝突。
 using System;
 using System.Drawing;

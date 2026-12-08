@@ -1,4 +1,4 @@
-// 匯出主流程：逐物件讀取 → 串流寫入 properties.json → 累計摘要 → 寫 summary.csv。
+﻿// 匯出主流程：逐物件讀取 → 串流寫入 properties.json → 累計摘要 → 寫 summary.csv。
 // 先寫到 .tmp 暫存檔，全部成功才換成正式檔名；取消或失敗時刪除暫存檔，不留殘缺檔案。
 // 完全沒有網路相關程式碼。
 using System;

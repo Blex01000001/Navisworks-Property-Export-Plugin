@@ -1,4 +1,4 @@
-// 把目前選取轉成要匯出的 ModelItem 清單。唯讀，不修改模型。
+﻿// 把目前選取轉成要匯出的 ModelItem 清單。唯讀，不修改模型。
 using System.Collections.Generic;
 using Autodesk.Navisworks.Api;
 

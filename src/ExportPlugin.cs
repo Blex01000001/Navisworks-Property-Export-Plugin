@@ -1,4 +1,4 @@
-// 外掛進入點：Add-ins 頁籤的「匯出屬性」按鈕。
+﻿// 外掛進入點：Add-ins 頁籤的「匯出屬性」按鈕。
 // 不可讓例外傳回 Navisworks：Execute() 最外層一定 try/catch。
 // 不修改模型：全程只讀取 Selection / ModelItem / 屬性。
 using System;

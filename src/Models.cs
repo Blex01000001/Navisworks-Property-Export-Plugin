@@ -1,4 +1,4 @@
-// 純資料類別：ItemReader 填入，JsonWriter / SummaryBuilder 讀取。
+﻿// 純資料類別：ItemReader 填入，JsonWriter / SummaryBuilder 讀取。
 // 不引用 Navisworks 命名空間，方便獨立檢查。
 // 注意：本專案相容 C# 5（csc.exe v4.0.30319），不可使用 $""、?.、nameof、運算式主體成員等語法。
 using System.Collections.Generic;

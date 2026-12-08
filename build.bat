@@ -45,14 +45,16 @@ if errorlevel 1 (
 echo.
 echo [OK] Built: %OUT_DIR%\%ASM_NAME%.dll
 
-if /i "%~1"=="install" (
-  set "DEST=%APPDATA%\%NAVIS_APPDATA_NAME%\Plugins\%ASM_NAME%"
-  if not exist "%DEST%" mkdir "%DEST%"
-  copy /y "%OUT_DIR%\%ASM_NAME%.dll" "%DEST%\" >nul
-  if errorlevel 1 (
-    echo [ERROR] Copy failed. Close Navisworks first ^(it locks the DLL^).
-    exit /b 1
-  )
-  echo [OK] Installed to: %DEST%
+if /i not "%~1"=="install" goto :done
+
+set "DEST=%APPDATA%\%NAVIS_APPDATA_NAME%\Plugins\%ASM_NAME%"
+if not exist "%DEST%" mkdir "%DEST%"
+copy /y "%OUT_DIR%\%ASM_NAME%.dll" "%DEST%\" >nul
+if errorlevel 1 (
+  echo [ERROR] Copy failed. Close Navisworks first - it locks the DLL.
+  exit /b 1
 )
+echo [OK] Installed to: %DEST%
+
+:done
 endlocal
