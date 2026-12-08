@@ -2,15 +2,13 @@
 rem ============================================================
 rem  Build NavisPropertyExport.dll with the csc.exe that ships with Windows.
 rem  Usage:  build.bat            compile only
-rem          build.bat install    compile, then copy to the per-user plugin folder
+rem          build.bat install    compile, then install as a per-user bundle (no admin needed)
 rem ============================================================
 setlocal
 
 rem ---------- EDIT THESE ----------
 rem Navisworks install folder (must contain Autodesk.Navisworks.Api.dll)
 set "NAVIS_DIR=C:\Program Files\Autodesk\Navisworks Manage 2023"
-rem Per-user plugin root: %APPDATA%\<this name>\Plugins\<PluginName>\<PluginName>.dll
-set "NAVIS_APPDATA_NAME=Autodesk Navisworks Manage 2023"
 rem C# 5 compiler that ships with .NET Framework 4.x
 set "CSC=C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 rem --------------------------------
@@ -47,14 +45,21 @@ echo [OK] Built: %OUT_DIR%\%ASM_NAME%.dll
 
 if /i not "%~1"=="install" goto :done
 
-set "DEST=%APPDATA%\%NAVIS_APPDATA_NAME%\Plugins\%ASM_NAME%"
+rem Per-user bundle: %APPDATA%\Autodesk\ApplicationPlugins\NavisPropertyExport.bundle
+set "BUNDLE=%APPDATA%\Autodesk\ApplicationPlugins\%ASM_NAME%.bundle"
+set "DEST=%BUNDLE%\Contents\v20"
 if not exist "%DEST%" mkdir "%DEST%"
+copy /y "%~dp0bundle\PackageContents.xml" "%BUNDLE%\" >nul
+if errorlevel 1 (
+  echo [ERROR] Copy of PackageContents.xml failed.
+  exit /b 1
+)
 copy /y "%OUT_DIR%\%ASM_NAME%.dll" "%DEST%\" >nul
 if errorlevel 1 (
   echo [ERROR] Copy failed. Close Navisworks first - it locks the DLL.
   exit /b 1
 )
-echo [OK] Installed to: %DEST%
+echo [OK] Installed bundle: %BUNDLE%
 
 :done
 endlocal
