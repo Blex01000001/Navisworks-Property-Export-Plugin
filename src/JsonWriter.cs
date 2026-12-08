@@ -55,7 +55,7 @@ namespace NavisPropertyExport
         {
             BeforeElement();
             WriteString(name);
-            _w.Write(CurrentInline() ? ": " : ": ");
+            _w.Write(": ");
             _afterName = true;
         }
 
