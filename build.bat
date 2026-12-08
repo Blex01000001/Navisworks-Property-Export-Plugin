@@ -8,9 +8,9 @@ setlocal
 
 rem ---------- EDIT THESE ----------
 rem Navisworks install folder (must contain Autodesk.Navisworks.Api.dll)
-set "NAVIS_DIR=C:\Program Files\Autodesk\Navisworks Simulate 2023"
+set "NAVIS_DIR=C:\Program Files\Autodesk\Navisworks Manage 2023"
 rem Per-user plugin root: %APPDATA%\<this name>\Plugins\<PluginName>\<PluginName>.dll
-set "NAVIS_APPDATA_NAME=Autodesk Navisworks Simulate 2023"
+set "NAVIS_APPDATA_NAME=Autodesk Navisworks Manage 2023"
 rem C# 5 compiler that ships with .NET Framework 4.x
 set "CSC=C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 rem --------------------------------
