@@ -216,11 +216,127 @@
         var differs = Math.abs(size[ax] - big) / Math.max(size[ax], big) > 0.25;
         var elongated = kind === "pipe" ? size[ax] / big >= 2 : true;
         if (equalOthers && differs && elongated) {
-          return { type: "cylinder", axis: ax, diameter: (o1 + o2) / 2, length: size[ax] };
+          var dirA = [0, 0, 0]; dirA[ax] = 1;
+          return { type: "cylinder", axis: ax, dir: dirA, diameter: (o1 + o2) / 2, length: size[ax] };
         }
       }
     }
     return { type: "box" };
+  }
+
+  // ------------------------------------------------------------
+  // 直管擬合：用屬性的 Length 與管徑（外徑，必要時加保溫）解出方向，含斜管。
+  //
+  // 圓柱（長 L、直徑 D、單位方向 d）的世界軸對齊外框，沿第 i 軸的邊長為
+  //     ext_i = L * |d_i| + D * sqrt(1 - d_i^2)
+  // 已知三邊長 (ext_x, ext_y, ext_z)、L、D，就能解出 |d|。外框看不出正負號，
+  // 所以再用「兩端點應接上同一 Pipeline 的相鄰管件」來挑出最可能的符號。
+  // ------------------------------------------------------------
+  function extent(t, L, D) { return L * t + D * Math.sqrt(Math.max(0, 1 - t * t)); }
+
+  function dirFromAngles(th, ph) {
+    return [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
+  }
+  function dirError(d, size, L, D) {
+    var e = 0;
+    for (var i = 0; i < 3; i++) { var r = extent(Math.abs(d[i]), L, D) - size[i]; e += r * r; }
+    return e;
+  }
+
+  // 回傳 { dir（各分量 >= 0）, rms } ；先判斷軸向對齊，否則在第一象限格點搜尋再細修
+  function solveDirection(size, L, D) {
+    var ax, best = null;
+    for (ax = 0; ax < 3; ax++) {
+      var d0 = [0, 0, 0]; d0[ax] = 1;
+      var e0 = dirError(d0, size, L, D);
+      if (!best || e0 < best.err) best = { dir: d0, err: e0, axis: ax };
+    }
+    var tol = Math.max(0.002, 0.01 * L);
+    if (Math.sqrt(best.err / 3) <= tol) return { dir: best.dir, rms: Math.sqrt(best.err / 3), axis: best.axis };
+
+    var th, ph, bt = 0, bp = 0, be = Infinity, step = Math.PI / 180;
+    for (th = 0; th <= Math.PI / 2 + 1e-9; th += step) {
+      for (ph = 0; ph <= Math.PI / 2 + 1e-9; ph += step) {
+        var e = dirError(dirFromAngles(th, ph), size, L, D);
+        if (e < be) { be = e; bt = th; bp = ph; }
+      }
+    }
+    var cth = bt, cph = bp, fine = step / 12;
+    for (th = cth - 1.5 * step; th <= cth + 1.5 * step; th += fine) {
+      for (ph = cph - 1.5 * step; ph <= cph + 1.5 * step; ph += fine) {
+        var t2 = Math.min(Math.PI / 2, Math.max(0, th)), p2 = Math.min(Math.PI / 2, Math.max(0, ph));
+        var e2 = dirError(dirFromAngles(t2, p2), size, L, D);
+        if (e2 < be) { be = e2; bt = t2; bp = p2; }
+      }
+    }
+    return { dir: dirFromAngles(bt, bp), rms: Math.sqrt(be / 3), axis: -1 };
+  }
+
+  function distPointBox(p, o) {
+    var s = 0;
+    for (var i = 0; i < 3; i++) {
+      var v = p[i] < o.bmin[i] ? o.bmin[i] - p[i] : (p[i] > o.bmax[i] ? p[i] - o.bmax[i] : 0);
+      s += v * v;
+    }
+    return Math.sqrt(s);
+  }
+
+  // 對斜管挑符號：非零分量的所有正負組合（第一個非零分量固定為正，整體反向等價）
+  function resolveSigns(o, dir, L, neighbors) {
+    var nz = [], i;
+    for (i = 0; i < 3; i++) if (dir[i] > 0.03) nz.push(i);
+    var combos = [], n = 1 << (nz.length - 1);
+    for (var m = 0; m < n; m++) {
+      var d = [0, 0, 0];
+      for (i = 0; i < nz.length; i++) {
+        var sign = (i === 0) ? 1 : (((m >> (i - 1)) & 1) ? -1 : 1);
+        d[nz[i]] = sign * dir[nz[i]];
+      }
+      combos.push(d);
+    }
+    var scored = combos.map(function (d) {
+      var a = [o.center[0] + d[0] * L / 2, o.center[1] + d[1] * L / 2, o.center[2] + d[2] * L / 2];
+      var b = [o.center[0] - d[0] * L / 2, o.center[1] - d[1] * L / 2, o.center[2] - d[2] * L / 2];
+      var da = Infinity, db = Infinity;
+      neighbors.forEach(function (q) {
+        if (q === o) return;
+        da = Math.min(da, distPointBox(a, q)); db = Math.min(db, distPointBox(b, q));
+      });
+      return { dir: d, score: (isFinite(da) ? da : L) + (isFinite(db) ? db : L) };
+    });
+    scored.sort(function (x, y) { return x.score - y.score; });
+    var gap = scored.length > 1 ? scored[1].score - scored[0].score : Infinity;
+    return { dir: scored[0].dir, score: scored[0].score, ambiguous: gap < Math.max(0.02, 0.1 * L) };
+  }
+
+  // 直管：回傳新的 primitive；失敗回傳 null（呼叫端退回外框擬合）
+  function fitPipe(o, neighbors) {
+    var sp = o.sp;
+    var L = parseLengthM(sp.Length != null ? sp.Length : sp["Cut length"]);
+    var npd = parseNpd(sp.NPD);
+    var od = npd ? npsToOdM(npd.mainIn) : null;
+    if (!L || L <= 0) return null;
+    var ins = parseLengthM(sp["Insulation Thickness"]) || 0;
+    var cands = [];
+    if (od) { cands.push(od); if (ins > 0) cands.push(od + 2 * ins); }
+    // 沒有管徑時退而求其次：用外框最短邊
+    if (!cands.length) cands.push(Math.min(o.size[0], o.size[1], o.size[2]));
+
+    var best = null;
+    cands.forEach(function (D) {
+      var r = solveDirection(o.size, L, D);
+      if (!best || r.rms < best.rms) best = { rms: r.rms, dir: r.dir, axis: r.axis, D: D };
+    });
+    if (!best || best.rms > Math.max(0.01, 0.03 * L)) return null;   // 外框與屬性對不上 -> 不硬畫
+
+    var dir = best.dir, ambiguous = false, score = 0;
+    if (best.axis < 0) {
+      var rs = resolveSigns(o, dir, L, neighbors);
+      dir = rs.dir; ambiguous = rs.ambiguous; score = rs.score;
+    }
+    return { type: "cylinder", axis: best.axis, dir: dir, diameter: best.D, length: L,
+             diagonal: best.axis < 0, ambiguous: ambiguous, fitError: best.rms, connectGap: score,
+             insulated: !!(ins > 0 && od && Math.abs(best.D - od) > 1e-9) };
   }
 
   // ============================================================
@@ -252,10 +368,33 @@
     });
     if (!items.length) return null;
 
+    // 直管第二輪：用 Length + 管徑 重新擬合（含斜管）。相鄰物件 = 同 Pipeline 的直管／管件／閥門
+    var byLine = {}, all = [];
+    items.forEach(function (o) {
+      if (o.kind === "pipe" || o.kind === "fitting" || o.kind === "valve") {
+        all.push(o);
+        var key = o.sp.Pipeline || "";
+        (byLine[key] = byLine[key] || []).push(o);
+      }
+    });
+    var stat = { pipes: 0, diagonal: 0, ambiguous: 0, failed: 0 };
+    items.forEach(function (o) {
+      if (o.kind !== "pipe") return;
+      stat.pipes++;
+      var nb = (o.sp.Pipeline && byLine[o.sp.Pipeline]) ? byLine[o.sp.Pipeline] : all;
+      var fit = fitPipe(o, nb);
+      if (fit) {
+        o.prim = fit;
+        if (fit.diagonal) { stat.diagonal++; if (fit.ambiguous) stat.ambiguous++; }
+      } else if (o.prim.type !== "cylinder") {
+        stat.failed++;
+      }
+    });
+
     var center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
     items.forEach(function (o) { o.faces = makeFaces(o, center); });
     var radius = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1;
-    return { items: items, center: center, radius: radius, scale: scale, skippedNoBox: skippedNoBox,
+    return { items: items, center: center, radius: radius, scale: scale, skippedNoBox: skippedNoBox, pipeStat: stat,
              meta: data.meta, total: data.items.length };
   }
 
@@ -265,24 +404,28 @@
     var lo = [o.bmin[0] - c[0], o.bmin[1] - c[1], o.bmin[2] - c[2]];
     var hi = [o.bmax[0] - c[0], o.bmax[1] - c[1], o.bmax[2] - c[2]];
     if (o.prim.type === "cylinder") {
-      var ax = o.prim.axis, a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
+      var d = o.prim.dir, L2 = o.prim.length / 2, r = o.prim.diameter / 2, N = 12, k;
       var cc = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
-      var r = o.prim.diameter / 2, N = 12, ring0 = [], ring1 = [], k;
+      // 垂直於 d 的兩個單位向量 u, v
+      var ref = Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+      var u = norm(cross(d, ref)), v = cross(d, u);
+      var ring0 = [], ring1 = [];
       for (k = 0; k < N; k++) {
-        var t = (k / N) * Math.PI * 2, u = Math.cos(t) * r, v = Math.sin(t) * r;
-        var p0 = [0, 0, 0], p1 = [0, 0, 0];
-        p0[ax] = lo[ax]; p1[ax] = hi[ax];
-        p0[a1] = p1[a1] = cc[a1] + u; p0[a2] = p1[a2] = cc[a2] + v;
-        ring0.push(p0); ring1.push(p1);
+        var t = (k / N) * Math.PI * 2, ct = Math.cos(t) * r, st = Math.sin(t) * r, q0 = [0, 0, 0], q1 = [0, 0, 0];
+        for (var m = 0; m < 3; m++) {
+          var off = ct * u[m] + st * v[m];
+          q0[m] = cc[m] - d[m] * L2 + off;
+          q1[m] = cc[m] + d[m] * L2 + off;
+        }
+        ring0.push(q0); ring1.push(q1);
       }
       for (k = 0; k < N; k++) {
         var k2 = (k + 1) % N, tm = ((k + 0.5) / N) * Math.PI * 2, nn = [0, 0, 0];
-        nn[a1] = Math.cos(tm); nn[a2] = Math.sin(tm);
+        for (var w = 0; w < 3; w++) nn[w] = Math.cos(tm) * u[w] + Math.sin(tm) * v[w];
         faces.push({ pts: [ring0[k], ring0[k2], ring1[k2], ring1[k]], n: nn, obj: o });
       }
-      var nlo = [0, 0, 0], nhi = [0, 0, 0]; nlo[ax] = -1; nhi[ax] = 1;
-      faces.push({ pts: ring0.slice(), n: nlo, obj: o });
-      faces.push({ pts: ring1.slice(), n: nhi, obj: o });
+      faces.push({ pts: ring0.slice(), n: [-d[0], -d[1], -d[2]], obj: o });
+      faces.push({ pts: ring1.slice(), n: [d[0], d[1], d[2]], obj: o });
       return faces;
     }
     var P = function (x, y, z) { return [x ? hi[0] : lo[0], y ? hi[1] : lo[1], z ? hi[2] : lo[2]]; };
@@ -480,11 +623,28 @@
       locationM: loc,
       boundingBoxM: { min: o.bmin, max: o.bmax, size: o.size },
       primitive: o.prim.type === "cylinder"
-        ? { type: "cylinder", axis: "XYZ".charAt(o.prim.axis), diameterM: o.prim.diameter, lengthM: o.prim.length }
+        ? cylinderParams(o)
         : { type: "box", sizeM: o.size },
       path: o.src.path
     };
     return p;
+  }
+
+  function cylinderParams(o) {
+    var d = o.prim.dir, L2 = o.prim.length / 2, c = o.center;
+    var r = {
+      type: "cylinder",
+      axis: o.prim.axis >= 0 ? "XYZ".charAt(o.prim.axis) : "diagonal",
+      directionUnit: d,
+      centerM: c,
+      startM: [c[0] - d[0] * L2, c[1] - d[1] * L2, c[2] - d[2] * L2],
+      endM: [c[0] + d[0] * L2, c[1] + d[1] * L2, c[2] + d[2] * L2],
+      diameterM: o.prim.diameter,
+      lengthM: o.prim.length
+    };
+    if (o.prim.diagonal) { r.directionSignAmbiguous = o.prim.ambiguous; r.fitErrorM = o.prim.fitError; }
+    if (o.prim.insulated) r.includesInsulation = true;
+    return r;
   }
 
   function showInfo(o) {
@@ -495,7 +655,11 @@
     var h = "<p><span class='tag' style='border-color:rgb(" + k.color.join(",") + ")'>" + esc(k.label) + "</span> <b>" + esc(o.src.displayName) + "</b></p>";
     h += "<table>";
     h += "<tr><td>擬合形狀</td><td>" + (p.primitive.type === "cylinder"
-      ? "圓柱，軸向 " + p.primitive.axis + "，直徑 " + fmt(p.primitive.diameterM * 1000, 1) + " mm，長 " + fmt(p.primitive.lengthM, 3) + " m"
+      ? (o.prim.diagonal
+          ? "斜圓柱，方向 (" + o.prim.dir.map(function (v) { return fmt(v, 3); }).join(", ") + ")，與水平面夾 " + fmt(Math.asin(Math.abs(o.prim.dir[2])) * 180 / Math.PI, 1) + "°"
+            + (o.prim.ambiguous ? "，<b>正負號不確定</b>（外框無法分辨）" : "") + "，"
+          : "圓柱，軸向 " + p.primitive.axis + "，")
+        + "直徑 " + fmt(p.primitive.diameterM * 1000, 1) + " mm" + (o.prim.insulated ? "（含保溫）" : "") + "，長 " + fmt(p.primitive.lengthM, 3) + " m"
       : "方塊 " + o.size.map(function (v) { return fmt(v, 3); }).join(" × ") + " m") + "</td></tr>";
     if (p.nps) h += "<tr><td>管徑 NPD</td><td>" + esc(o.sp.NPD) + (p.nps.outerDiameterM ? "（外徑約 " + fmt(p.nps.outerDiameterM * 1000, 1) + " mm）" : "") + "</td></tr>";
     if (p.lengthM != null) h += "<tr><td>長度（屬性）</td><td>" + fmt(p.lengthM, 3) + " m</td></tr>";
@@ -563,7 +727,9 @@
     var counts = {}; scene.items.forEach(function (o) { counts[o.kind] = (counts[o.kind] || 0) + 1; });
     var cyl = scene.items.filter(function (o) { return o.prim.type === "cylinder"; }).length;
     document.getElementById("stats").innerHTML =
-      esc(name) + "<br>物件 " + scene.items.length + "（圓柱 " + cyl + "、方塊 " + (scene.items.length - cyl) + "）<br>單位：" +
+      esc(name) + "<br>物件 " + scene.items.length + "（圓柱 " + cyl + "、方塊 " + (scene.items.length - cyl) + "）" +
+      "<br>直管 " + scene.pipeStat.pipes + "：斜管 " + scene.pipeStat.diagonal + "（符號不確定 " + scene.pipeStat.ambiguous + "）、擬合失敗 " + scene.pipeStat.failed +
+      "<br>單位：" +
       esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
     buildKindList();
     fitView();
