@@ -84,7 +84,14 @@
       <option value="96">極高（96）</option>
     </select></div>
   <h2>操作</h2>
-  <p class="hint">左鍵拖曳：旋轉　Shift＋拖曳／右鍵：平移　滾輪：縮放　點選物件：看屬性　雙擊：聚焦</p>
+  <p class="hint">左鍵拖曳：旋轉　Shift＋拖曳／右鍵：平移　滾輪：縮放　點選物件：看屬性　雙擊：聚焦並設為軸心；軸心可在下方設定</p>
+  <div class="row"><label>旋轉軸心 <select id="pivot">
+      <option value="fixed">固定（目前位置）</option>
+      <option value="follow">點選物件時設為軸心</option>
+    </select></label></div>
+  <div class="row"><button id="pivotSel" disabled>以選取物件為軸心</button>
+  <button id="pivotCenter" disabled>軸心回場景中心</button></div>
+  <div class="row"><label><input type="checkbox" id="pivotMark" checked> 顯示軸心十字（拖曳時）</label></div>
   <div class="row"><button id="reset" disabled>重設視角</button>
   <button id="export" disabled>匯出重建參數</button></div>
 </aside>
@@ -1024,6 +1031,11 @@
       ctx.stroke();
       drawn.push(e);
     }
+    if (drag && !drag.pan && document.getElementById("pivotMark").checked) {   // 旋轉中顯示軸心（畫面中心）
+      ctx.strokeStyle = "#e53935"; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(W / 2 - 10, H / 2); ctx.lineTo(W / 2 + 10, H / 2);
+      ctx.moveTo(W / 2, H / 2 - 10); ctx.lineTo(W / 2, H / 2 + 10); ctx.stroke();
+    }
     document.getElementById("status").textContent =
       "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　繪製面數 " + list.length;
   }
@@ -1091,9 +1103,25 @@
     for (var i = drawn.length - 1; i >= 0; i--) {   // drawn 由遠到近，從近的開始找
       if (inPoly(x, y, drawn[i].pts)) { hit = drawn[i].f.obj; break; }
     }
-    if (!quiet || hit) { selected = hit; showInfo(hit); requestDraw(); }
+    if (!quiet || hit) {
+      selected = hit; showInfo(hit);
+      if (hit && document.getElementById("pivot").value === "follow") setPivot(hit);
+      document.getElementById("pivotSel").disabled = !hit;
+      requestDraw();
+    }
     return hit;
   }
+
+  // 旋轉軸心 = cam.target；只改軸心、不改距離與角度（畫面會平移到讓該點在中心）
+  function setPivot(o) {
+    cam.target = [o.center[0] - scene.center[0], o.center[1] - scene.center[1], o.center[2] - scene.center[2]];
+  }
+  document.getElementById("pivotSel").addEventListener("click", function () {
+    if (selected) { setPivot(selected); requestDraw(); }
+  });
+  document.getElementById("pivotCenter").addEventListener("click", function () {
+    if (scene) { cam.target = [0, 0, 0]; requestDraw(); }
+  });
 
   // ============================================================
   // 6. 右側資訊面板與重建參數
@@ -1252,6 +1280,7 @@
     requestDraw();
   });
   document.getElementById("reset").addEventListener("click", fitView);
+  document.getElementById("pivotCenter").disabled = false;
 
   // 匯出「重建參數」：每個物件一筆，單位全部轉成公尺／公斤，之後可直接餵給網頁畫布
   document.getElementById("export").addEventListener("click", function () {
