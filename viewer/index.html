@@ -517,6 +517,9 @@
 
   // 彎頭：成功回傳 primitive，否則 null（呼叫端沿用外框方塊）。
   // 接口 = 相鄰直管端點，或相鄰法蘭／異徑管等零件的端面中心。
+  // 保溫厚度（m）；管件的外框含保溫，所以擬合直徑 = NPD 外徑 + 2×保溫
+  function insOf(sp) { return parseLengthM(sp["Insulation Thickness"]) || 0; }
+
   function fitElbow(o, pipes, others) {
     var theta0 = elbowTheta(o);
     if (theta0 == null) return null;
@@ -531,6 +534,8 @@
     ports.forEach(function (x) { if (D == null && x.dia) D = x.dia; });
     if (D == null) { var np = npdPair(o.sp); D = np ? odOfNps(np.a) : null; }
     if (D == null) return null;
+    var insE = insOf(o.sp), npE = npdPair(o.sp);
+    if (insE > 0 && npE) D = odOfNps(npE.a) + 2 * insE;   // 外框含保溫
     if (ports.length >= 2) {
       var g = elbowFromPorts(ports[0].P, ports[0].d, ports[1].P, ports[1].d);
       if (g) return { type: "elbow", geom: g, diameter: D, source: "two", fitError: 0 };
@@ -580,7 +585,8 @@
     var np = npdPair(o.sp);
     if (!np || np.a === np.b) return null;
     var big = Math.max(np.a, np.b), small = Math.min(np.a, np.b);
-    var Dbig = odOfNps(big), Dsm = odOfNps(small);
+    var insR = insOf(o.sp);
+    var Dbig = odOfNps(big) + 2 * insR, Dsm = odOfNps(small) + 2 * insR;
     var cands = [], ax;
     for (ax = 0; ax < 3; ax++) {
       var err = (Math.abs(o.size[(ax + 1) % 3] - Dbig) + Math.abs(o.size[(ax + 2) % 3] - Dbig)) / Dbig;
@@ -724,7 +730,8 @@
   function fitTee(o, pipes, others) {
     var np = npdPair(o.sp);
     if (!np) return null;
-    var Drun = odOfNps(np.a), Dbr = odOfNps(np.b);
+    var insT = insOf(o.sp);
+    var Drun = odOfNps(np.a) + 2 * insT, Dbr = odOfNps(np.b) + 2 * insT;
     var ports = pipePortsAny(o, pipes, 0.03).concat(neighborPorts(o, others));
     if (!ports.length) return null;
     var best = null, ra, ba, sg;
@@ -882,8 +889,20 @@
     return faces;
   }
 
+  // 有保溫的管件：內層實心（半徑減保溫厚度）＋外層半透明殼；太細的部件（閥桿等）維持實心
+  function loftI(P0, P1, r0, r1, o, c, axisDir) {
+    var ins = o.ins || 0;
+    if (ins <= 0 || r0 - ins < 0.004 || r1 - ins < 0.004) return loftFaces(P0, P1, r0, r1, o, c, axisDir);
+    var inner = loftFaces(P0, P1, r0 - ins, r1 - ins, o, c, axisDir);
+    if (!document.getElementById("insul").checked) return inner;
+    var shell = loftFaces(P0, P1, r0, r1, o, c, axisDir);
+    shell.forEach(function (f) { f.alpha = 0.28; });
+    return inner.concat(shell);
+  }
+
   function makeFaces(o, c) {
     var faces = [];
+    o.ins = (o.kind === "fitting" || o.kind === "valve") ? insOf(o.sp) : 0;
     var lo = [o.bmin[0] - c[0], o.bmin[1] - c[1], o.bmin[2] - c[2]];
     var hi = [o.bmax[0] - c[0], o.bmax[1] - c[1], o.bmax[2] - c[2]];
     if (o.prim.type === "cylinder") {
@@ -899,55 +918,77 @@
         shell.forEach(function (f) { f.alpha = 0.28; });
         return inner.concat(shell);
       }
-      return loftFaces([ce[0] - d[0] * L2, ce[1] - d[1] * L2, ce[2] - d[2] * L2],
-                       [ce[0] + d[0] * L2, ce[1] + d[1] * L2, ce[2] + d[2] * L2], r, r, o, c);
+      return loftI(P0c, P1c, r, r, o, c);
     }
     if (o.prim.type === "reducer") {
-      return loftFaces(o.prim.start, o.prim.end, o.prim.r0, o.prim.r1, o, c, o.prim.axisDir);
+      return loftI(o.prim.start, o.prim.end, o.prim.r0, o.prim.r1, o, c, o.prim.axisDir);
     }
     if (o.prim.type === "composite") {
       var all2 = [];
       o.prim.parts.forEach(function (pt) {
         // 沿各自端點方向掃出；方向由端點差決定，零長度的部件略過
-        if (dist3(pt.start, pt.end) > 1e-6) all2 = all2.concat(loftFaces(pt.start, pt.end, pt.r0, pt.r1, o, c));
+        if (dist3(pt.start, pt.end) > 1e-6) all2 = all2.concat(loftI(pt.start, pt.end, pt.r0, pt.r1, o, c));
       });
       return all2;
     }
     if (o.prim.type === "tee") {
       var tr = o.prim.run, tb = o.prim.branch;
-      return loftFaces(tr.start, tr.end, tr.diameter / 2, tr.diameter / 2, o, c)
-        .concat(loftFaces(tb.start, tb.end, tb.diameter / 2, tb.diameter / 2, o, c));
+      return loftI(tr.start, tr.end, tr.diameter / 2, tr.diameter / 2, o, c)
+        .concat(loftI(tb.start, tb.end, tb.diameter / 2, tb.diameter / 2, o, c));
     }
     if (o.prim.type === "elbow") {
-      var g = o.prim.geom, rr = o.prim.diameter / 2, M = Math.max(4, Math.ceil(g.theta / (2 * Math.PI / SEG))), NR = SEG, mi, qi;
-      var rings = [];
-      for (mi = 0; mi <= M; mi++) {
-        var phi = g.theta * mi / M, cp = elbowPoint(g, phi), ip = elbowInPlane(g, phi), ring = [];
-        for (qi = 0; qi < NR; qi++) {
-          var al = 2 * Math.PI * qi / NR, pt = [0, 0, 0];
-          for (var kk = 0; kk < 3; kk++) pt[kk] = cp[kk] - c[kk] + rr * (Math.cos(al) * ip[kk] + Math.sin(al) * g.bn[kk]);
-          ring.push(pt);
+      var g = o.prim.geom, M = Math.max(4, Math.ceil(g.theta / (2 * Math.PI / SEG))), NR = SEG;
+      var sweep = function (rr) {
+        var out = [], rings = [], mi, qi;
+        for (mi = 0; mi <= M; mi++) {
+          var phi = g.theta * mi / M, cp = elbowPoint(g, phi), ip = elbowInPlane(g, phi), ring = [];
+          for (qi = 0; qi < NR; qi++) {
+            var al = 2 * Math.PI * qi / NR, pt = [0, 0, 0];
+            for (var kk = 0; kk < 3; kk++) pt[kk] = cp[kk] - c[kk] + rr * (Math.cos(al) * ip[kk] + Math.sin(al) * g.bn[kk]);
+            ring.push(pt);
+          }
+          rings.push(ring);
         }
-        rings.push(ring);
-      }
-      for (mi = 0; mi < M; mi++) {
-        var ipm = elbowInPlane(g, g.theta * (mi + 0.5) / M);
-        for (qi = 0; qi < NR; qi++) {
-          var q2 = (qi + 1) % NR, am = 2 * Math.PI * (qi + 0.5) / NR, nrm = [0, 0, 0];
-          for (var k3 = 0; k3 < 3; k3++) nrm[k3] = Math.cos(am) * ipm[k3] + Math.sin(am) * g.bn[k3];
-          faces.push({ pts: [rings[mi][qi], rings[mi][q2], rings[mi + 1][q2], rings[mi + 1][qi]], n: nrm, obj: o, smooth: true });
+        for (mi = 0; mi < M; mi++) {
+          var ipm = elbowInPlane(g, g.theta * (mi + 0.5) / M);
+          for (qi = 0; qi < NR; qi++) {
+            var q2 = (qi + 1) % NR, am = 2 * Math.PI * (qi + 0.5) / NR, nrm = [0, 0, 0];
+            for (var k3 = 0; k3 < 3; k3++) nrm[k3] = Math.cos(am) * ipm[k3] + Math.sin(am) * g.bn[k3];
+            out.push({ pts: [rings[mi][qi], rings[mi][q2], rings[mi + 1][q2], rings[mi + 1][qi]], n: nrm, obj: o, smooth: true });
+          }
         }
+        return out;
+      };
+      var rOut = o.prim.diameter / 2;
+      if (o.ins > 0 && rOut - o.ins > 0.004) {
+        var innerE = sweep(rOut - o.ins);
+        if (!document.getElementById("insul").checked) return innerE;
+        var shellE = sweep(rOut);
+        shellE.forEach(function (f) { f.alpha = 0.28; });
+        return innerE.concat(shellE);
       }
-      return faces;
+      return sweep(rOut);
     }
-    var P = function (x, y, z) { return [x ? hi[0] : lo[0], y ? hi[1] : lo[1], z ? hi[2] : lo[2]]; };
-    faces.push({ pts: [P(0,0,0), P(0,1,0), P(0,1,1), P(0,0,1)], n: [-1, 0, 0], obj: o });
-    faces.push({ pts: [P(1,0,0), P(1,0,1), P(1,1,1), P(1,1,0)], n: [1, 0, 0], obj: o });
-    faces.push({ pts: [P(0,0,0), P(0,0,1), P(1,0,1), P(1,0,0)], n: [0, -1, 0], obj: o });
-    faces.push({ pts: [P(0,1,0), P(1,1,0), P(1,1,1), P(0,1,1)], n: [0, 1, 0], obj: o });
-    faces.push({ pts: [P(0,0,0), P(1,0,0), P(1,1,0), P(0,1,0)], n: [0, 0, -1], obj: o });
-    faces.push({ pts: [P(0,0,1), P(0,1,1), P(1,1,1), P(1,0,1)], n: [0, 0, 1], obj: o });
-    return faces;
+    var boxFaces = function (lo, hi) {
+      var P = function (x, y, z) { return [x ? hi[0] : lo[0], y ? hi[1] : lo[1], z ? hi[2] : lo[2]]; };
+      return [
+        { pts: [P(0,0,0), P(0,1,0), P(0,1,1), P(0,0,1)], n: [-1, 0, 0], obj: o },
+        { pts: [P(1,0,0), P(1,0,1), P(1,1,1), P(1,1,0)], n: [1, 0, 0], obj: o },
+        { pts: [P(0,0,0), P(0,0,1), P(1,0,1), P(1,0,0)], n: [0, -1, 0], obj: o },
+        { pts: [P(0,1,0), P(1,1,0), P(1,1,1), P(0,1,1)], n: [0, 1, 0], obj: o },
+        { pts: [P(0,0,0), P(1,0,0), P(1,1,0), P(0,1,0)], n: [0, 0, -1], obj: o },
+        { pts: [P(0,0,1), P(0,1,1), P(1,1,1), P(1,0,1)], n: [0, 0, 1], obj: o }];
+    };
+    // 擬合不出的管件若有保溫：外框是保溫外緣，內縮保溫厚度畫實心方塊，外層半透明
+    if (o.ins > 0 && o.size[0] > 2 * o.ins + 0.01 && o.size[1] > 2 * o.ins + 0.01 && o.size[2] > 2 * o.ins + 0.01) {
+      var ilo = [lo[0] + o.ins, lo[1] + o.ins, lo[2] + o.ins], ihi = [hi[0] - o.ins, hi[1] - o.ins, hi[2] - o.ins];
+      var innerB = boxFaces(ilo, ihi);
+      if (!document.getElementById("insul").checked) return innerB;
+      var shellB = boxFaces(lo, hi);
+      shellB.forEach(function (f) { f.alpha = 0.28; });
+      return innerB.concat(shellB);
+    }
+    return boxFaces(lo, hi);
   }
 
   // ============================================================
