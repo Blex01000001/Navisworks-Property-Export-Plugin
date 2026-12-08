@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>屬性粗略重建檢視器</title>
+<!--
+  離線單檔：不載入任何外部資源（無 CDN、無字型、無網路請求）。
+  資料只在瀏覽器記憶體內處理，用「選擇檔案」或拖放載入 properties.json。
+-->
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --text: #1d2330; --muted: #667085;
+    --line: #d9dde5; --accent: #2563eb; --canvas: #eef0f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14171c; --panel: #1d2128; --text: #e6e9ef; --muted: #98a2b3;
+      --line: #2e3540; --accent: #6ea0ff; --canvas: #10131a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14171c; --panel: #1d2128; --text: #e6e9ef; --muted: #98a2b3;
+    --line: #2e3540; --accent: #6ea0ff; --canvas: #10131a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, "Segoe UI", "Microsoft JhengHei", sans-serif;
+    display: grid; grid-template-columns: 260px 1fr 320px; grid-template-rows: 100%;
+  }
+  aside { background: var(--panel); border-color: var(--line); border-style: solid; border-width: 0 1px 0 0; padding: 16px; overflow-y: auto; }
+  aside.right { border-width: 0 0 0 1px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  h2 { font-size: 12px; margin: 18px 0 6px; color: var(--muted); letter-spacing: .04em; }
+  p.hint { color: var(--muted); margin: 4px 0 12px; font-size: 12px; }
+  button, .btn {
+    font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 10px; cursor: pointer; display: inline-block;
+  }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; margin-left: auto; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .row .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; border: 1px solid rgba(0,0,0,.25); }
+  label { cursor: pointer; }
+  main { position: relative; background: var(--canvas); min-width: 0; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  #drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+          text-align: center; color: var(--muted); pointer-events: none; padding: 24px; }
+  #drop.hidden { display: none; }
+  #status { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  td { border-top: 1px solid var(--line); padding: 3px 4px; vertical-align: top; word-break: break-word; }
+  td:first-child { color: var(--muted); width: 42%; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); font-size: 12px; }
+  @media (max-width: 900px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; height: auto; }
+    aside, aside.right { border-width: 1px 0; }
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <h1>屬性粗略重建檢視器</h1>
+  <p class="hint">載入 Navisworks 外掛匯出的 properties.json，用外框與屬性畫出粗略 3D 模型。離線執行，資料不會離開這個瀏覽器分頁。</p>
+  <label class="btn primary" for="file">選擇 properties.json</label>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <h2>統計</h2>
+  <div id="stats" class="hint">尚未載入</div>
+  <h2>顯示</h2>
+  <div id="kinds"></div>
+  <div class="row"><label><input type="checkbox" id="wire"> 只畫線框</label></div>
+  <div class="row"><label><input type="checkbox" id="shade" checked> 光影</label></div>
+  <div class="row"><label for="seg">圓周分段</label>
+    <select id="seg">
+      <option value="12">低（12）</option>
+      <option value="24" selected>中（24）</option>
+      <option value="48">高（48）</option>
+      <option value="96">極高（96）</option>
+    </select></div>
+  <h2>操作</h2>
+  <p class="hint">左鍵拖曳：旋轉　Shift＋拖曳／右鍵：平移　滾輪：縮放　點選物件：看屬性　雙擊：聚焦</p>
+  <div class="row"><button id="reset" disabled>重設視角</button>
+  <button id="export" disabled>匯出重建參數</button></div>
+</aside>
+
+<main>
+  <canvas id="cv"></canvas>
+  <div id="drop">把 properties.json 拖放到這裡<br>或按左側「選擇 properties.json」</div>
+  <div id="status"></div>
+</main>
+
+<aside class="right">
+  <h1>選取的物件</h1>
+  <div id="info" class="hint">點選畫面中的物件。</div>
+</aside>
+
+<script>
+(function () {
+  "use strict";
+
+  // ============================================================
+  // 1. 單位與字串解析（S3D 發佈的值幾乎都是帶單位的字串）
+  // ============================================================
+  var UNIT_TO_M = { mm: 0.001, cm: 0.01, m: 1, "in": 0.0254, ft: 0.3048 };
+  var MODEL_UNITS_TO_M = { Meters: 1, Millimeters: 0.001, Centimeters: 0.01, Feet: 0.3048, Inches: 0.0254, Kilometers: 1000 };
+
+  // 數字可含分數："1838 1/2"、"1-1/2"、"0.75"
+  function parseNumberToken(s) {
+    var m = /^\s*(-?\d+(?:\.\d+)?)(?:[\s-]+(\d+)\/(\d+))?/.exec(s);
+    if (!m) return null;
+    var v = parseFloat(m[1]);
+    if (m[2]) v += (v < 0 ? -1 : 1) * parseInt(m[2], 10) / parseInt(m[3], 10);
+    return { value: v, rest: s.slice(m[0].length) };
+  }
+
+  // "3271.23 mm" -> 公尺；沒有單位則回傳 null
+  function parseLengthM(s) {
+    if (!s) return null;
+    var t = parseNumberToken(s);
+    if (!t) return null;
+    var u = /^\s*(mm|cm|m|in|ft)\b/.exec(t.rest);
+    return u ? t.value * UNIT_TO_M[u[1]] : null;
+  }
+
+  // "12.28 kg" -> 公斤
+  function parseKg(s) {
+    var t = s ? parseNumberToken(s) : null;
+    if (!t) return null;
+    return /^\s*kg\b/.test(t.rest) ? t.value : null;
+  }
+
+  // "2in x 1in"、"4in x 0"：主管徑 × 支管徑（英吋，名義尺寸）
+  function parseNpd(s) {
+    if (!s) return null;
+    var a = parseNumberToken(s);
+    if (!a) return null;
+    var rest = a.rest.replace(/^\s*in\s*/, "").replace(/^\s*x\s*/i, "");
+    var b = parseNumberToken(rest);
+    return { mainIn: a.value, branchIn: b ? b.value : null };
+  }
+
+  // "W 294933 mm  S 567047 mm  EL+ 112248 mm" -> 公尺座標，與 Navisworks 外框座標同向
+  function parseLocation(s) {
+    if (!s) return null;
+    var m = /([EW])\s*(-?[\d.]+)\s*mm\s+([NS])\s*(-?[\d.]+)\s*mm\s+EL\s*([+-]?)\s*([\d.]+)\s*mm/i.exec(s);
+    if (!m) return null;
+    return [
+      (m[1].toUpperCase() === "E" ? 1 : -1) * parseFloat(m[2]) / 1000,
+      (m[3].toUpperCase() === "N" ? 1 : -1) * parseFloat(m[4]) / 1000,
+      (m[5] === "-" ? -1 : 1) * parseFloat(m[6]) / 1000
+    ];
+  }
+
+  // 名義管徑 → 外徑（公尺）。<14in 用管規表，>=14in 外徑 = 名義尺寸
+  var OD_MM = { 0.5: 21.3, 0.75: 26.7, 1: 33.4, 1.25: 42.2, 1.5: 48.3, 2: 60.3, 2.5: 73, 3: 88.9, 3.5: 101.6,
+                4: 114.3, 5: 141.3, 6: 168.3, 8: 219.1, 10: 273.1, 12: 323.9 };
+  function npsToOdM(nps) {
+    if (nps == null) return null;
+    if (OD_MM[nps]) return OD_MM[nps] / 1000;
+    return nps >= 14 ? nps * 0.0254 : null;
+  }
+
+  // ============================================================
+  // 2. 物件分類與粗略幾何擬合
+  // ============================================================
+  var KINDS = [
+    { id: "pipe",      label: "直管",     color: [74, 163, 223], on: true },
+    { id: "fitting",   label: "管件",     color: [240, 164, 58], on: true },
+    { id: "valve",     label: "閥門",     color: [224, 83, 61],  on: true },
+    { id: "equipment", label: "設備",     color: [92, 184, 92],  on: true },
+    { id: "structure", label: "結構／附屬", color: [150, 150, 165], on: true },
+    { id: "support",   label: "管支撐",   color: [176, 124, 198], on: true },
+    { id: "port",      label: "接口 Port", color: [255, 210, 63], on: false },
+    { id: "volume",    label: "維修空間／體積", color: [90, 190, 190], on: false },
+    { id: "other",     label: "其他",     color: [136, 136, 136], on: true }
+  ];
+  var KIND_BY_ID = {};
+  KINDS.forEach(function (k) { KIND_BY_ID[k.id] = k; });
+
+  function sp3dMap(item) {
+    for (var i = 0; i < item.categories.length; i++) {
+      var c = item.categories[i];
+      if (c.name === "SP3D") {
+        var m = {};
+        c.properties.forEach(function (p) { m[p.name] = p.displayValue; });
+        return m;
+      }
+    }
+    return null;
+  }
+
+  function classify(sp) {
+    if (!sp) return "other";
+    if ("Volume Type" in sp) return "volume";
+    if ("Port No" in sp) return "port";
+    if ("Eqp Type 0" in sp) return "equipment";
+    if ("Section Name" in sp) return "structure";
+    if ("ShortCode" in sp) {
+      if (sp.ShortCode === "Piping") return "pipe";
+      if (/valve/i.test(sp.ShortCode || "")) return "valve";
+      return "fitting";
+    }
+    if ("Support Assembly" in sp) return "support";
+    if ("Part Number" in sp || "3DInteropClassID" in sp) return "structure";
+    return "other";
+  }
+
+  // 依外框三邊長擬合：找出「另外兩邊近似相等、且與此軸明顯不同」的軸 -> 圓柱，否則方塊。
+  // 外框是世界座標軸對齊的，斜向物件的外框會比真實形狀大，只能當粗略範圍。
+  function fitPrimitive(kind, size) {
+    var TOL = 0.15;
+    if (kind === "pipe" || kind === "equipment") {
+      for (var ax = 0; ax < 3; ax++) {
+        var o1 = size[(ax + 1) % 3], o2 = size[(ax + 2) % 3];
+        var big = Math.max(o1, o2);
+        if (big <= 0) continue;
+        var equalOthers = Math.abs(o1 - o2) / big <= TOL;
+        var differs = Math.abs(size[ax] - big) / Math.max(size[ax], big) > 0.25;
+        var elongated = kind === "pipe" ? size[ax] / big >= 2 : true;
+        if (equalOthers && differs && elongated) {
+          var dirA = [0, 0, 0]; dirA[ax] = 1;
+          return { type: "cylinder", axis: ax, dir: dirA, diameter: (o1 + o2) / 2, length: size[ax] };
+        }
+      }
+    }
+    return { type: "box" };
+  }
+
+  // ------------------------------------------------------------
+  // 直管擬合：用屬性的 Length 與管徑（外徑，必要時加保溫）解出方向，含斜管。
+  //
+  // 圓柱（長 L、直徑 D、單位方向 d）的世界軸對齊外框，沿第 i 軸的邊長為
+  //     ext_i = L * |d_i| + D * sqrt(1 - d_i^2)
+  // 已知三邊長 (ext_x, ext_y, ext_z)、L、D，就能解出 |d|。外框看不出正負號，
+  // 所以再用「兩端點應接上同一 Pipeline 的相鄰管件」來挑出最可能的符號。
+  // ------------------------------------------------------------
+  function extent(t, L, D) { return L * t + D * Math.sqrt(Math.max(0, 1 - t * t)); }
+
+  function dirFromAngles(th, ph) {
+    return [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
+  }
+  function dirError(d, size, L, D) {
+    var e = 0;
+    for (var i = 0; i < 3; i++) { var r = extent(Math.abs(d[i]), L, D) - size[i]; e += r * r; }
+    return e;
+  }
+
+  // 回傳 { dir（各分量 >= 0）, rms } ；先判斷軸向對齊，否則在第一象限格點搜尋再細修
+  function solveDirection(size, L, D) {
+    var ax, best = null;
+    for (ax = 0; ax < 3; ax++) {
+      var d0 = [0, 0, 0]; d0[ax] = 1;
+      var e0 = dirError(d0, size, L, D);
+      if (!best || e0 < best.err) best = { dir: d0, err: e0, axis: ax };
+    }
+    var tol = Math.max(0.002, 0.01 * L);
+    if (Math.sqrt(best.err / 3) <= tol) return { dir: best.dir, rms: Math.sqrt(best.err / 3), axis: best.axis };
+
+    var th, ph, bt = 0, bp = 0, be = Infinity, step = Math.PI / 180;
+    for (th = 0; th <= Math.PI / 2 + 1e-9; th += step) {
+      for (ph = 0; ph <= Math.PI / 2 + 1e-9; ph += step) {
+        var e = dirError(dirFromAngles(th, ph), size, L, D);
+        if (e < be) { be = e; bt = th; bp = ph; }
+      }
+    }
+    var cth = bt, cph = bp, fine = step / 12;
+    for (th = cth - 1.5 * step; th <= cth + 1.5 * step; th += fine) {
+      for (ph = cph - 1.5 * step; ph <= cph + 1.5 * step; ph += fine) {
+        var t2 = Math.min(Math.PI / 2, Math.max(0, th)), p2 = Math.min(Math.PI / 2, Math.max(0, ph));
+        var e2 = dirError(dirFromAngles(t2, p2), size, L, D);
+        if (e2 < be) { be = e2; bt = t2; bp = p2; }
+      }
+    }
+    return { dir: dirFromAngles(bt, bp), rms: Math.sqrt(be / 3), axis: -1 };
+  }
+
+  function distPointBox(p, o) {
+    var s = 0;
+    for (var i = 0; i < 3; i++) {
+      var v = p[i] < o.bmin[i] ? o.bmin[i] - p[i] : (p[i] > o.bmax[i] ? p[i] - o.bmax[i] : 0);
+      s += v * v;
+    }
+    return Math.sqrt(s);
+  }
+
+  // 對斜管挑符號：非零分量的所有正負組合（第一個非零分量固定為正，整體反向等價）
+  function resolveSigns(o, dir, L, neighbors) {
+    var nz = [], i;
+    for (i = 0; i < 3; i++) if (dir[i] > 0.03) nz.push(i);
+    var combos = [], n = 1 << (nz.length - 1);
+    for (var m = 0; m < n; m++) {
+      var d = [0, 0, 0];
+      for (i = 0; i < nz.length; i++) {
+        var sign = (i === 0) ? 1 : (((m >> (i - 1)) & 1) ? -1 : 1);
+        d[nz[i]] = sign * dir[nz[i]];
+      }
+      combos.push(d);
+    }
+    var scored = combos.map(function (d) {
+      var a = [o.center[0] + d[0] * L / 2, o.center[1] + d[1] * L / 2, o.center[2] + d[2] * L / 2];
+      var b = [o.center[0] - d[0] * L / 2, o.center[1] - d[1] * L / 2, o.center[2] - d[2] * L / 2];
+      var da = Infinity, db = Infinity;
+      neighbors.forEach(function (q) {
+        if (q === o) return;
+        da = Math.min(da, distPointBox(a, q)); db = Math.min(db, distPointBox(b, q));
+      });
+      return { dir: d, score: (isFinite(da) ? da : L) + (isFinite(db) ? db : L) };
+    });
+    scored.sort(function (x, y) { return x.score - y.score; });
+    var gap = scored.length > 1 ? scored[1].score - scored[0].score : Infinity;
+    return { dir: scored[0].dir, score: scored[0].score, ambiguous: gap < Math.max(0.02, 0.1 * L) };
+  }
+
+  // 直管：回傳新的 primitive；失敗回傳 null（呼叫端退回外框擬合）
+  function fitPipe(o, neighbors) {
+    var sp = o.sp;
+    var L = parseLengthM(sp.Length != null ? sp.Length : sp["Cut length"]);
+    var npd = parseNpd(sp.NPD);
+    var od = npd ? npsToOdM(npd.mainIn) : null;
+    if (!L || L <= 0) return null;
+    var ins = parseLengthM(sp["Insulation Thickness"]) || 0;
+    var cands = [];
+    if (od) { cands.push(od); if (ins > 0) cands.push(od + 2 * ins); }
+    // 沒有管徑時退而求其次：用外框最短邊
+    if (!cands.length) cands.push(Math.min(o.size[0], o.size[1], o.size[2]));
+
+    var best = null;
+    cands.forEach(function (D) {
+      var r = solveDirection(o.size, L, D);
+      if (!best || r.rms < best.rms) best = { rms: r.rms, dir: r.dir, axis: r.axis, D: D };
+    });
+    if (!best || best.rms > Math.max(0.01, 0.03 * L)) return null;   // 外框與屬性對不上 -> 不硬畫
+
+    var dir = best.dir, ambiguous = false, score = 0;
+    if (best.axis < 0) {
+      var rs = resolveSigns(o, dir, L, neighbors);
+      dir = rs.dir; ambiguous = rs.ambiguous; score = rs.score;
+    }
+    return { type: "cylinder", axis: best.axis, dir: dir, diameter: best.D, length: L,
+             diagonal: best.axis < 0, ambiguous: ambiguous, fitError: best.rms, connectGap: score,
+             insulated: !!(ins > 0 && od && Math.abs(best.D - od) > 1e-9) };
+  }
+
+  // ------------------------------------------------------------
+  // 彎頭（Direction Change）：畫成沿圓弧掃掠的管（四分之一／八分之一圓環）。
+  //
+  // 幾何：進入彎頭的行進方向 a、離開方向 b，偏轉角 θ，彎曲半徑 R，圓弧中心 O = P1 + R·n，
+  //       弧上一點 point(φ) = O + R(−n·cosφ + a·sinφ)，φ = 0..θ；n 是彎曲平面內垂直於 a、指向 b 側的單位向量。
+  // 兩個接口都接直管：直管端點 P1、P2 與管軸方向給出 a、b，R = |P2−P1| / (2·sin(θ/2))，不需任何假設。
+  // 只有一個接口接直管：θ 由 ShortCode（90／45）得到，彎曲平面角 ψ 與 R 用「掃掠管的外框要吻合彎頭外框」搜尋。
+  // ------------------------------------------------------------
+  function elbowTheta(o) {
+    var sc = o.sp.ShortCode || "";
+    if (!/direction change/i.test(sc)) return null;
+    var m = /(\d+)/.exec(sc);
+    return m ? parseInt(m[1], 10) * Math.PI / 180 : null;
+  }
+
+  // 同 Pipeline 的直管中，端點落在彎頭外框附近者；每支直管只取最近的一端
+  function pipePorts(o, pipes) {
+    var list = [];
+    pipes.forEach(function (p) {
+      if (p.prim.type !== "cylinder" || p.sp.Pipeline !== o.sp.Pipeline) return;
+      var d = p.prim.dir, L2 = p.prim.length / 2, c = p.center;
+      var ends = [
+        { P: [c[0] - d[0] * L2, c[1] - d[1] * L2, c[2] - d[2] * L2], inward: [d[0], d[1], d[2]] },
+        { P: [c[0] + d[0] * L2, c[1] + d[1] * L2, c[2] + d[2] * L2], inward: [-d[0], -d[1], -d[2]] }
+      ];
+      var tol = 0.05 + p.prim.diameter * 0.5, best = null;
+      ends.forEach(function (e) {
+        var dist = distPointBox(e.P, o);
+        if (dist <= tol && (!best || dist < best.dist)) best = { dist: dist, pipe: p, P: e.P, d: e.inward };
+      });
+      if (best) list.push(best);
+    });
+    list.sort(function (x, y) { return x.dist - y.dist; });
+    return list;
+  }
+
+  function makeElbowGeom(P1, a, n, theta, R) {
+    return { P1: P1, a: a, n: n, bn: cross(a, n), theta: theta, R: R,
+             O: [P1[0] + R * n[0], P1[1] + R * n[1], P1[2] + R * n[2]] };
+  }
+  function elbowPoint(g, phi) {
+    var c = Math.cos(phi), sn = Math.sin(phi), q = [0, 0, 0];
+    for (var k = 0; k < 3; k++) q[k] = g.O[k] + g.R * (-g.n[k] * c + g.a[k] * sn);
+    return q;
+  }
+  // 掃掠管表面某一點；inpl 為弧上該點的徑向（圓弧中心 → 弧上點）單位向量
+  function elbowInPlane(g, phi) {
+    var c = Math.cos(phi), sn = Math.sin(phi);
+    return [-g.n[0] * c + g.a[0] * sn, -g.n[1] * c + g.a[1] * sn, -g.n[2] * c + g.a[2] * sn];
+  }
+
+  function elbowFromPorts(P1, d1, P2, d2) {
+    var a = [-d1[0], -d1[1], -d1[2]], b = d2, ab = Math.max(-1, Math.min(1, dot(a, b)));
+    var theta = Math.acos(ab);
+    if (theta < 0.2 || theta > Math.PI - 0.2) return null;
+    var nv = [b[0] - ab * a[0], b[1] - ab * a[1], b[2] - ab * a[2]];
+    var n = norm(nv);
+    var chord = [P2[0] - P1[0], P2[1] - P1[1], P2[2] - P1[2]];
+    var R = Math.sqrt(dot(chord, chord)) / (2 * Math.sin(theta / 2));
+    var exp = [Math.cos(theta / 2) * a[0] + Math.sin(theta / 2) * n[0],
+               Math.cos(theta / 2) * a[1] + Math.sin(theta / 2) * n[1],
+               Math.cos(theta / 2) * a[2] + Math.sin(theta / 2) * n[2]];
+    var cosErr = dot(norm(chord), exp);
+    if (cosErr < Math.cos(10 * Math.PI / 180)) return null;     // 兩個接口與彎頭不吻合
+    return makeElbowGeom(P1, a, n, theta, R);
+  }
+
+  function tubeBox(g, r) {
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], M = 8, N = 8, m, q, k;
+    for (m = 0; m <= M; m++) {
+      var phi = g.theta * m / M, c = elbowPoint(g, phi), ip = elbowInPlane(g, phi);
+      for (q = 0; q < N; q++) {
+        var al = 2 * Math.PI * q / N, ca = Math.cos(al), sa = Math.sin(al);
+        for (k = 0; k < 3; k++) {
+          var x = c[k] + r * (ca * ip[k] + sa * g.bn[k]);
+          if (x < lo[k]) lo[k] = x;
+          if (x > hi[k]) hi[k] = x;
+        }
+      }
+    }
+    return { lo: lo, hi: hi };
+  }
+  function tubeBoxError(g, r, o) {
+    var b = tubeBox(g, r), e = 0;
+    for (var k = 0; k < 3; k++) e += Math.abs(b.lo[k] - o.bmin[k]) + Math.abs(b.hi[k] - o.bmax[k]);
+    return e;
+  }
+
+  function elbowFromOnePort(P1, d1, theta, D, o) {
+    var a = [-d1[0], -d1[1], -d1[2]], r = D / 2;
+    var ref = Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    var u = norm(cross(a, ref)), v = cross(a, u);
+    function geomAt(psiDeg, R) {
+      var ps = psiDeg * Math.PI / 180, n = [0, 0, 0];
+      for (var k = 0; k < 3; k++) n[k] = Math.cos(ps) * u[k] + Math.sin(ps) * v[k];
+      return makeElbowGeom(P1, a, n, theta, R);
+    }
+    var best = { err: Infinity, psi: 0, R: D };
+    var psi, f;
+    for (psi = 0; psi < 360; psi += 3) {
+      for (f = 0.6; f <= 2.0001; f += 0.05) {
+        var e = tubeBoxError(geomAt(psi, f * D), r, o);
+        if (e < best.err) best = { err: e, psi: psi, R: f * D };
+      }
+    }
+    var p0 = best.psi, R0 = best.R;
+    for (psi = p0 - 3; psi <= p0 + 3.001; psi += 0.5) {
+      for (f = -0.05; f <= 0.0501; f += 0.01) {
+        var R2 = R0 + f * D, e2 = tubeBoxError(geomAt(psi, R2), r, o);
+        if (e2 < best.err) best = { err: e2, psi: psi, R: R2 };
+      }
+    }
+    if (best.err / D > 0.25) return null;
+    return { geom: geomAt(best.psi, best.R), fitError: best.err };
+  }
+
+  // 彎頭：成功回傳 primitive，否則 null（呼叫端沿用外框方塊）
+  function fitElbow(o, pipes) {
+    var theta0 = elbowTheta(o);
+    if (theta0 == null) return null;
+    var ports = [], seen = [];
+    pipePorts(o, pipes).forEach(function (x) {
+      if (seen.indexOf(x.pipe) < 0) { seen.push(x.pipe); ports.push(x); }
+    });
+    if (ports.length >= 2) {
+      var g = elbowFromPorts(ports[0].P, ports[0].d, ports[1].P, ports[1].d);
+      if (g) return { type: "elbow", geom: g, diameter: ports[0].pipe.prim.diameter, source: "two", fitError: 0 };
+    }
+    if (ports.length >= 1) {
+      var r = elbowFromOnePort(ports[0].P, ports[0].d, theta0, ports[0].pipe.prim.diameter, o);
+      if (r) return { type: "elbow", geom: r.geom, diameter: ports[0].pipe.prim.diameter, source: "one", fitError: r.fitError };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------
+  // 異徑管（Size Change / Swage Nipple）與三通（Tee）。只有外框 + NPD + 相鄰直管可用。
+  // ------------------------------------------------------------
+  function odOfNps(n) { var v = npsToOdM(n); return v != null ? v : n * 0.0254; }
+  function npdPair(sp) {
+    var n = parseNpd(sp.NPD);
+    if (!n) return null;
+    return { a: n.mainIn, b: (n.branchIn && n.branchIn > 0) ? n.branchIn : n.mainIn };
+  }
+  function reducerKind(o) { return /size change|swage|reducer/i.test(o.sp.ShortCode || ""); }
+  function teeKind(o) { return /tee/i.test(o.sp.ShortCode || ""); }
+
+  // 在異徑管軸線（沿 ax）的某一側，找最近的同軸直管，回傳它的直徑；找不到回傳 null
+  function neighborDiameter(o, ax, side, pipes, Dref) {
+    var best = null;
+    pipes.forEach(function (p) {
+      var pr = p.prim;
+      if (pr.type !== "cylinder" || Math.abs(pr.dir[ax]) < 0.98) return;
+      for (var k = 0; k < 3; k++) {
+        if (k !== ax && Math.abs(p.center[k] - o.center[k]) > 0.5 * Dref + 0.02) return;
+      }
+      var lo = p.center[ax] - pr.length / 2, hi = p.center[ax] + pr.length / 2, gap;
+      if (side > 0) gap = lo - o.bmax[ax]; else gap = o.bmin[ax] - hi;
+      if (gap < -0.03 || gap > 1.5) return;
+      if (!best || gap < best.gap) best = { gap: gap, dia: pr.diameter };
+    });
+    return best ? best.dia : null;
+  }
+
+  function fitReducer(o, pipes) {
+    var np = npdPair(o.sp);
+    if (!np) return null;
+    var Dbig = odOfNps(Math.max(np.a, np.b)), Dsm = odOfNps(Math.min(np.a, np.b));
+    var cands = [], ax;
+    for (ax = 0; ax < 3; ax++) {
+      var err = (Math.abs(o.size[(ax + 1) % 3] - Dbig) + Math.abs(o.size[(ax + 2) % 3] - Dbig)) / Dbig;
+      if (err <= 0.3) cands.push({ ax: ax, err: err });
+    }
+    if (!cands.length) return null;
+    cands.sort(function (x, y) { return x.err - y.err; });
+
+    var chosen = null;
+    for (var i = 0; i < cands.length && !chosen; i++) {
+      var nbMin = neighborDiameter(o, cands[i].ax, -1, pipes, Dbig), nbMax = neighborDiameter(o, cands[i].ax, 1, pipes, Dbig);
+      if (nbMin != null || nbMax != null) chosen = { ax: cands[i].ax, nbMin: nbMin, nbMax: nbMax };
+    }
+    var known = !!chosen;
+    if (!chosen) chosen = { ax: cands[0].ax, nbMin: null, nbMax: null };
+    ax = chosen.ax;
+
+    var r0, r1;
+    if (known) {
+      var sA = (chosen.nbMin != null ? Math.abs(chosen.nbMin - Dbig) : 0) + (chosen.nbMax != null ? Math.abs(chosen.nbMax - Dsm) : 0);
+      var sB = (chosen.nbMin != null ? Math.abs(chosen.nbMin - Dsm) : 0) + (chosen.nbMax != null ? Math.abs(chosen.nbMax - Dbig) : 0);
+      if (sA <= sB) { r0 = Dbig / 2; r1 = Dsm / 2; } else { r0 = Dsm / 2; r1 = Dbig / 2; }
+    } else {
+      r0 = r1 = (Dbig + Dsm) / 4;      // 看不出哪端大：畫平均直徑的圓柱，不亂猜方向
+    }
+    var s0 = o.center.slice(), s1 = o.center.slice();
+    s0[ax] = o.bmin[ax]; s1[ax] = o.bmax[ax];
+    return { type: "reducer", start: s0, end: s1, r0: r0, r1: r1, axis: ax, known: known,
+             eccentric: /eccentric/i.test(o.sp.ShortCode || "") };
+  }
+
+  // 任何管線的直管，端點落在三通外框附近、且朝外延伸者
+  function pipePortsAny(o, pipes, tol) {
+    var list = [];
+    pipes.forEach(function (p) {
+      if (p.prim.type !== "cylinder") return;
+      var d = p.prim.dir, L2 = p.prim.length / 2, c = p.center;
+      [[-1, 1], [1, -1]].forEach(function (e) {
+        var P = [c[0] + e[0] * d[0] * L2, c[1] + e[0] * d[1] * L2, c[2] + e[0] * d[2] * L2];
+        var inward = [e[1] * d[0], e[1] * d[1], e[1] * d[2]];
+        var out = [P[0] - o.center[0], P[1] - o.center[1], P[2] - o.center[2]];
+        if (distPointBox(P, o) <= tol && dot(inward, out) > 0) list.push({ P: P });
+      });
+    });
+    return list;
+  }
+
+  function fitTee(o, pipes) {
+    var np = npdPair(o.sp);
+    if (!np) return null;
+    var Drun = odOfNps(np.a), Dbr = odOfNps(np.b);
+    var ports = pipePortsAny(o, pipes, 0.03);
+    if (!ports.length) return null;
+    var best = null, ra, ba, sg;
+    for (ra = 0; ra < 3; ra++) {
+      for (ba = 0; ba < 3; ba++) {
+        if (ba === ra) continue;
+        var ta = 3 - ra - ba;
+        if (Math.abs(o.size[ta] - Drun) / Drun > 0.2) continue;
+        for (sg = -1; sg <= 1; sg += 2) {
+          var line = (sg > 0) ? o.bmin[ba] + Drun / 2 : o.bmax[ba] - Drun / 2;
+          var bEnd = (sg > 0) ? o.bmax[ba] : o.bmin[ba];
+          var R1 = o.center.slice(), R2 = o.center.slice(), B = o.center.slice();
+          R1[ra] = o.bmin[ra]; R2[ra] = o.bmax[ra]; R1[ba] = R2[ba] = line;
+          B[ba] = bEnd; B[ra] = o.center[ra];
+          var score = 0;
+          ports.forEach(function (pt) {
+            var dd = Math.min(dist3(pt.P, R1), dist3(pt.P, R2), dist3(pt.P, B));
+            score = Math.max(score, dd);
+          });
+          // 這個候選的三個端點各自至少應有一個接口對得上時更可信：用「最大偏差」避免亂配
+          if (!best || score < best.score) best = { score: score, R1: R1, R2: R2, B: B, line: line, ba: ba, ra: ra };
+        }
+      }
+    }
+    if (!best || best.score > 0.02 + 0.1 * Drun) return null;
+    var Bst = best.R1.slice(); Bst[best.ra] = o.center[best.ra];   // 支管起點：主管軸線上
+    return { type: "tee",
+             run: { start: best.R1, end: best.R2, diameter: Drun },
+             branch: { start: Bst, end: best.B, diameter: Dbr },
+             fitError: best.score };
+  }
+  function dist3(a, b) { var x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); }
+
+  // ============================================================
+  // 3. 載入資料
+  // ============================================================
+  var scene = null;   // { items: [], center, radius, scale }
+
+  function buildScene(data) {
+    var scale = MODEL_UNITS_TO_M[data.meta && data.meta.modelUnits] || 1;
+    var items = [];
+    var min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    var skippedNoBox = 0;
+
+    data.items.forEach(function (it) {
+      if (!it.boundingBox) { skippedNoBox++; return; }
+      var bmin = [it.boundingBox.min.x * scale, it.boundingBox.min.y * scale, it.boundingBox.min.z * scale];
+      var bmax = [it.boundingBox.max.x * scale, it.boundingBox.max.y * scale, it.boundingBox.max.z * scale];
+      var size = [bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]];
+      var sp = sp3dMap(it);
+      var kind = classify(sp);
+      var prim = fitPrimitive(kind, size);
+      var obj = {
+        src: it, sp: sp || {}, kind: kind, bmin: bmin, bmax: bmax, size: size, prim: prim,
+        center: [(bmin[0] + bmax[0]) / 2, (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2],
+        faces: null
+      };
+      for (var i = 0; i < 3; i++) { min[i] = Math.min(min[i], bmin[i]); max[i] = Math.max(max[i], bmax[i]); }
+      items.push(obj);
+    });
+    if (!items.length) return null;
+
+    // 直管第二輪：用 Length + 管徑 重新擬合（含斜管）。相鄰物件 = 同 Pipeline 的直管／管件／閥門
+    var byLine = {}, all = [];
+    items.forEach(function (o) {
+      if (o.kind === "pipe" || o.kind === "fitting" || o.kind === "valve") {
+        all.push(o);
+        var key = o.sp.Pipeline || "";
+        (byLine[key] = byLine[key] || []).push(o);
+      }
+    });
+    var stat = { pipes: 0, diagonal: 0, ambiguous: 0, failed: 0 };
+    items.forEach(function (o) {
+      if (o.kind !== "pipe") return;
+      stat.pipes++;
+      var nb = (o.sp.Pipeline && byLine[o.sp.Pipeline]) ? byLine[o.sp.Pipeline] : all;
+      var fit = fitPipe(o, nb);
+      if (fit) {
+        o.prim = fit;
+        if (fit.diagonal) { stat.diagonal++; if (fit.ambiguous) stat.ambiguous++; }
+      } else if (o.prim.type !== "cylinder") {
+        stat.failed++;
+      }
+    });
+
+    // 彎頭：用相鄰直管的端點畫成圓弧管
+    var pipeItems = items.filter(function (o) { return o.kind === "pipe"; });
+    var estat = { total: 0, two: 0, one: 0, failed: 0 };
+    items.forEach(function (o) {
+      if (o.kind !== "fitting" || elbowTheta(o) == null) return;
+      estat.total++;
+      var fit = fitElbow(o, pipeItems);
+      if (fit) { o.prim = fit; estat[fit.source]++; } else { estat.failed++; }
+    });
+    stat.elbows = estat;
+
+    // 異徑管與三通
+    var rstat = { reducers: 0, reducersKnown: 0, reducersUnknown: 0, reducersFailed: 0, tees: 0, teesFit: 0 };
+    items.forEach(function (o) {
+      if (o.kind !== "fitting") return;
+      var fit;
+      if (reducerKind(o)) {
+        rstat.reducers++;
+        fit = fitReducer(o, pipeItems);
+        if (fit) { o.prim = fit; if (fit.known) rstat.reducersKnown++; else rstat.reducersUnknown++; } else rstat.reducersFailed++;
+      } else if (teeKind(o)) {
+        rstat.tees++;
+        fit = fitTee(o, pipeItems);
+        if (fit) { o.prim = fit; rstat.teesFit++; }
+      }
+    });
+    stat.fittings = rstat;
+
+    var center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+    items.forEach(function (o) { o.faces = makeFaces(o, center); });
+    var radius = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1;
+    return { items: items, center: center, radius: radius, scale: scale, skippedNoBox: skippedNoBox, pipeStat: stat,
+             meta: data.meta, total: data.items.length };
+  }
+
+  // 每個面 = { pts: [[x,y,z]...], n: [nx,ny,nz], obj }，座標已減去場景中心（避免大座標精度問題）
+  // 截頭圓錐（r0 = r1 即圓柱）：P0、P1 為絕對座標，輸出座標已減去場景中心 c
+  function loftFaces(P0, P1, r0, r1, o, c) {
+    var faces = [], N = SEG, k, m;
+    var d = norm([P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]]);
+    var ref = Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    var u = norm(cross(d, ref)), v = cross(d, u);
+    var ring0 = [], ring1 = [];
+    for (k = 0; k < N; k++) {
+      var t = (k / N) * Math.PI * 2, ct = Math.cos(t), st = Math.sin(t), q0 = [0, 0, 0], q1 = [0, 0, 0];
+      for (m = 0; m < 3; m++) {
+        var off = ct * u[m] + st * v[m];
+        q0[m] = P0[m] - c[m] + r0 * off;
+        q1[m] = P1[m] - c[m] + r1 * off;
+      }
+      ring0.push(q0); ring1.push(q1);
+    }
+    for (k = 0; k < N; k++) {
+      var k2 = (k + 1) % N, tm = ((k + 0.5) / N) * Math.PI * 2, nn = [0, 0, 0];
+      for (m = 0; m < 3; m++) nn[m] = Math.cos(tm) * u[m] + Math.sin(tm) * v[m];
+      faces.push({ pts: [ring0[k], ring0[k2], ring1[k2], ring1[k]], n: nn, obj: o, smooth: true });
+    }
+    faces.push({ pts: ring0.slice(), n: [-d[0], -d[1], -d[2]], obj: o });
+    faces.push({ pts: ring1.slice(), n: [d[0], d[1], d[2]], obj: o });
+    return faces;
+  }
+
+  function makeFaces(o, c) {
+    var faces = [];
+    var lo = [o.bmin[0] - c[0], o.bmin[1] - c[1], o.bmin[2] - c[2]];
+    var hi = [o.bmax[0] - c[0], o.bmax[1] - c[1], o.bmax[2] - c[2]];
+    if (o.prim.type === "cylinder") {
+      var d = o.prim.dir, L2 = o.prim.length / 2, ce = o.center;
+      var r = o.prim.diameter / 2;
+      return loftFaces([ce[0] - d[0] * L2, ce[1] - d[1] * L2, ce[2] - d[2] * L2],
+                       [ce[0] + d[0] * L2, ce[1] + d[1] * L2, ce[2] + d[2] * L2], r, r, o, c);
+    }
+    if (o.prim.type === "reducer") {
+      return loftFaces(o.prim.start, o.prim.end, o.prim.r0, o.prim.r1, o, c);
+    }
+    if (o.prim.type === "tee") {
+      var tr = o.prim.run, tb = o.prim.branch;
+      return loftFaces(tr.start, tr.end, tr.diameter / 2, tr.diameter / 2, o, c)
+        .concat(loftFaces(tb.start, tb.end, tb.diameter / 2, tb.diameter / 2, o, c));
+    }
+    if (o.prim.type === "elbow") {
+      var g = o.prim.geom, rr = o.prim.diameter / 2, M = Math.max(4, Math.ceil(g.theta / (2 * Math.PI / SEG))), NR = SEG, mi, qi;
+      var rings = [];
+      for (mi = 0; mi <= M; mi++) {
+        var phi = g.theta * mi / M, cp = elbowPoint(g, phi), ip = elbowInPlane(g, phi), ring = [];
+        for (qi = 0; qi < NR; qi++) {
+          var al = 2 * Math.PI * qi / NR, pt = [0, 0, 0];
+          for (var kk = 0; kk < 3; kk++) pt[kk] = cp[kk] - c[kk] + rr * (Math.cos(al) * ip[kk] + Math.sin(al) * g.bn[kk]);
+          ring.push(pt);
+        }
+        rings.push(ring);
+      }
+      for (mi = 0; mi < M; mi++) {
+        var ipm = elbowInPlane(g, g.theta * (mi + 0.5) / M);
+        for (qi = 0; qi < NR; qi++) {
+          var q2 = (qi + 1) % NR, am = 2 * Math.PI * (qi + 0.5) / NR, nrm = [0, 0, 0];
+          for (var k3 = 0; k3 < 3; k3++) nrm[k3] = Math.cos(am) * ipm[k3] + Math.sin(am) * g.bn[k3];
+          faces.push({ pts: [rings[mi][qi], rings[mi][q2], rings[mi + 1][q2], rings[mi + 1][qi]], n: nrm, obj: o, smooth: true });
+        }
+      }
+      return faces;
+    }
+    var P = function (x, y, z) { return [x ? hi[0] : lo[0], y ? hi[1] : lo[1], z ? hi[2] : lo[2]]; };
+    faces.push({ pts: [P(0,0,0), P(0,1,0), P(0,1,1), P(0,0,1)], n: [-1, 0, 0], obj: o });
+    faces.push({ pts: [P(1,0,0), P(1,0,1), P(1,1,1), P(1,1,0)], n: [1, 0, 0], obj: o });
+    faces.push({ pts: [P(0,0,0), P(0,0,1), P(1,0,1), P(1,0,0)], n: [0, -1, 0], obj: o });
+    faces.push({ pts: [P(0,1,0), P(1,1,0), P(1,1,1), P(0,1,1)], n: [0, 1, 0], obj: o });
+    faces.push({ pts: [P(0,0,0), P(1,0,0), P(1,1,0), P(0,1,0)], n: [0, 0, -1], obj: o });
+    faces.push({ pts: [P(0,0,1), P(0,1,1), P(1,1,1), P(1,0,1)], n: [0, 0, 1], obj: o });
+    return faces;
+  }
+
+  // ============================================================
+  // 4. 相機與繪圖（Canvas 2D，自寫透視投影，Z 軸向上）
+  // ============================================================
+  var cv = document.getElementById("cv");
+  var ctx = cv.getContext("2d");
+  var cam = { az: -0.9, el: 0.55, dist: 100, target: [0, 0, 0] };
+  var selected = null, drawn = [], dpr = 1, W = 0, H = 0, raf = 0;
+  var wireOnly = false, useShade = true;
+  var SEG = 24;   // 圓周分段數（圓柱、彎管、異徑管、三通共用）；選項可切換並重建面
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    var r = cv.getBoundingClientRect();
+    W = Math.max(1, Math.floor(r.width)); H = Math.max(1, Math.floor(r.height));
+    cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
+    requestDraw();
+  }
+
+  function basis() {
+    var ce = Math.cos(cam.el), se = Math.sin(cam.el);
+    var pos = [cam.target[0] + cam.dist * ce * Math.cos(cam.az),
+               cam.target[1] + cam.dist * ce * Math.sin(cam.az),
+               cam.target[2] + cam.dist * se];
+    var f = norm([cam.target[0] - pos[0], cam.target[1] - pos[1], cam.target[2] - pos[2]]);
+    var right = norm(cross(f, [0, 0, 1]));
+    var up = cross(right, f);
+    return { pos: pos, f: f, right: right, up: up };
+  }
+  function cross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+  function dot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+  function norm(a) { var l = Math.sqrt(dot(a, a)) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }
+
+  function requestDraw() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    drawn = [];
+    if (!scene) return;
+
+    var b = basis(), focal = (H / 2) / Math.tan(25 * Math.PI / 180), near = 0.05;
+    var light = norm([0.4, -0.5, 0.8]);
+    var list = [];
+    var off = [cam.target[0], cam.target[1], cam.target[2]]; // target 已是「相對場景中心」座標
+
+    for (var i = 0; i < scene.items.length; i++) {
+      var o = scene.items[i];
+      if (!KIND_BY_ID[o.kind].on) continue;
+      var isSel = (o === selected);
+      var faces = o.faces;
+      for (var j = 0; j < faces.length; j++) {
+        var f = faces[j];
+        // 背面剔除（方塊與圓柱都是凸的）；線框模式不剔除
+        var c0 = f.pts[0];
+        var toCam = [b.pos[0] - c0[0], b.pos[1] - c0[1], b.pos[2] - c0[2]];
+        if (!wireOnly && dot(f.n, toCam) <= 0) continue;
+        var pts = [], depth = 0, ok = true;
+        for (var k = 0; k < f.pts.length; k++) {
+          var p = f.pts[k];
+          var v = [p[0] - b.pos[0], p[1] - b.pos[1], p[2] - b.pos[2]];
+          var z = dot(v, b.f);
+          if (z < near) { ok = false; break; }
+          pts.push([W / 2 + dot(v, b.right) / z * focal, H / 2 - dot(v, b.up) / z * focal]);
+          depth += z;
+        }
+        if (!ok) continue;
+        list.push({ f: f, pts: pts, depth: depth / f.pts.length, sel: isSel });
+      }
+    }
+    list.sort(function (a, b2) { return b2.depth - a.depth; });
+
+    for (var m = 0; m < list.length; m++) {
+      var e = list[m], kind = KIND_BY_ID[e.f.obj.kind], col = kind.color;
+      var shade = useShade ? 0.55 + 0.45 * Math.max(0, dot(e.f.n, light)) : 1;
+      var isVol = e.f.obj.kind === "volume";
+      ctx.beginPath();
+      ctx.moveTo(e.pts[0][0], e.pts[0][1]);
+      for (var q = 1; q < e.pts.length; q++) ctx.lineTo(e.pts[q][0], e.pts[q][1]);
+      ctx.closePath();
+      if (!wireOnly) {
+        ctx.fillStyle = "rgba(" + Math.round(col[0]*shade) + "," + Math.round(col[1]*shade) + "," + Math.round(col[2]*shade) + "," + (isVol ? 0.18 : 1) + ")";
+        ctx.fill();
+      }
+      // 曲面（圓柱側面、彎管）分段多時，黑色邊線會把細管塗黑；改用與填色相同的細線只補抗鋸齒縫隙。
+      // 方塊（平面）保留深色邊線；選取的物件一律用黃色邊線。
+      var curved = e.f.smooth && !wireOnly && !e.sel;
+      ctx.lineWidth = e.sel ? 2 : (curved ? 0.7 : 1);
+      ctx.strokeStyle = e.sel ? "#ffcc00" : (wireOnly ? "rgba(" + col[0] + "," + col[1] + "," + col[2] + ",0.9)"
+        : (curved ? ctx.fillStyle : "rgba(0,0,0,0.25)"));
+      ctx.stroke();
+      drawn.push(e);
+    }
+    document.getElementById("status").textContent =
+      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　繪製面數 " + list.length;
+  }
+
+  function fitView() {
+    if (!scene) return;
+    cam.target = [0, 0, 0];
+    cam.dist = scene.radius * 2.6;
+    cam.az = -0.9; cam.el = 0.55;
+    requestDraw();
+  }
+
+  // ============================================================
+  // 5. 互動：旋轉 / 平移 / 縮放 / 點選 / 聚焦
+  // ============================================================
+  var drag = null;
+  cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  cv.addEventListener("pointerdown", function (e) {
+    cv.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1, moved: false };
+  });
+  cv.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 4) drag.moved = true;
+    if (drag.pan) {
+      var b = basis(), s = cam.dist / ((H / 2) / Math.tan(25 * Math.PI / 180));
+      for (var i = 0; i < 3; i++) cam.target[i] += (-dx * b.right[i] + dy * b.up[i]) * s;
+    } else {
+      cam.az -= dx * 0.008;
+      cam.el = Math.max(-1.5, Math.min(1.5, cam.el + dy * 0.008));
+    }
+    requestDraw();
+  });
+  cv.addEventListener("pointerup", function (e) {
+    if (drag && !drag.moved) pick(e.clientX, e.clientY, false);
+    drag = null;
+  });
+  cv.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    cam.dist *= Math.exp(e.deltaY * 0.0012);
+    requestDraw();
+  }, { passive: false });
+  cv.addEventListener("dblclick", function (e) {
+    var o = pick(e.clientX, e.clientY, true);
+    if (o) {
+      cam.target = [o.center[0] - scene.center[0], o.center[1] - scene.center[1], o.center[2] - scene.center[2]];
+      cam.dist = Math.max(Math.max(o.size[0], o.size[1], o.size[2]) * 3, 0.5);
+      requestDraw();
+    }
+  });
+
+  function inPoly(x, y, pts) {
+    var inside = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      var xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  function pick(cx, cy, quiet) {
+    var r = cv.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, hit = null;
+    for (var i = drawn.length - 1; i >= 0; i--) {   // drawn 由遠到近，從近的開始找
+      if (inPoly(x, y, drawn[i].pts)) { hit = drawn[i].f.obj; break; }
+    }
+    if (!quiet || hit) { selected = hit; showInfo(hit); requestDraw(); }
+    return hit;
+  }
+
+  // ============================================================
+  // 6. 右側資訊面板與重建參數
+  // ============================================================
+  function fmt(n, d) { return n == null ? "—" : (Math.round(n * Math.pow(10, d)) / Math.pow(10, d)).toString(); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function params(o) {
+    var sp = o.sp;
+    var npd = parseNpd(sp.NPD);
+    var lenKey = sp.Length != null ? sp.Length : sp["Cut length"];
+    var loc = parseLocation(sp.Location || sp["Support Location"]);
+    var p = {
+      kind: o.kind,
+      name: o.src.displayName,
+      objectOid: sp["Object OID"] || null,
+      moniker: sp["SP3d Moniker"] || null,
+      pipeline: sp.Pipeline || null,
+      pipeRun: sp.PipeRun || null,
+      spool: sp.Spool || null,
+      description: sp.Description || sp["BOM description"] || null,
+      nps: npd ? { mainIn: npd.mainIn, branchIn: npd.branchIn, outerDiameterM: npsToOdM(npd.mainIn) } : null,
+      lengthM: parseLengthM(lenKey),
+      section: sp["Section Name"] ? { name: sp["Section Name"], widthM: parseLengthM(sp.Width), depthM: parseLengthM(sp.Depth) } : null,
+      weightKg: parseKg(sp["Dry Weight"] != null ? sp["Dry Weight"] : sp["Support Dry Weight"]),
+      locationM: loc,
+      boundingBoxM: { min: o.bmin, max: o.bmax, size: o.size },
+      primitive: o.prim.type === "cylinder" ? cylinderParams(o)
+        : (o.prim.type === "elbow" ? elbowParams(o)
+        : (o.prim.type === "reducer" ? reducerParams(o)
+        : (o.prim.type === "tee" ? teeParams(o) : { type: "box", sizeM: o.size }))),
+      path: o.src.path
+    };
+    return p;
+  }
+
+  function cylinderParams(o) {
+    var d = o.prim.dir, L2 = o.prim.length / 2, c = o.center;
+    var r = {
+      type: "cylinder",
+      axis: o.prim.axis >= 0 ? "XYZ".charAt(o.prim.axis) : "diagonal",
+      directionUnit: d,
+      centerM: c,
+      startM: [c[0] - d[0] * L2, c[1] - d[1] * L2, c[2] - d[2] * L2],
+      endM: [c[0] + d[0] * L2, c[1] + d[1] * L2, c[2] + d[2] * L2],
+      diameterM: o.prim.diameter,
+      lengthM: o.prim.length
+    };
+    if (o.prim.diagonal) { r.directionSignAmbiguous = o.prim.ambiguous; r.fitErrorM = o.prim.fitError; }
+    if (o.prim.insulated) r.includesInsulation = true;
+    return r;
+  }
+
+  function elbowParams(o) {
+    var g = o.prim.geom;
+    return {
+      type: "elbow",
+      angleDeg: g.theta * 180 / Math.PI,
+      bendRadiusM: g.R,
+      diameterM: o.prim.diameter,
+      startM: g.P1,
+      endM: elbowPoint(g, g.theta),
+      arcCenterM: g.O,
+      bendPlaneNormal: g.bn,
+      source: o.prim.source === "two" ? "兩端直管端點" : "單端直管 + 外框擬合",
+      fitErrorM: o.prim.fitError
+    };
+  }
+
+  function reducerParams(o) {
+    var r = o.prim;
+    return { type: "reducer", startM: r.start, endM: r.end, startDiameterM: r.r0 * 2, endDiameterM: r.r1 * 2,
+             eccentric: r.eccentric, orientationKnown: r.known,
+             note: r.eccentric ? "偏心異徑管以同軸近似（未求出偏移方向）" : undefined };
+  }
+  function teeParams(o) {
+    var t = o.prim;
+    return { type: "tee",
+             run: { startM: t.run.start, endM: t.run.end, diameterM: t.run.diameter },
+             branch: { startM: t.branch.start, endM: t.branch.end, diameterM: t.branch.diameter },
+             fitErrorM: t.fitError };
+  }
+
+  function showInfo(o) {
+    var el = document.getElementById("info");
+    if (!o) { el.className = "hint"; el.textContent = "點選畫面中的物件。"; return; }
+    el.className = "";
+    var p = params(o), k = KIND_BY_ID[o.kind];
+    var h = "<p><span class='tag' style='border-color:rgb(" + k.color.join(",") + ")'>" + esc(k.label) + "</span> <b>" + esc(o.src.displayName) + "</b></p>";
+    h += "<table>";
+    if (p.primitive.type === "reducer") {
+      h += "<tr><td>擬合形狀</td><td>異徑管 " + fmt(p.primitive.startDiameterM * 1000, 1) + " → " + fmt(p.primitive.endDiameterM * 1000, 1) + " mm（沿軸由小座標端到大座標端）" +
+        (p.primitive.orientationKnown ? "" : "；<b>看不出哪端較大</b>，暫以平均直徑畫圓柱") + (p.primitive.eccentric ? "；偏心，以同軸近似" : "") + "</td></tr>";
+    } else if (p.primitive.type === "tee") {
+      h += "<tr><td>擬合形狀</td><td>三通：主管 " + fmt(p.primitive.run.diameterM * 1000, 1) + " mm，支管 " + fmt(p.primitive.branch.diameterM * 1000, 1) + " mm</td></tr>";
+    } else if (p.primitive.type === "elbow") {
+      h += "<tr><td>擬合形狀</td><td>彎管 " + fmt(p.primitive.angleDeg, 0) + "°，彎曲半徑 " + fmt(p.primitive.bendRadiusM * 1000, 0) +
+        " mm（R/D = " + fmt(p.primitive.bendRadiusM / p.primitive.diameterM, 2) + "），直徑 " + fmt(p.primitive.diameterM * 1000, 1) +
+        " mm；來源：" + esc(p.primitive.source) + "</td></tr>";
+    } else
+    h += "<tr><td>擬合形狀</td><td>" + (p.primitive.type === "cylinder"
+      ? (o.prim.diagonal
+          ? "斜圓柱，方向 (" + o.prim.dir.map(function (v) { return fmt(v, 3); }).join(", ") + ")，與水平面夾 " + fmt(Math.asin(Math.abs(o.prim.dir[2])) * 180 / Math.PI, 1) + "°"
+            + (o.prim.ambiguous ? "，<b>正負號不確定</b>（外框無法分辨）" : "") + "，"
+          : "圓柱，軸向 " + p.primitive.axis + "，")
+        + "直徑 " + fmt(p.primitive.diameterM * 1000, 1) + " mm" + (o.prim.insulated ? "（含保溫）" : "") + "，長 " + fmt(p.primitive.lengthM, 3) + " m"
+      : "方塊 " + o.size.map(function (v) { return fmt(v, 3); }).join(" × ") + " m") + "</td></tr>";
+    if (p.nps) h += "<tr><td>管徑 NPD</td><td>" + esc(o.sp.NPD) + (p.nps.outerDiameterM ? "（外徑約 " + fmt(p.nps.outerDiameterM * 1000, 1) + " mm）" : "") + "</td></tr>";
+    if (p.lengthM != null) h += "<tr><td>長度（屬性）</td><td>" + fmt(p.lengthM, 3) + " m</td></tr>";
+    if (p.section) h += "<tr><td>斷面</td><td>" + esc(p.section.name) + "</td></tr>";
+    if (p.weightKg != null) h += "<tr><td>乾重</td><td>" + fmt(p.weightKg, 2) + " kg</td></tr>";
+    if (p.pipeline) h += "<tr><td>Pipeline</td><td>" + esc(p.pipeline) + "</td></tr>";
+    if (p.pipeRun) h += "<tr><td>PipeRun</td><td>" + esc(p.pipeRun) + "</td></tr>";
+    h += "<tr><td>外框中心 (m)</td><td>" + o.center.map(function (v) { return fmt(v, 2); }).join(", ") + "</td></tr>";
+    h += "<tr><td>路徑</td><td>" + esc((o.src.path || []).slice(-4).join(" / ")) + "</td></tr>";
+    h += "</table><h2>SP3D 屬性</h2><table>";
+    Object.keys(o.sp).forEach(function (key) {
+      if (o.sp[key] !== "" && o.sp[key] != null) h += "<tr><td>" + esc(key) + "</td><td>" + esc(o.sp[key]) + "</td></tr>";
+    });
+    h += "</table>";
+    el.innerHTML = h;
+  }
+
+  function buildKindList() {
+    var box = document.getElementById("kinds");
+    box.innerHTML = "";
+    var counts = {};
+    if (scene) scene.items.forEach(function (o) { counts[o.kind] = (counts[o.kind] || 0) + 1; });
+    KINDS.forEach(function (k) {
+      var row = document.createElement("div"); row.className = "row";
+      var id = "k_" + k.id;
+      row.innerHTML = "<span class='sw' style='background:rgb(" + k.color.join(",") + ")'></span>" +
+        "<label for='" + id + "'><input type='checkbox' id='" + id + "'" + (k.on ? " checked" : "") + "> " + k.label + "</label>" +
+        "<span class='n'>" + (counts[k.id] || 0) + "</span>";
+      box.appendChild(row);
+      row.querySelector("input").addEventListener("change", function (e) { k.on = e.target.checked; requestDraw(); });
+    });
+  }
+
+  document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
+  document.getElementById("shade").addEventListener("change", function (e) { useShade = e.target.checked; requestDraw(); });
+  document.getElementById("seg").addEventListener("change", function (e) {
+    SEG = parseInt(e.target.value, 10);
+    if (scene) scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); });
+    requestDraw();
+  });
+  document.getElementById("reset").addEventListener("click", fitView);
+
+  // 匯出「重建參數」：每個物件一筆，單位全部轉成公尺／公斤，之後可直接餵給網頁畫布
+  document.getElementById("export").addEventListener("click", function () {
+    if (!scene) return;
+    var out = {
+      meta: { source: scene.meta && scene.meta.sourceFile, units: "meters / kg", note: "由外框與 SP3D 屬性擬合的粗略重建參數", itemCount: scene.items.length },
+      items: scene.items.map(params)
+    };
+    var blob = new Blob([JSON.stringify(out, null, 1)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "reconstruction.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  // ============================================================
+  // 7. 檔案載入
+  // ============================================================
+  function loadText(text, name) {
+    var data;
+    try { data = JSON.parse(text); } catch (err) { alert("不是有效的 JSON：" + err.message); return; }
+    if (!data || !data.items) { alert("找不到 items，請選擇外掛匯出的 properties.json。"); return; }
+    scene = buildScene(data);
+    selected = null; showInfo(null);
+    if (!scene) { alert("沒有可繪製的物件（都沒有外框）。"); return; }
+    document.getElementById("drop").classList.add("hidden");
+    document.getElementById("reset").disabled = false;
+    document.getElementById("export").disabled = false;
+    var counts = {}; scene.items.forEach(function (o) { counts[o.kind] = (counts[o.kind] || 0) + 1; });
+    var cyl = scene.items.filter(function (o) { return o.prim.type === "cylinder"; }).length;
+    document.getElementById("stats").innerHTML =
+      esc(name) + "<br>物件 " + scene.items.length + "（圓柱 " + cyl + "、方塊 " + (scene.items.length - cyl) + "）" +
+      "<br>直管 " + scene.pipeStat.pipes + "：斜管 " + scene.pipeStat.diagonal + "（符號不確定 " + scene.pipeStat.ambiguous + "）、擬合失敗 " + scene.pipeStat.failed +
+      "<br>彎頭 " + scene.pipeStat.elbows.total + "：兩端直管 " + scene.pipeStat.elbows.two + "、單端直管 " + scene.pipeStat.elbows.one + "、仍為方塊 " + scene.pipeStat.elbows.failed +
+      "<br>異徑管 " + scene.pipeStat.fittings.reducers + "：方向已判斷 " + scene.pipeStat.fittings.reducersKnown + "、方向不明 " + scene.pipeStat.fittings.reducersUnknown + "、仍為方塊 " + scene.pipeStat.fittings.reducersFailed +
+      "；三通 " + scene.pipeStat.fittings.tees + "：已擬合 " + scene.pipeStat.fittings.teesFit +
+      "<br>單位：" +
+      esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
+    buildKindList();
+    fitView();
+  }
+
+  function readFile(f) {
+    var r = new FileReader();
+    r.onload = function () { loadText(r.result, f.name); };
+    r.readAsText(f, "utf-8");
+  }
+  document.getElementById("file").addEventListener("change", function (e) { if (e.target.files[0]) readFile(e.target.files[0]); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) {
+    e.preventDefault();
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+  });
+  window.addEventListener("resize", resize);
+  buildKindList();
+  resize();
+})();
+</script>
+</body>
+</html>
