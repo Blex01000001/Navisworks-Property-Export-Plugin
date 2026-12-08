@@ -339,6 +339,141 @@
              insulated: !!(ins > 0 && od && Math.abs(best.D - od) > 1e-9) };
   }
 
+  // ------------------------------------------------------------
+  // 彎頭（Direction Change）：畫成沿圓弧掃掠的管（四分之一／八分之一圓環）。
+  //
+  // 幾何：進入彎頭的行進方向 a、離開方向 b，偏轉角 θ，彎曲半徑 R，圓弧中心 O = P1 + R·n，
+  //       弧上一點 point(φ) = O + R(−n·cosφ + a·sinφ)，φ = 0..θ；n 是彎曲平面內垂直於 a、指向 b 側的單位向量。
+  // 兩個接口都接直管：直管端點 P1、P2 與管軸方向給出 a、b，R = |P2−P1| / (2·sin(θ/2))，不需任何假設。
+  // 只有一個接口接直管：θ 由 ShortCode（90／45）得到，彎曲平面角 ψ 與 R 用「掃掠管的外框要吻合彎頭外框」搜尋。
+  // ------------------------------------------------------------
+  function elbowTheta(o) {
+    var sc = o.sp.ShortCode || "";
+    if (!/direction change/i.test(sc)) return null;
+    var m = /(\d+)/.exec(sc);
+    return m ? parseInt(m[1], 10) * Math.PI / 180 : null;
+  }
+
+  // 同 Pipeline 的直管中，端點落在彎頭外框附近者；每支直管只取最近的一端
+  function pipePorts(o, pipes) {
+    var list = [];
+    pipes.forEach(function (p) {
+      if (p.prim.type !== "cylinder" || p.sp.Pipeline !== o.sp.Pipeline) return;
+      var d = p.prim.dir, L2 = p.prim.length / 2, c = p.center;
+      var ends = [
+        { P: [c[0] - d[0] * L2, c[1] - d[1] * L2, c[2] - d[2] * L2], inward: [d[0], d[1], d[2]] },
+        { P: [c[0] + d[0] * L2, c[1] + d[1] * L2, c[2] + d[2] * L2], inward: [-d[0], -d[1], -d[2]] }
+      ];
+      var tol = 0.05 + p.prim.diameter * 0.5, best = null;
+      ends.forEach(function (e) {
+        var dist = distPointBox(e.P, o);
+        if (dist <= tol && (!best || dist < best.dist)) best = { dist: dist, pipe: p, P: e.P, d: e.inward };
+      });
+      if (best) list.push(best);
+    });
+    list.sort(function (x, y) { return x.dist - y.dist; });
+    return list;
+  }
+
+  function makeElbowGeom(P1, a, n, theta, R) {
+    return { P1: P1, a: a, n: n, bn: cross(a, n), theta: theta, R: R,
+             O: [P1[0] + R * n[0], P1[1] + R * n[1], P1[2] + R * n[2]] };
+  }
+  function elbowPoint(g, phi) {
+    var c = Math.cos(phi), sn = Math.sin(phi), q = [0, 0, 0];
+    for (var k = 0; k < 3; k++) q[k] = g.O[k] + g.R * (-g.n[k] * c + g.a[k] * sn);
+    return q;
+  }
+  // 掃掠管表面某一點；inpl 為弧上該點的徑向（圓弧中心 → 弧上點）單位向量
+  function elbowInPlane(g, phi) {
+    var c = Math.cos(phi), sn = Math.sin(phi);
+    return [-g.n[0] * c + g.a[0] * sn, -g.n[1] * c + g.a[1] * sn, -g.n[2] * c + g.a[2] * sn];
+  }
+
+  function elbowFromPorts(P1, d1, P2, d2) {
+    var a = [-d1[0], -d1[1], -d1[2]], b = d2, ab = Math.max(-1, Math.min(1, dot(a, b)));
+    var theta = Math.acos(ab);
+    if (theta < 0.2 || theta > Math.PI - 0.2) return null;
+    var nv = [b[0] - ab * a[0], b[1] - ab * a[1], b[2] - ab * a[2]];
+    var n = norm(nv);
+    var chord = [P2[0] - P1[0], P2[1] - P1[1], P2[2] - P1[2]];
+    var R = Math.sqrt(dot(chord, chord)) / (2 * Math.sin(theta / 2));
+    var exp = [Math.cos(theta / 2) * a[0] + Math.sin(theta / 2) * n[0],
+               Math.cos(theta / 2) * a[1] + Math.sin(theta / 2) * n[1],
+               Math.cos(theta / 2) * a[2] + Math.sin(theta / 2) * n[2]];
+    var cosErr = dot(norm(chord), exp);
+    if (cosErr < Math.cos(10 * Math.PI / 180)) return null;     // 兩個接口與彎頭不吻合
+    return makeElbowGeom(P1, a, n, theta, R);
+  }
+
+  function tubeBox(g, r) {
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], M = 8, N = 8, m, q, k;
+    for (m = 0; m <= M; m++) {
+      var phi = g.theta * m / M, c = elbowPoint(g, phi), ip = elbowInPlane(g, phi);
+      for (q = 0; q < N; q++) {
+        var al = 2 * Math.PI * q / N, ca = Math.cos(al), sa = Math.sin(al);
+        for (k = 0; k < 3; k++) {
+          var x = c[k] + r * (ca * ip[k] + sa * g.bn[k]);
+          if (x < lo[k]) lo[k] = x;
+          if (x > hi[k]) hi[k] = x;
+        }
+      }
+    }
+    return { lo: lo, hi: hi };
+  }
+  function tubeBoxError(g, r, o) {
+    var b = tubeBox(g, r), e = 0;
+    for (var k = 0; k < 3; k++) e += Math.abs(b.lo[k] - o.bmin[k]) + Math.abs(b.hi[k] - o.bmax[k]);
+    return e;
+  }
+
+  function elbowFromOnePort(P1, d1, theta, D, o) {
+    var a = [-d1[0], -d1[1], -d1[2]], r = D / 2;
+    var ref = Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    var u = norm(cross(a, ref)), v = cross(a, u);
+    function geomAt(psiDeg, R) {
+      var ps = psiDeg * Math.PI / 180, n = [0, 0, 0];
+      for (var k = 0; k < 3; k++) n[k] = Math.cos(ps) * u[k] + Math.sin(ps) * v[k];
+      return makeElbowGeom(P1, a, n, theta, R);
+    }
+    var best = { err: Infinity, psi: 0, R: D };
+    var psi, f;
+    for (psi = 0; psi < 360; psi += 3) {
+      for (f = 0.6; f <= 2.0001; f += 0.05) {
+        var e = tubeBoxError(geomAt(psi, f * D), r, o);
+        if (e < best.err) best = { err: e, psi: psi, R: f * D };
+      }
+    }
+    var p0 = best.psi, R0 = best.R;
+    for (psi = p0 - 3; psi <= p0 + 3.001; psi += 0.5) {
+      for (f = -0.05; f <= 0.0501; f += 0.01) {
+        var R2 = R0 + f * D, e2 = tubeBoxError(geomAt(psi, R2), r, o);
+        if (e2 < best.err) best = { err: e2, psi: psi, R: R2 };
+      }
+    }
+    if (best.err / D > 0.25) return null;
+    return { geom: geomAt(best.psi, best.R), fitError: best.err };
+  }
+
+  // 彎頭：成功回傳 primitive，否則 null（呼叫端沿用外框方塊）
+  function fitElbow(o, pipes) {
+    var theta0 = elbowTheta(o);
+    if (theta0 == null) return null;
+    var ports = [], seen = [];
+    pipePorts(o, pipes).forEach(function (x) {
+      if (seen.indexOf(x.pipe) < 0) { seen.push(x.pipe); ports.push(x); }
+    });
+    if (ports.length >= 2) {
+      var g = elbowFromPorts(ports[0].P, ports[0].d, ports[1].P, ports[1].d);
+      if (g) return { type: "elbow", geom: g, diameter: ports[0].pipe.prim.diameter, source: "two", fitError: 0 };
+    }
+    if (ports.length >= 1) {
+      var r = elbowFromOnePort(ports[0].P, ports[0].d, theta0, ports[0].pipe.prim.diameter, o);
+      if (r) return { type: "elbow", geom: r.geom, diameter: ports[0].pipe.prim.diameter, source: "one", fitError: r.fitError };
+    }
+    return null;
+  }
+
   // ============================================================
   // 3. 載入資料
   // ============================================================
@@ -391,6 +526,17 @@
       }
     });
 
+    // 彎頭：用相鄰直管的端點畫成圓弧管
+    var pipeItems = items.filter(function (o) { return o.kind === "pipe"; });
+    var estat = { total: 0, two: 0, one: 0, failed: 0 };
+    items.forEach(function (o) {
+      if (o.kind !== "fitting" || elbowTheta(o) == null) return;
+      estat.total++;
+      var fit = fitElbow(o, pipeItems);
+      if (fit) { o.prim = fit; estat[fit.source]++; } else { estat.failed++; }
+    });
+    stat.elbows = estat;
+
     var center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
     items.forEach(function (o) { o.faces = makeFaces(o, center); });
     var radius = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1;
@@ -426,6 +572,28 @@
       }
       faces.push({ pts: ring0.slice(), n: [-d[0], -d[1], -d[2]], obj: o });
       faces.push({ pts: ring1.slice(), n: [d[0], d[1], d[2]], obj: o });
+      return faces;
+    }
+    if (o.prim.type === "elbow") {
+      var g = o.prim.geom, rr = o.prim.diameter / 2, M = Math.max(4, Math.ceil(g.theta / (Math.PI / 12))), NR = 12, mi, qi;
+      var rings = [];
+      for (mi = 0; mi <= M; mi++) {
+        var phi = g.theta * mi / M, cp = elbowPoint(g, phi), ip = elbowInPlane(g, phi), ring = [];
+        for (qi = 0; qi < NR; qi++) {
+          var al = 2 * Math.PI * qi / NR, pt = [0, 0, 0];
+          for (var kk = 0; kk < 3; kk++) pt[kk] = cp[kk] - c[kk] + rr * (Math.cos(al) * ip[kk] + Math.sin(al) * g.bn[kk]);
+          ring.push(pt);
+        }
+        rings.push(ring);
+      }
+      for (mi = 0; mi < M; mi++) {
+        var ipm = elbowInPlane(g, g.theta * (mi + 0.5) / M);
+        for (qi = 0; qi < NR; qi++) {
+          var q2 = (qi + 1) % NR, am = 2 * Math.PI * (qi + 0.5) / NR, nrm = [0, 0, 0];
+          for (var k3 = 0; k3 < 3; k3++) nrm[k3] = Math.cos(am) * ipm[k3] + Math.sin(am) * g.bn[k3];
+          faces.push({ pts: [rings[mi][qi], rings[mi][q2], rings[mi + 1][q2], rings[mi + 1][qi]], n: nrm, obj: o });
+        }
+      }
       return faces;
     }
     var P = function (x, y, z) { return [x ? hi[0] : lo[0], y ? hi[1] : lo[1], z ? hi[2] : lo[2]]; };
@@ -622,9 +790,8 @@
       weightKg: parseKg(sp["Dry Weight"] != null ? sp["Dry Weight"] : sp["Support Dry Weight"]),
       locationM: loc,
       boundingBoxM: { min: o.bmin, max: o.bmax, size: o.size },
-      primitive: o.prim.type === "cylinder"
-        ? cylinderParams(o)
-        : { type: "box", sizeM: o.size },
+      primitive: o.prim.type === "cylinder" ? cylinderParams(o)
+        : (o.prim.type === "elbow" ? elbowParams(o) : { type: "box", sizeM: o.size }),
       path: o.src.path
     };
     return p;
@@ -647,6 +814,22 @@
     return r;
   }
 
+  function elbowParams(o) {
+    var g = o.prim.geom;
+    return {
+      type: "elbow",
+      angleDeg: g.theta * 180 / Math.PI,
+      bendRadiusM: g.R,
+      diameterM: o.prim.diameter,
+      startM: g.P1,
+      endM: elbowPoint(g, g.theta),
+      arcCenterM: g.O,
+      bendPlaneNormal: g.bn,
+      source: o.prim.source === "two" ? "兩端直管端點" : "單端直管 + 外框擬合",
+      fitErrorM: o.prim.fitError
+    };
+  }
+
   function showInfo(o) {
     var el = document.getElementById("info");
     if (!o) { el.className = "hint"; el.textContent = "點選畫面中的物件。"; return; }
@@ -654,6 +837,11 @@
     var p = params(o), k = KIND_BY_ID[o.kind];
     var h = "<p><span class='tag' style='border-color:rgb(" + k.color.join(",") + ")'>" + esc(k.label) + "</span> <b>" + esc(o.src.displayName) + "</b></p>";
     h += "<table>";
+    if (p.primitive.type === "elbow") {
+      h += "<tr><td>擬合形狀</td><td>彎管 " + fmt(p.primitive.angleDeg, 0) + "°，彎曲半徑 " + fmt(p.primitive.bendRadiusM * 1000, 0) +
+        " mm（R/D = " + fmt(p.primitive.bendRadiusM / p.primitive.diameterM, 2) + "），直徑 " + fmt(p.primitive.diameterM * 1000, 1) +
+        " mm；來源：" + esc(p.primitive.source) + "</td></tr>";
+    } else
     h += "<tr><td>擬合形狀</td><td>" + (p.primitive.type === "cylinder"
       ? (o.prim.diagonal
           ? "斜圓柱，方向 (" + o.prim.dir.map(function (v) { return fmt(v, 3); }).join(", ") + ")，與水平面夾 " + fmt(Math.asin(Math.abs(o.prim.dir[2])) * 180 / Math.PI, 1) + "°"
@@ -729,6 +917,7 @@
     document.getElementById("stats").innerHTML =
       esc(name) + "<br>物件 " + scene.items.length + "（圓柱 " + cyl + "、方塊 " + (scene.items.length - cyl) + "）" +
       "<br>直管 " + scene.pipeStat.pipes + "：斜管 " + scene.pipeStat.diagonal + "（符號不確定 " + scene.pipeStat.ambiguous + "）、擬合失敗 " + scene.pipeStat.failed +
+      "<br>彎頭 " + scene.pipeStat.elbows.total + "：兩端直管 " + scene.pipeStat.elbows.two + "、單端直管 " + scene.pipeStat.elbows.one + "、仍為方塊 " + scene.pipeStat.elbows.failed +
       "<br>單位：" +
       esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
     buildKindList();
