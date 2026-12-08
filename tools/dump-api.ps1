@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools\dump-api.ps1
 #   powershell -ExecutionPolicy Bypass -File tools\dump-api.ps1 -NavisDir "D:\Navis"
 # Output: api-members.txt next to this script. Read-only; touches no network.
-param([string]$NavisDir = "C:\Program Files\Autodesk\Navisworks Simulate 2023")
+param([string]$NavisDir = "C:\Program Files\Autodesk\Navisworks Manage 2023")
 
 $dll = Join-Path $NavisDir "Autodesk.Navisworks.Api.dll"
 if (-not (Test-Path $dll)) { Write-Host "Not found: $dll"; exit 1 }

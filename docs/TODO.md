@@ -5,7 +5,7 @@
 ## 待辦（需在公司電腦驗證）
 
 1. 以 `build.bat` 實際編譯；若報 API 成員錯誤，跑 `tools\dump-api.ps1` 核對（重點：`ModelItem.BoundingBox()`、`VariantDataType` 成員、`NamedConstant.Name`、`Document.Units`）。
-2. 確認 Navisworks **Simulate** 2023 支援載入 .NET 外掛，以及使用者層級 `%APPDATA%\Autodesk Navisworks Simulate 2023\Plugins\` 路徑有效。
+2. 確認 Navisworks **Manage** 2023 的使用者層級 `%APPDATA%\Autodesk Navisworks Manage 2023\Plugins\` 路徑有效（Manage 支援外掛，此項只需確認路徑）。
 3. 確認按鈕在 Add-ins 頁籤的實際位置。
 4. 驗證 `DoubleLength`／`DoubleAngle` 的 `ToDouble()` 單位（模型單位、弧度）。
 5. 驗證 `ModelItem` 去重：同時選取父節點與子節點並勾「含子物件」，筆數是否重複。

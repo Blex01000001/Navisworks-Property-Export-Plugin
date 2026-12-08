@@ -1,6 +1,6 @@
 # Navisworks Property Export Plugin
 
-把 Navisworks Simulate 2023 中**選取物件**的所有屬性匯出成 `properties.json`（完整資料）與
+把 Navisworks Manage 2023 中**選取物件**的所有屬性匯出成 `properties.json`（完整資料）與
 `summary.csv`（屬性結構摘要）。用途是探索 Intergraph Smart 3D 發佈的模型裡實際有哪些屬性。
 
 - 只讀取，不修改模型。
@@ -10,8 +10,8 @@
 ## 1. 編譯
 
 1. 用記事本開啟 `build.bat`，確認開頭三個變數：
-   - `NAVIS_DIR`：Navisworks 安裝資料夾（內含 `Autodesk.Navisworks.Api.dll`），預設 `C:\Program Files\Autodesk\Navisworks Simulate 2023`
-   - `NAVIS_APPDATA_NAME`：使用者層級資料夾名稱，預設 `Autodesk Navisworks Simulate 2023`
+   - `NAVIS_DIR`：Navisworks 安裝資料夾（內含 `Autodesk.Navisworks.Api.dll`），預設 `C:\Program Files\Autodesk\Navisworks Manage 2023`
+   - `NAVIS_APPDATA_NAME`：使用者層級資料夾名稱，預設 `Autodesk Navisworks Manage 2023`
    - `CSC`：`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`
 2. 在專案資料夾執行（CMD）：
    ```
@@ -27,13 +27,13 @@
 
 **優先：使用者層級（不需系統管理員權限）**
 ```
-%APPDATA%\Autodesk Navisworks Simulate 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll
+%APPDATA%\Autodesk Navisworks Manage 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll
 ```
-即 `C:\Users\<你>\AppData\Roaming\Autodesk Navisworks Simulate 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll`
+即 `C:\Users\<你>\AppData\Roaming\Autodesk Navisworks Manage 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll`
 
 **備選：系統層級（需系統管理員權限）**
 ```
-C:\Program Files\Autodesk\Navisworks Simulate 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll
+C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll
 ```
 
 安裝後**重新啟動 Navisworks**。若 DLL 是從網路或信件取得，先在檔案「內容」勾選「解除封鎖」。
@@ -85,7 +85,7 @@ C:\Program Files\Autodesk\Navisworks Simulate 2023\Plugins\NavisPropertyExport\N
 | 說找不到 `Autodesk.Navisworks.Api.dll` | 修改 `NAVIS_DIR`，指到實際安裝資料夾。 |
 | 編譯錯誤 `CS1061 … does not contain a definition for …`（API 成員名稱不符） | 執行 `powershell -ExecutionPolicy Bypass -File tools\dump-api.ps1`，把產生的 `tools\api-members.txt` 提供給開發者核對。原始碼中標示「【不確定】」的地方最可能出問題，例如 `BoundingBox()` 是方法或屬性、`VariantDataType` 成員名稱。 |
 | 編譯錯誤 `CS1056` 或中文亂碼 | 原始檔須為 UTF-8，`build.bat` 已加 `/codepage:65001`；不要用其他編碼另存。 |
-| 外掛沒出現 | 1) 資料夾名與 DLL 名是否相同；2) 路徑的年份／產品名是否與你的 Navisworks 相符（Simulate / Manage 不同）；3) 是否重啟過；4) DLL 是否被封鎖；5) 到 Navisworks 的 Options → Developer／Plugins 相關設定查看載入狀態（【不確定】位置依版本而異）。 |
+| 外掛沒出現 | 1) 資料夾名與 DLL 名是否相同；2) 路徑的年份／產品名是否與你的 Navisworks 相符（Simulate / Manage 不同，你的是 Manage）；3) 是否重啟過；4) DLL 是否被封鎖；5) 到 Navisworks 的 Options → Developer／Plugins 相關設定查看載入狀態（【不確定】位置依版本而異）。 |
 | 載入時出現版本／BadImageFormat 錯誤 | Navisworks 為 64 位元，本專案以 `/platform:x64` 編譯；確認用的是 Navisworks 2023 的 DLL，且機器安裝 .NET Framework 4.8。 |
 | 更新 DLL 時複製失敗 | Navisworks 執行中會鎖住 DLL，先關閉。 |
 | 「Add-ins」頁籤沒有按鈕但外掛已載入 | 按鈕可能在 External Tools 下拉選單內。 |
