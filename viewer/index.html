@@ -195,15 +195,27 @@
     return null;
   }
 
-  function classify(sp) {
+  // 有些管件的 ShortCode 是空的（例如名稱為 "Pipe"、"Flange-xxxx" 的零件），用名稱與描述補判
+  function partName(sp, name) {
+    if (!sp) return "";
+    // 閥門底下的法蘭零件，ShortCode 沿用閥門的（例如 Gate Valve），要以名稱優先判成法蘭
+    if (/^flange/i.test(name || "")) return "Flange";
+    if (sp.ShortCode) return sp.ShortCode;
+    var desc = sp.Description || "", nm = name || "";
+    if (/^pipe$/i.test(nm) || /^PIPE\b/.test(desc)) return "Piping";
+    if (/flange/i.test(nm) || /\bFLANGE\b/.test(desc)) return "Flange";
+    return "";
+  }
+
+  function classify(sp, part) {
     if (!sp) return "other";
     if ("Volume Type" in sp) return "volume";
     if ("Port No" in sp) return "port";
     if ("Eqp Type 0" in sp) return "equipment";
     if ("Section Name" in sp) return "structure";
     if ("ShortCode" in sp) {
-      if (sp.ShortCode === "Piping") return "pipe";
-      if (/valve/i.test(sp.ShortCode || "")) return "valve";
+      if (part === "Piping") return "pipe";
+      if (/valve/i.test(part) || /relief valve/i.test(sp.Description || "")) return "valve";
       return "fitting";
     }
     if ("Support Assembly" in sp) return "support";
@@ -356,7 +368,7 @@
   // 只有一個接口接直管：θ 由 ShortCode（90／45）得到，彎曲平面角 ψ 與 R 用「掃掠管的外框要吻合彎頭外框」搜尋。
   // ------------------------------------------------------------
   function elbowTheta(o) {
-    var sc = o.sp.ShortCode || "";
+    var sc = o.part || "";
     if (!/direction change/i.test(sc)) return null;
     var m = /(\d+)/.exec(sc);
     return m ? parseInt(m[1], 10) * Math.PI / 180 : null;
@@ -459,25 +471,65 @@
         if (e2 < best.err) best = { err: e2, psi: psi, R: R2 };
       }
     }
-    if (best.err / D > 0.25) return null;
+    if (best.err / D > 0.4) return null;
     return { geom: geomAt(best.psi, best.R), fitError: best.err };
   }
 
-  // 彎頭：成功回傳 primitive，否則 null（呼叫端沿用外框方塊）
-  function fitElbow(o, pipes) {
+  // 帶軸線的零件（圓柱、異徑管）的兩個端面：P = 端面中心，inward = 由端面朝零件內部的單位向量
+  function axisEnds(q) {
+    var pr = q.prim, out = [];
+    if (pr.type === "cylinder") {
+      var d = pr.dir, L2 = pr.length / 2, c = q.center;
+      out.push({ P: [c[0] - d[0] * L2, c[1] - d[1] * L2, c[2] - d[2] * L2], inward: [d[0], d[1], d[2]] });
+      out.push({ P: [c[0] + d[0] * L2, c[1] + d[1] * L2, c[2] + d[2] * L2], inward: [-d[0], -d[1], -d[2]] });
+    } else if (pr.type === "reducer") {
+      var rd = norm([pr.end[0] - pr.start[0], pr.end[1] - pr.start[1], pr.end[2] - pr.start[2]]);
+      out.push({ P: pr.start, inward: rd });
+      out.push({ P: pr.end, inward: [-rd[0], -rd[1], -rd[2]] });
+    }
+    return out;
+  }
+
+  // 非直管的相鄰零件（法蘭、聯結器、異徑管…）端面落在 o 外框上、且朝外延伸者
+  function neighborPorts(o, others) {
+    var list = [];
+    others.forEach(function (q) {
+      if (q === o || q.kind === "pipe") return;
+      var best = null;
+      axisEnds(q).forEach(function (e) {
+        var dist = distPointBox(e.P, o);
+        var out = [e.P[0] - o.center[0], e.P[1] - o.center[1], e.P[2] - o.center[2]];
+        if (dist <= 0.03 && dot(e.inward, out) > 0 && (!best || dist < best.dist)) best = { dist: dist, item: q, P: e.P, d: e.inward, dia: null };
+      });
+      if (best) list.push(best);
+    });
+    list.sort(function (x, y) { return x.dist - y.dist; });
+    return list;
+  }
+
+  // 彎頭：成功回傳 primitive，否則 null（呼叫端沿用外框方塊）。
+  // 接口 = 相鄰直管端點，或相鄰法蘭／異徑管等零件的端面中心。
+  function fitElbow(o, pipes, others) {
     var theta0 = elbowTheta(o);
     if (theta0 == null) return null;
     var ports = [], seen = [];
     pipePorts(o, pipes).forEach(function (x) {
-      if (seen.indexOf(x.pipe) < 0) { seen.push(x.pipe); ports.push(x); }
+      if (seen.indexOf(x.pipe) < 0) { seen.push(x.pipe); x.dia = x.pipe.prim.diameter; ports.push(x); }
     });
+    neighborPorts(o, others).forEach(function (x) {
+      if (seen.indexOf(x.item) < 0) { seen.push(x.item); ports.push(x); }
+    });
+    var D = null;
+    ports.forEach(function (x) { if (D == null && x.dia) D = x.dia; });
+    if (D == null) { var np = npdPair(o.sp); D = np ? odOfNps(np.a) : null; }
+    if (D == null) return null;
     if (ports.length >= 2) {
       var g = elbowFromPorts(ports[0].P, ports[0].d, ports[1].P, ports[1].d);
-      if (g) return { type: "elbow", geom: g, diameter: ports[0].pipe.prim.diameter, source: "two", fitError: 0 };
+      if (g) return { type: "elbow", geom: g, diameter: D, source: "two", fitError: 0 };
     }
     if (ports.length >= 1) {
-      var r = elbowFromOnePort(ports[0].P, ports[0].d, theta0, ports[0].pipe.prim.diameter, o);
-      if (r) return { type: "elbow", geom: r.geom, diameter: ports[0].pipe.prim.diameter, source: "one", fitError: r.fitError };
+      var r = elbowFromOnePort(ports[0].P, ports[0].d, theta0, D, o);
+      if (r) return { type: "elbow", geom: r.geom, diameter: D, source: "one", fitError: r.fitError };
     }
     return null;
   }
@@ -491,30 +543,36 @@
     if (!n) return null;
     return { a: n.mainIn, b: (n.branchIn && n.branchIn > 0) ? n.branchIn : n.mainIn };
   }
-  function reducerKind(o) { return /size change|swage|reducer/i.test(o.sp.ShortCode || ""); }
-  function teeKind(o) { return /tee/i.test(o.sp.ShortCode || ""); }
+  function reducerKind(o) { return /size change|swage|reducer/i.test(o.part || ""); }
+  function teeKind(o) { return /tee/i.test(o.part || ""); }
 
-  // 在異徑管軸線（沿 ax）的某一側，找最近的同軸直管，回傳它的直徑；找不到回傳 null
-  function neighborDiameter(o, ax, side, pipes, Dref) {
-    var best = null;
-    pipes.forEach(function (p) {
-      var pr = p.prim;
-      if (pr.type !== "cylinder" || Math.abs(pr.dir[ax]) < 0.98) return;
-      for (var k = 0; k < 3; k++) {
-        if (k !== ax && Math.abs(p.center[k] - o.center[k]) > 0.5 * Dref + 0.02) return;
-      }
-      var lo = p.center[ax] - pr.length / 2, hi = p.center[ax] + pr.length / 2, gap;
-      if (side > 0) gap = lo - o.bmax[ax]; else gap = o.bmin[ax] - hi;
-      if (gap < -0.03 || gap > 1.5) return;
-      if (!best || gap < best.gap) best = { gap: gap, dia: pr.diameter };
-    });
-    return best ? best.dia : null;
+  // 相鄰零件在接合處可能的名義管徑（吋）。異徑管、三通有兩個尺寸，其餘取 NPD 的第一個
+  function nominalSet(q) {
+    var n = npdPair(q.sp);
+    if (!n) return [];
+    if (reducerKind(q) || teeKind(q)) return n.a === n.b ? [n.a] : [n.a, n.b];
+    return [n.a];
   }
 
-  function fitReducer(o, pipes) {
+  // 端面中心 Q 處相鄰零件的名義管徑投票：落在 big 或 small；neighbor 為可取得中心線的同軸圓柱零件
+  function endInfo(o, Q, big, small, items) {
+    var vb = 0, vs = 0, nb = null;
+    items.forEach(function (q) {
+      if (q === o || distPointBox(Q, q) > 0.03) return;
+      var set = nominalSet(q), hb = set.indexOf(big) >= 0, hs = set.indexOf(small) >= 0;
+      if (hb && !hs) vb++; else if (hs && !hb) vs++;
+      if (q.prim.type === "cylinder" && !nb) nb = q;
+    });
+    return { label: vb > vs ? "big" : (vs > vb ? "small" : null), neighbor: nb };
+  }
+
+  // 異徑管：兩端各看相鄰零件（直管、法蘭、閥門、彎頭…）的 NPD，判斷大端與小端；
+  // 偏心異徑管若小端有同軸圓柱鄰居，用鄰居中心線決定偏移。
+  function fitReducer(o, items) {
     var np = npdPair(o.sp);
-    if (!np) return null;
-    var Dbig = odOfNps(Math.max(np.a, np.b)), Dsm = odOfNps(Math.min(np.a, np.b));
+    if (!np || np.a === np.b) return null;
+    var big = Math.max(np.a, np.b), small = Math.min(np.a, np.b);
+    var Dbig = odOfNps(big), Dsm = odOfNps(small);
     var cands = [], ax;
     for (ax = 0; ax < 3; ax++) {
       var err = (Math.abs(o.size[(ax + 1) % 3] - Dbig) + Math.abs(o.size[(ax + 2) % 3] - Dbig)) / Dbig;
@@ -523,27 +581,120 @@
     if (!cands.length) return null;
     cands.sort(function (x, y) { return x.err - y.err; });
 
-    var chosen = null;
-    for (var i = 0; i < cands.length && !chosen; i++) {
-      var nbMin = neighborDiameter(o, cands[i].ax, -1, pipes, Dbig), nbMax = neighborDiameter(o, cands[i].ax, 1, pipes, Dbig);
-      if (nbMin != null || nbMax != null) chosen = { ax: cands[i].ax, nbMin: nbMin, nbMax: nbMax };
+    function ends(a) {
+      var q0 = o.center.slice(), q1 = o.center.slice();
+      q0[a] = o.bmin[a]; q1[a] = o.bmax[a];
+      return { q0: q0, q1: q1, e0: endInfo(o, q0, big, small, items), e1: endInfo(o, q1, big, small, items) };
     }
-    var known = !!chosen;
-    if (!chosen) chosen = { ax: cands[0].ax, nbMin: null, nbMax: null };
+    var chosen = null, i;
+    for (i = 0; i < cands.length && !chosen; i++) {
+      var t = ends(cands[i].ax);
+      if (t.e0.label || t.e1.label) { chosen = t; chosen.ax = cands[i].ax; }
+    }
+    if (!chosen) { chosen = ends(cands[0].ax); chosen.ax = cands[0].ax; }
     ax = chosen.ax;
 
-    var r0, r1;
-    if (known) {
-      var sA = (chosen.nbMin != null ? Math.abs(chosen.nbMin - Dbig) : 0) + (chosen.nbMax != null ? Math.abs(chosen.nbMax - Dsm) : 0);
-      var sB = (chosen.nbMin != null ? Math.abs(chosen.nbMin - Dsm) : 0) + (chosen.nbMax != null ? Math.abs(chosen.nbMax - Dbig) : 0);
-      if (sA <= sB) { r0 = Dbig / 2; r1 = Dsm / 2; } else { r0 = Dsm / 2; r1 = Dbig / 2; }
+    var score = (chosen.e0.label === "big" ? 1 : 0) + (chosen.e1.label === "small" ? 1 : 0)
+              - (chosen.e0.label === "small" ? 1 : 0) - (chosen.e1.label === "big" ? 1 : 0);
+    var known = score !== 0, r0, r1, offsetApplied = false;
+    var eccentric = /eccentric/i.test(o.part || "");
+    if (!known) {
+      r0 = r1 = (Dbig + Dsm) / 4;       // 看不出哪端大：畫平均直徑的圓柱，不亂猜方向
     } else {
-      r0 = r1 = (Dbig + Dsm) / 4;      // 看不出哪端大：畫平均直徑的圓柱，不亂猜方向
+      var smallAtEnd = score > 0;       // score > 0：min 端是大端、max 端是小端
+      r0 = smallAtEnd ? Dbig / 2 : Dsm / 2;
+      r1 = smallAtEnd ? Dsm / 2 : Dbig / 2;
+      if (eccentric) {
+        var nb = smallAtEnd ? chosen.e1.neighbor : chosen.e0.neighbor;
+        if (nb && Math.abs(nb.prim.dir[ax]) > 0.98) {
+          var sp = smallAtEnd ? chosen.q1 : chosen.q0;
+          for (var k = 0; k < 3; k++) if (k !== ax) sp[k] = nb.center[k];
+          offsetApplied = true;
+        }
+      }
     }
-    var s0 = o.center.slice(), s1 = o.center.slice();
-    s0[ax] = o.bmin[ax]; s1[ax] = o.bmax[ax];
-    return { type: "reducer", start: s0, end: s1, r0: r0, r1: r1, axis: ax, known: known,
-             eccentric: /eccentric/i.test(o.sp.ShortCode || "") };
+    var axisDir = [0, 0, 0]; axisDir[ax] = 1;
+    return { type: "reducer", start: chosen.q0, end: chosen.q1, r0: r0, r1: r1, axis: ax, axisDir: axisDir,
+             known: known, eccentric: eccentric, offsetApplied: offsetApplied };
+  }
+
+  // 相鄰零件的軸向投票：軸線朝向 o、端面落在 o 外框上的零件，其軸向（沿世界 X/Y/Z）得票。
+  // 回傳 { f: 得票最多的軸（無則 -1）, centers: 該軸投票者的中心點 }
+  function flowAxisVotes(o, items) {
+    var votes = [0, 0, 0], lines = [[], [], []], k;
+    items.forEach(function (q) {
+      if (q === o) return;
+      axisEnds(q).forEach(function (e) {
+        if (distPointBox(e.P, o) > 0.03) return;
+        var out = [e.P[0] - o.center[0], e.P[1] - o.center[1], e.P[2] - o.center[2]];
+        if (dot(e.inward, out) <= 0) return;
+        for (k = 0; k < 3; k++) if (Math.abs(e.inward[k]) > 0.98) { votes[k]++; lines[k].push(q.center); }
+      });
+    });
+    var f = -1, bestV = 0;
+    for (k = 0; k < 3; k++) if (votes[k] > bestV) { bestV = votes[k]; f = k; }
+    return { f: f, votes: bestV, centers: f >= 0 ? lines[f] : [] };
+  }
+
+  // ------------------------------------------------------------
+  // 其餘管件的實心圓柱近似（法蘭、聯結器、堵頭、支管台、盲板、壓力計…）：
+  // 外框兩邊相等、第三邊明顯不同 → 以第三邊為軸的圓柱，否則維持方塊。
+  // ------------------------------------------------------------
+  function fitSolidCylinder(o, items) {
+    var sz = o.size;
+    for (var ax = 0; ax < 3; ax++) {
+      var o1 = sz[(ax + 1) % 3], o2 = sz[(ax + 2) % 3], big = Math.max(o1, o2);
+      if (big <= 0) continue;
+      var eq = Math.abs(o1 - o2) / big <= 0.15;
+      var diff = Math.abs(sz[ax] - big) / Math.max(sz[ax], big) >= 0.12;
+      if (eq && diff) {
+        var dir = [0, 0, 0]; dir[ax] = 1;
+        return { type: "cylinder", axis: ax, dir: dir, diameter: (o1 + o2) / 2, length: sz[ax], solid: true };
+      }
+    }
+    // 接近正方體（聯結器長度 ≈ 直徑）：軸向看相鄰零件
+    var fv = flowAxisVotes(o, items);
+    if (fv.f >= 0) {
+      var a = fv.f, d2 = [0, 0, 0]; d2[a] = 1;
+      return { type: "cylinder", axis: a, dir: d2, diameter: (sz[(a + 1) % 3] + sz[(a + 2) % 3]) / 2, length: sz[a], solid: true };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------
+  // 閥門（近似）：本體圓柱 + 兩端法蘭圓盤 + 閥桿 + 手輪。
+  //   流向軸 f：由「軸線朝向閥門外框、端面落在外框上」的相鄰零件投票得出（沒有就維持方塊）；
+  //   閥桿軸：其餘兩軸中外框較長者；閥桿朝向：由相鄰零件中心線偏向哪一側決定，無資訊時朝 +。
+  // ------------------------------------------------------------
+  function fitValve(o, items) {
+    var fv = flowAxisVotes(o, items), f = fv.f, bestV = fv.votes;
+    if (f < 0) return null;
+
+    var a1 = (f + 1) % 3, a2 = (f + 2) % 3;
+    var st = o.size[a1] >= o.size[a2] ? a1 : a2, t = (st === a1) ? a2 : a1;
+    var F = o.size[f], S = o.size[st], W = o.size[t];
+    if (F <= 0 || W <= 0) return null;
+
+    var sign = 1;
+    if (fv.centers.length) {
+      var m = 0; fv.centers.forEach(function (c) { m += c[st]; }); m /= fv.centers.length;
+      var cLo = o.bmin[st] + W / 2, cHi = o.bmax[st] - W / 2;
+      sign = Math.abs(m - cLo) <= Math.abs(m - cHi) ? 1 : -1;
+    }
+    var B = o.center.slice();
+    B[st] = sign > 0 ? o.bmin[st] + W / 2 : o.bmax[st] - W / 2;
+    function at(axis, v) { var q = B.slice(); q[axis] = v; return q; }
+    var tf = 0.16 * F, rb = 0.4 * W, rf = W / 2, parts = [];
+    parts.push({ start: at(f, o.bmin[f] + tf), end: at(f, o.bmax[f] - tf), r0: rb, r1: rb });          // 本體
+    parts.push({ start: at(f, o.bmin[f]), end: at(f, o.bmin[f] + tf), r0: rf, r1: rf });               // 法蘭
+    parts.push({ start: at(f, o.bmax[f] - tf), end: at(f, o.bmax[f]), r0: rf, r1: rf });
+    if (S > W * 1.15) {
+      var hw = Math.min(0.03, 0.06 * S), far = sign > 0 ? o.bmax[st] : o.bmin[st], stemEnd = far - sign * hw;
+      var rs = Math.max(0.004, 0.06 * W), rh = 0.95 * Math.min(F, W) / 2;
+      parts.push({ start: B, end: at(st, stemEnd), r0: rs, r1: rs });                                  // 閥桿
+      parts.push({ start: at(st, stemEnd), end: at(st, far), r0: rh, r1: rh });                        // 手輪
+    }
+    return { type: "composite", label: "valve", parts: parts, flowAxis: f, stemAxis: st, stemSign: sign, votes: bestV };
   }
 
   // 任何管線的直管，端點落在三通外框附近、且朝外延伸者
@@ -562,11 +713,11 @@
     return list;
   }
 
-  function fitTee(o, pipes) {
+  function fitTee(o, pipes, others) {
     var np = npdPair(o.sp);
     if (!np) return null;
     var Drun = odOfNps(np.a), Dbr = odOfNps(np.b);
-    var ports = pipePortsAny(o, pipes, 0.03);
+    var ports = pipePortsAny(o, pipes, 0.03).concat(neighborPorts(o, others));
     if (!ports.length) return null;
     var best = null, ra, ba, sg;
     for (ra = 0; ra < 3; ra++) {
@@ -616,10 +767,11 @@
       var bmax = [it.boundingBox.max.x * scale, it.boundingBox.max.y * scale, it.boundingBox.max.z * scale];
       var size = [bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]];
       var sp = sp3dMap(it);
-      var kind = classify(sp);
+      var part = partName(sp, it.displayName);
+      var kind = classify(sp, part);
       var prim = fitPrimitive(kind, size);
       var obj = {
-        src: it, sp: sp || {}, kind: kind, bmin: bmin, bmax: bmax, size: size, prim: prim,
+        src: it, sp: sp || {}, part: part, kind: kind, bmin: bmin, bmax: bmax, size: size, prim: prim,
         center: [(bmin[0] + bmax[0]) / 2, (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2],
         faces: null
       };
@@ -651,33 +803,42 @@
       }
     });
 
-    // 彎頭：用相鄰直管的端點畫成圓弧管
+    // 管件擬合。順序有相依：實心圓柱（法蘭等）與異徑管先做，彎頭、三通可用它們的端面當接口，閥門最後（需要鄰居的軸向）
     var pipeItems = items.filter(function (o) { return o.kind === "pipe"; });
-    var estat = { total: 0, two: 0, one: 0, failed: 0 };
-    items.forEach(function (o) {
-      if (o.kind !== "fitting" || elbowTheta(o) == null) return;
-      estat.total++;
-      var fit = fitElbow(o, pipeItems);
-      if (fit) { o.prim = fit; estat[fit.source]++; } else { estat.failed++; }
-    });
-    stat.elbows = estat;
+    var cnt = { solid: [0, 0], reducer: [0, 0], reducerKnown: 0, elbow: [0, 0], elbowTwo: 0, elbowOne: 0, tee: [0, 0], valve: [0, 0] };
+    var isSpecial = function (o) { return elbowTheta(o) != null || reducerKind(o) || teeKind(o); };
 
-    // 異徑管與三通
-    var rstat = { reducers: 0, reducersKnown: 0, reducersUnknown: 0, reducersFailed: 0, tees: 0, teesFit: 0 };
-    items.forEach(function (o) {
-      if (o.kind !== "fitting") return;
-      var fit;
-      if (reducerKind(o)) {
-        rstat.reducers++;
-        fit = fitReducer(o, pipeItems);
-        if (fit) { o.prim = fit; if (fit.known) rstat.reducersKnown++; else rstat.reducersUnknown++; } else rstat.reducersFailed++;
-      } else if (teeKind(o)) {
-        rstat.tees++;
-        fit = fitTee(o, pipeItems);
-        if (fit) { o.prim = fit; rstat.teesFit++; }
-      }
+    items.forEach(function (o) {                       // 1) 其餘管件：實心圓柱
+      if (o.kind !== "fitting" || isSpecial(o)) return;
+      cnt.solid[1]++;
+      var fit = fitSolidCylinder(o, all);
+      if (fit) { o.prim = fit; cnt.solid[0]++; }
     });
-    stat.fittings = rstat;
+    items.forEach(function (o) {                       // 2) 異徑管
+      if (o.kind !== "fitting" || !reducerKind(o)) return;
+      cnt.reducer[1]++;
+      var fit = fitReducer(o, all);
+      if (fit) { o.prim = fit; cnt.reducer[0]++; if (fit.known) cnt.reducerKnown++; }
+    });
+    items.forEach(function (o) {                       // 3) 彎頭
+      if (o.kind !== "fitting" || elbowTheta(o) == null) return;
+      cnt.elbow[1]++;
+      var fit = fitElbow(o, pipeItems, all);
+      if (fit) { o.prim = fit; cnt.elbow[0]++; if (fit.source === "two") cnt.elbowTwo++; else cnt.elbowOne++; }
+    });
+    items.forEach(function (o) {                       // 4) 三通
+      if (o.kind !== "fitting" || !teeKind(o)) return;
+      cnt.tee[1]++;
+      var fit = fitTee(o, pipeItems, all);
+      if (fit) { o.prim = fit; cnt.tee[0]++; }
+    });
+    items.forEach(function (o) {                       // 5) 閥門
+      if (o.kind !== "valve") return;
+      cnt.valve[1]++;
+      var fit = fitValve(o, all);
+      if (fit) { o.prim = fit; cnt.valve[0]++; }
+    });
+    stat.fit = cnt;
 
     var center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
     items.forEach(function (o) { o.faces = makeFaces(o, center); });
@@ -688,9 +849,9 @@
 
   // 每個面 = { pts: [[x,y,z]...], n: [nx,ny,nz], obj }，座標已減去場景中心（避免大座標精度問題）
   // 截頭圓錐（r0 = r1 即圓柱）：P0、P1 為絕對座標，輸出座標已減去場景中心 c
-  function loftFaces(P0, P1, r0, r1, o, c) {
+  function loftFaces(P0, P1, r0, r1, o, c, axisDir) {
     var faces = [], N = SEG, k, m;
-    var d = norm([P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]]);
+    var d = axisDir || norm([P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]]);
     var ref = Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
     var u = norm(cross(d, ref)), v = cross(d, u);
     var ring0 = [], ring1 = [];
@@ -724,7 +885,15 @@
                        [ce[0] + d[0] * L2, ce[1] + d[1] * L2, ce[2] + d[2] * L2], r, r, o, c);
     }
     if (o.prim.type === "reducer") {
-      return loftFaces(o.prim.start, o.prim.end, o.prim.r0, o.prim.r1, o, c);
+      return loftFaces(o.prim.start, o.prim.end, o.prim.r0, o.prim.r1, o, c, o.prim.axisDir);
+    }
+    if (o.prim.type === "composite") {
+      var all2 = [];
+      o.prim.parts.forEach(function (pt) {
+        // 沿各自端點方向掃出；方向由端點差決定，零長度的部件略過
+        if (dist3(pt.start, pt.end) > 1e-6) all2 = all2.concat(loftFaces(pt.start, pt.end, pt.r0, pt.r1, o, c));
+      });
+      return all2;
     }
     if (o.prim.type === "tee") {
       var tr = o.prim.run, tb = o.prim.branch;
@@ -955,7 +1124,8 @@
       primitive: o.prim.type === "cylinder" ? cylinderParams(o)
         : (o.prim.type === "elbow" ? elbowParams(o)
         : (o.prim.type === "reducer" ? reducerParams(o)
-        : (o.prim.type === "tee" ? teeParams(o) : { type: "box", sizeM: o.size }))),
+        : (o.prim.type === "tee" ? teeParams(o)
+        : (o.prim.type === "composite" ? valveParams(o) : { type: "box", sizeM: o.size })))),
       path: o.src.path
     };
     return p;
@@ -997,8 +1167,15 @@
   function reducerParams(o) {
     var r = o.prim;
     return { type: "reducer", startM: r.start, endM: r.end, startDiameterM: r.r0 * 2, endDiameterM: r.r1 * 2,
-             eccentric: r.eccentric, orientationKnown: r.known,
-             note: r.eccentric ? "偏心異徑管以同軸近似（未求出偏移方向）" : undefined };
+             eccentric: r.eccentric, orientationKnown: r.known, eccentricOffsetApplied: r.offsetApplied,
+             note: (r.eccentric && !r.offsetApplied) ? "偏心異徑管以同軸近似（未求出偏移方向）" : undefined };
+  }
+  function valveParams(o) {
+    var v = o.prim;
+    return { type: "valve", approximate: true,
+             flowAxis: "XYZ".charAt(v.flowAxis), stemAxis: "XYZ".charAt(v.stemAxis), stemSign: v.stemSign,
+             note: "本體圓柱 + 兩端法蘭 + 閥桿 + 手輪的近似形狀",
+             parts: v.parts.map(function (q) { return { startM: q.start, endM: q.end, startDiameterM: q.r0 * 2, endDiameterM: q.r1 * 2 }; }) };
   }
   function teeParams(o) {
     var t = o.prim;
@@ -1015,9 +1192,12 @@
     var p = params(o), k = KIND_BY_ID[o.kind];
     var h = "<p><span class='tag' style='border-color:rgb(" + k.color.join(",") + ")'>" + esc(k.label) + "</span> <b>" + esc(o.src.displayName) + "</b></p>";
     h += "<table>";
-    if (p.primitive.type === "reducer") {
+    if (p.primitive.type === "valve") {
+      h += "<tr><td>擬合形狀</td><td>閥門（近似）：本體＋法蘭" + (o.prim.parts.length > 3 ? "＋閥桿＋手輪" : "") + "；流向軸 " + p.primitive.flowAxis +
+        (o.prim.parts.length > 3 ? "，閥桿軸 " + p.primitive.stemAxis + "（" + (p.primitive.stemSign > 0 ? "+" : "−") + "）" : "") + "</td></tr>";
+    } else if (p.primitive.type === "reducer") {
       h += "<tr><td>擬合形狀</td><td>異徑管 " + fmt(p.primitive.startDiameterM * 1000, 1) + " → " + fmt(p.primitive.endDiameterM * 1000, 1) + " mm（沿軸由小座標端到大座標端）" +
-        (p.primitive.orientationKnown ? "" : "；<b>看不出哪端較大</b>，暫以平均直徑畫圓柱") + (p.primitive.eccentric ? "；偏心，以同軸近似" : "") + "</td></tr>";
+        (p.primitive.orientationKnown ? "" : "；<b>看不出哪端較大</b>，暫以平均直徑畫圓柱") + (p.primitive.eccentric ? (p.primitive.eccentricOffsetApplied ? "；偏心，已依鄰居中心線偏移" : "；偏心，以同軸近似") : "") + "</td></tr>";
     } else if (p.primitive.type === "tee") {
       h += "<tr><td>擬合形狀</td><td>三通：主管 " + fmt(p.primitive.run.diameterM * 1000, 1) + " mm，支管 " + fmt(p.primitive.branch.diameterM * 1000, 1) + " mm</td></tr>";
     } else if (p.primitive.type === "elbow") {
@@ -1101,13 +1281,14 @@
     document.getElementById("reset").disabled = false;
     document.getElementById("export").disabled = false;
     var counts = {}; scene.items.forEach(function (o) { counts[o.kind] = (counts[o.kind] || 0) + 1; });
-    var cyl = scene.items.filter(function (o) { return o.prim.type === "cylinder"; }).length;
+    var cyl = scene.items.filter(function (o) { return o.prim.type !== "box"; }).length;
+    var f = scene.pipeStat.fit;
     document.getElementById("stats").innerHTML =
-      esc(name) + "<br>物件 " + scene.items.length + "（圓柱 " + cyl + "、方塊 " + (scene.items.length - cyl) + "）" +
+      esc(name) + "<br>物件 " + scene.items.length + "（已擬合 " + cyl + "、外框方塊 " + (scene.items.length - cyl) + "）" +
       "<br>直管 " + scene.pipeStat.pipes + "：斜管 " + scene.pipeStat.diagonal + "（符號不確定 " + scene.pipeStat.ambiguous + "）、擬合失敗 " + scene.pipeStat.failed +
-      "<br>彎頭 " + scene.pipeStat.elbows.total + "：兩端直管 " + scene.pipeStat.elbows.two + "、單端直管 " + scene.pipeStat.elbows.one + "、仍為方塊 " + scene.pipeStat.elbows.failed +
-      "<br>異徑管 " + scene.pipeStat.fittings.reducers + "：方向已判斷 " + scene.pipeStat.fittings.reducersKnown + "、方向不明 " + scene.pipeStat.fittings.reducersUnknown + "、仍為方塊 " + scene.pipeStat.fittings.reducersFailed +
-      "；三通 " + scene.pipeStat.fittings.tees + "：已擬合 " + scene.pipeStat.fittings.teesFit +
+      "<br>管件擬合（成功／總數）：彎頭 " + f.elbow[0] + "/" + f.elbow[1] + "、三通 " + f.tee[0] + "/" + f.tee[1] +
+      "、異徑管 " + f.reducer[0] + "/" + f.reducer[1] + "（大小端判出 " + f.reducerKnown + "）、閥門 " + f.valve[0] + "/" + f.valve[1] +
+      "、法蘭／聯結器等 " + f.solid[0] + "/" + f.solid[1] +
       "<br>單位：" +
       esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
     buildKindList();
