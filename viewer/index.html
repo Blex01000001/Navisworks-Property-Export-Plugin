@@ -183,6 +183,7 @@
     { id: "valve",     label: "閥門",     color: [224, 83, 61],  on: true },
     { id: "equipment", label: "設備",     color: [92, 184, 92],  on: true },
     { id: "structure", label: "結構／附屬", color: [150, 150, 165], on: true },
+    { id: "generic",   label: "輔助線／點（GenericElement）", color: [235, 150, 60], on: true },
     { id: "support",   label: "管支撐",   color: [176, 124, 198], on: true },
     { id: "logical",   label: "邏輯支撐元件", color: [176, 124, 198], on: false },
     { id: "port",      label: "接口 Port", color: [255, 210, 63], on: false },
@@ -221,6 +222,7 @@
     if ("Volume Type" in sp) return "volume";
     if ("Port No" in sp) return "port";
     if ("Eqp Type 0" in sp) return "equipment";
+    if (sp["3DInteropClassID"] === "R3DGenericElement") return "generic";
     if ("Section Name" in sp) return "structure";
     if ("ShortCode" in sp) {
       if (part === "Piping") return "pipe";
@@ -895,6 +897,109 @@
     return null;
   }
 
+
+  // ------------------------------------------------------------
+  // 結構附屬：欄杆、樓梯（踏步塊、斜梁）、直爬梯。只有世界軸向外框，上升方向無法判斷，
+  // 預設高端在座標大的一側，可在右側資訊面板按「反向」切換。
+  // ------------------------------------------------------------
+  function hAxes(o) {          // 水平兩軸：回傳 [長軸, 短軸]
+    return o.size[0] >= o.size[1] ? [0, 1] : [1, 0];
+  }
+
+  // 沿路徑（3D 點列，地面高度）畫欄杆：立柱 + 上扶手 + 中間橫桿；路徑會先細分到立柱間距 ≤ 1.2 m
+  function railPartsFromPath(path, Hr) {
+    var pts = [path[0]], i, k;
+    for (i = 1; i < path.length; i++) {
+      var a = path[i - 1], b = path[i], n = Math.max(1, Math.ceil(dist3(a, b) / 1.2));
+      for (k = 1; k <= n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, a[2] + (b[2] - a[2]) * k / n]);
+    }
+    var parts = [], up = function (q, h) { return [q[0], q[1], q[2] + h]; };
+    pts.forEach(function (q) { parts.push({ start: q, end: up(q, Hr), r0: 0.02, r1: 0.02 }); });
+    for (i = 1; i < pts.length; i++) {
+      parts.push({ start: up(pts[i - 1], Hr), end: up(pts[i], Hr), r0: 0.025, r1: 0.025 });
+      parts.push({ start: up(pts[i - 1], Hr * 0.5), end: up(pts[i], Hr * 0.5), r0: 0.015, r1: 0.015 });
+    }
+    return parts;
+  }
+
+  function fitRail(o, flip) {
+    var hz = o.size[2], ha = hAxes(o), L = ha[0], W = ha[1], inset = 0.03;
+    var Hr = hz <= 1.25 ? hz : 1.1, z0 = o.bmin[2], path, shape;
+    var P = function (a, b, z) { var q = [0, 0, z]; q[L] = a; q[W] = b; return q; };
+    var lat = o.center[W];
+    if (o.size[W] < 0.2 && hz > 1.25) {                 // 斜向欄杆（樓梯側）
+      var rise = hz - Hr, lo = o.bmin[L] + inset, hi = o.bmax[L] - inset;
+      path = flip ? [P(lo, lat, z0 + rise), P(hi, lat, z0)] : [P(lo, lat, z0), P(hi, lat, z0 + rise)];
+      shape = "斜向欄杆（樓梯側）";
+    } else if (o.size[W] < 0.2) {
+      path = [P(o.bmin[L] + inset, lat, z0), P(o.bmax[L] - inset, lat, z0)];
+      shape = "直線欄杆";
+    } else {                                            // 轉角欄杆：沿外框兩邊（由重量／長度比推得約等於兩邊長之和）
+      var c0 = o.bmin[L] + inset, c1 = o.bmax[L] - inset, d0 = o.bmin[W] + inset, d1 = o.bmax[W] - inset;
+      path = flip ? [P(c0, d1, z0), P(c0, d0, z0), P(c1, d0, z0)] : [P(c1, d0, z0), P(c0, d0, z0), P(c0, d1, z0)];
+      shape = "轉角欄杆（L 形，轉角位置為假設）";
+    }
+    return { type: "composite", shape: shape, parts: railPartsFromPath(path, Hr), sloped: true };
+  }
+
+  // 把（沿水平軸 a、高度 z）的斷面多邊形轉成 prism 的 (u, v) 座標；擠出軸 = 寬度軸
+  function stairPrism(o, wAxis, runAxis, polyAZ, shape) {
+    var u = (wAxis + 1) % 3, v = (wAxis + 2) % 3;
+    var poly = polyAZ.map(function (q) { return u === 2 ? [q[1], q[0]] : [q[0], q[1]]; });
+    // 另一個水平軸應該就是 run 軸；u/v 中不是 z 的那個
+    return { type: "prism", shape: shape, axis: wAxis, lo: o.bmin[wAxis], hi: o.bmax[wAxis], u: u, v: v, poly: poly, sloped: true,
+             runAxis: runAxis };
+  }
+
+  function fitStairRun(o, flip) {
+    var wAxis = o.size[0] <= o.size[1] ? 0 : 1, runAxis = 1 - wAxis, Lr = o.size[runAxis], H = o.size[2];
+    if (Lr < 0.3 || H < 0.15) return null;
+    var n = Math.max(1, Math.round(H / 0.19)), dx = Lr / n, dz = H / n, poly = [[0, 0]], i;
+    for (i = 0; i < n; i++) { poly.push([i * dx, (i + 1) * dz]); poly.push([(i + 1) * dx, (i + 1) * dz]); }
+    poly.push([Lr, 0]);
+    if (flip) poly = poly.map(function (q) { return [Lr - q[0], q[1]]; });
+    return stairPrism(o, wAxis, runAxis, poly, "樓梯踏步（" + n + " 階，實心塊）");
+  }
+
+  function fitStringer(o, flip) {
+    var wAxis = o.size[0] <= o.size[1] ? 0 : 1, runAxis = 1 - wAxis, Lr = o.size[runAxis], H = o.size[2];
+    var m = /(?:C|H|L)(\d+(?:\.\d+)?)X/.exec(o.sp["Section Name"] || ""), D = m ? parseFloat(m[1]) / 1000 : 0.2;
+    var vt = D, rise = H - vt, it;
+    for (it = 0; it < 4; it++) { vt = D * Math.sqrt(1 + (rise / Lr) * (rise / Lr)); rise = H - vt; }
+    if (rise <= 0.05) return null;
+    var poly = [[0, 0], [Lr, rise], [Lr, rise + vt], [0, vt]];
+    if (flip) poly = poly.map(function (q) { return [Lr - q[0], q[1]]; });
+    return stairPrism(o, wAxis, runAxis, poly, "樓梯斜梁（平行四邊形斷面）");
+  }
+
+  function fitLadder(o) {
+    var ha = hAxes(o), D = ha[0], Wl = ha[1], H = o.size[2];
+    var wid = parseLengthM(o.sp.Width) || 0.4, z0 = o.bmin[2], parts = [], i;
+    var P = function (a, b, z) { var q = [0, 0, z]; q[Wl] = a; q[D] = b; return q; };   // a：橫向（兩側桿間），b：深度
+    var latC = o.center[Wl], dep = o.bmin[D] + 0.06;
+    parts.push({ start: P(latC - wid / 2, dep, z0), end: P(latC - wid / 2, dep, z0 + H), r0: 0.025, r1: 0.025 });
+    parts.push({ start: P(latC + wid / 2, dep, z0), end: P(latC + wid / 2, dep, z0 + H), r0: 0.025, r1: 0.025 });
+    for (i = 1; z0 + i * 0.3 < z0 + H; i++) parts.push({ start: P(latC - wid / 2, dep, z0 + i * 0.3), end: P(latC + wid / 2, dep, z0 + i * 0.3), r0: 0.012, r1: 0.012 });
+    return { type: "composite", shape: "直爬梯（兩側桿＋踏棍，護籠未畫）", parts: parts };
+  }
+
+  function fitStructure(o, flip) {
+    var nm = String(o.sp.Name || o.src.displayName || "");
+    if (/Handrail|Railing/i.test(nm)) return fitRail(o, flip);
+    if (/Stair.*Stringer/i.test(nm)) return fitStringer(o, flip);
+    if (/Stair.*Run/i.test(nm)) return fitStairRun(o, flip);
+    if (/Ladder/i.test(nm)) return fitLadder(o);
+    return null;
+  }
+
+  // GenericElement：外框有兩軸為 0 → 線段；三軸為 0 → 點；一軸為 0 的平面維持方塊（薄片）
+  function fitGeneric(o) {
+    var z = [0, 1, 2].filter(function (k) { return o.size[k] < 0.0005; }), a = o.bmin.slice(), b = o.bmax.slice();
+    if (z.length === 3) return { type: "line", shape: "點", a: o.center.slice(), b: o.center.slice() };
+    if (z.length === 2) return { type: "line", shape: "線段", a: a, b: b };
+    return null;
+  }
+
   function dist3(a, b) { var x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); }
 
   // ============================================================
@@ -985,7 +1090,18 @@
       var fit = fitValve(o, all);
       if (fit) { o.prim = fit; cnt.valve[0]++; }
     });
-    cnt.support = [0, 0]; cnt.equip = [0, 0];
+    cnt.support = [0, 0]; cnt.equip = [0, 0]; cnt.struct = [0, 0]; cnt.generic = [0, 0];
+    items.forEach(function (o) {                       // 結構附屬（欄杆、樓梯、爬梯）、GenericElement
+      if (o.kind === "structure" && /Handrail|Railing|Stair|Ladder/i.test(String(o.sp.Name || o.src.displayName))) {
+        cnt.struct[1]++;
+        var fs = fitStructure(o, false);
+        if (fs) { o.prim = fs; cnt.struct[0]++; }
+      } else if (o.kind === "generic") {
+        cnt.generic[1]++;
+        var fg = fitGeneric(o);
+        if (fg) { o.prim = fg; cnt.generic[0]++; }
+      }
+    });
     items.forEach(function (o) {                       // 設備：依名稱辨識簡化外型
       if (o.kind !== "equipment" || o.prim.type !== "box") return;
       cnt.equip[1]++;
@@ -1064,6 +1180,10 @@
         return inner.concat(shell);
       }
       return loftI(P0c, P1c, r, r, o, c);
+    }
+    if (o.prim.type === "line") {
+      var la = o.prim.a, lb = o.prim.b;
+      return [{ pts: [[la[0] - c[0], la[1] - c[1], la[2] - c[2]], [lb[0] - c[0], lb[1] - c[1], lb[2] - c[2]]], n: [0, 0, 0], obj: o, line: true }];
     }
     if (o.prim.type === "prism") {
       var pr = o.prim, pu = pr.u, pv = pr.v, poly = pr.poly, n2 = poly.length, area = 0, ii;
@@ -1208,7 +1328,7 @@
         // 背面剔除（方塊與圓柱都是凸的）；線框模式不剔除
         var c0 = f.pts[0];
         var toCam = [b.pos[0] - c0[0], b.pos[1] - c0[1], b.pos[2] - c0[2]];
-        if (!wireOnly && dot(f.n, toCam) <= 0) continue;
+        if (!f.line && !wireOnly && dot(f.n, toCam) <= 0) continue;
         var pts = [], depth = 0, ok = true;
         for (var k = 0; k < f.pts.length; k++) {
           var p = f.pts[k];
@@ -1232,6 +1352,11 @@
       ctx.moveTo(e.pts[0][0], e.pts[0][1]);
       for (var q = 1; q < e.pts.length; q++) ctx.lineTo(e.pts[q][0], e.pts[q][1]);
       ctx.closePath();
+      if (e.f.line) {                                  // 線段／點：只描線，點用圓頭
+        ctx.lineWidth = e.sel ? 3 : 2; ctx.lineCap = "round";
+        ctx.strokeStyle = e.sel ? "#ffcc00" : "rgb(" + Math.round(col[0] * shade) + "," + Math.round(col[1] * shade) + "," + Math.round(col[2] * shade) + ")";
+        ctx.stroke(); ctx.lineCap = "butt"; drawn.push(e); continue;
+      }
       if (!wireOnly) {
         ctx.fillStyle = "rgba(" + Math.round(col[0]*shade) + "," + Math.round(col[1]*shade) + "," + Math.round(col[2]*shade) + "," + (isVol ? 0.18 : (e.f.alpha || 1)) + ")";
         ctx.fill();
@@ -1303,6 +1428,12 @@
     }
   });
 
+  function nearSeg(x, y, a, b, tol) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 > 0 ? ((x - a[0]) * dx + (y - a[1]) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    var ex = a[0] + t * dx - x, ey = a[1] + t * dy - y;
+    return ex * ex + ey * ey <= tol * tol;
+  }
   function inPoly(x, y, pts) {
     var inside = false;
     for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -1315,7 +1446,8 @@
   function pick(cx, cy, quiet) {
     var r = cv.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, hit = null;
     for (var i = drawn.length - 1; i >= 0; i--) {   // drawn 由遠到近，從近的開始找
-      if (inPoly(x, y, drawn[i].pts)) { hit = drawn[i].f.obj; break; }
+      var dp = drawn[i];
+      if (dp.f.line ? nearSeg(x, y, dp.pts[0], dp.pts[1], 5) : inPoly(x, y, dp.pts)) { hit = dp.f.obj; break; }
     }
     if (!quiet || hit) {
       selected = hit; showInfo(hit);
@@ -1444,7 +1576,9 @@
     var p = params(o), k = KIND_BY_ID[o.kind];
     var h = "<p><span class='tag' style='border-color:rgb(" + k.color.join(",") + ")'>" + esc(k.label) + "</span> <b>" + esc(o.src.displayName) + "</b></p>";
     h += "<table>";
-    if (p.primitive.type === "support") {
+    if (o.prim.sloped) {
+      h += "<tr><td>擬合形狀</td><td>" + esc(o.prim.shape) + "；上升方向無法判斷，預設高端在座標大的一側 <button id='flipBtn'>反向</button></td></tr>";
+    } else if (p.primitive.type === "support") {
       h += "<tr><td>擬合形狀</td><td>近似外型：" + esc(p.primitive.shape) + (p.primitive.section ? "（" + esc(p.primitive.section) + "）" : "") + "；斷面朝向為近似</td></tr>";
     } else if (p.primitive.type === "valve") {
       h += "<tr><td>擬合形狀</td><td>閥門（近似）：本體＋法蘭" + (o.prim.parts.length > 3 ? "＋閥桿＋手輪" : "") + "；流向軸 " + p.primitive.flowAxis +
@@ -1480,6 +1614,13 @@
     });
     h += "</table>";
     el.innerHTML = h;
+    var fb = document.getElementById("flipBtn");
+    if (fb) fb.addEventListener("click", function () {
+      o.flip = !o.flip;
+      var np = fitStructure(o, o.flip);
+      if (np) { o.prim = np; o.faces = makeFaces(o, scene.center); }
+      requestDraw();
+    });
   }
 
   function buildKindList() {
@@ -1546,7 +1687,7 @@
       "<br>直管 " + scene.pipeStat.pipes + "：斜管 " + scene.pipeStat.diagonal + "（符號不確定 " + scene.pipeStat.ambiguous + "）、擬合失敗 " + scene.pipeStat.failed +
       "<br>管件擬合（成功／總數）：彎頭 " + f.elbow[0] + "/" + f.elbow[1] + "、三通 " + f.tee[0] + "/" + f.tee[1] +
       "、異徑管 " + f.reducer[0] + "/" + f.reducer[1] + "（大小端判出 " + f.reducerKnown + "）、閥門 " + f.valve[0] + "/" + f.valve[1] +
-      "、法蘭／聯結器等 " + f.solid[0] + "/" + f.solid[1] + "、管支撐 " + f.support[0] + "/" + f.support[1] + "、設備（方塊中） " + f.equip[0] + "/" + f.equip[1] +
+      "、法蘭／聯結器等 " + f.solid[0] + "/" + f.solid[1] + "、管支撐 " + f.support[0] + "/" + f.support[1] + "、設備（方塊中） " + f.equip[0] + "/" + f.equip[1] + "、欄杆／樓梯／爬梯 " + f.struct[0] + "/" + f.struct[1] + "、GenericElement 線／點 " + f.generic[0] + "/" + f.generic[1] +
       "<br>單位：" +
       esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
     buildKindList();
