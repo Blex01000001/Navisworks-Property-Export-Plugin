@@ -196,7 +196,6 @@ namespace NavisPropertyExport
         {
             j.BeginObject(false);
             j.Property("index", item.Index);
-            j.Property("instanceGuid", item.InstanceGuid);
 
             j.Name("path");
             j.BeginArray(true);

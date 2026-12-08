@@ -21,12 +21,16 @@ namespace NavisPropertyExport
             ExportResult result = new ExportResult();
             result.JsonPath = System.IO.Path.Combine(ctx.Directory, JsonFileName);
             result.CsvPath = System.IO.Path.Combine(ctx.Directory, CsvFileName);
-            result.ItemCount = items.Count;
+            result.ScannedCount = items.Count;
 
             string jsonTmp = result.JsonPath + ".tmp";
             string csvTmp = result.CsvPath + ".tmp";
 
             ItemReader reader = new ItemReader();
+            ReadOptions readOptions = new ReadOptions();
+            readOptions.OnlySp3dNodes = ctx.OnlySp3dNodes;
+            readOptions.SkipBuiltInCategories = ctx.SkipBuiltInCategories;
+            int written = 0;
             SummaryBuilder summary = new SummaryBuilder();
 
             try
@@ -43,7 +47,9 @@ namespace NavisPropertyExport
                     j.Property("sourceFile", ctx.SourceFile);
                     j.Property("modelUnits", ctx.ModelUnits);
                     j.Property("includeDescendants", ctx.IncludeDescendants);
-                    j.Property("itemCount", items.Count);
+                    j.Property("scannedCount", items.Count);
+                    j.Property("onlySp3dNodes", ctx.OnlySp3dNodes);
+                    j.Property("skipBuiltInCategories", ctx.SkipBuiltInCategories);
                     j.EndObject();
 
                     j.Name("items");
@@ -54,9 +60,14 @@ namespace NavisPropertyExport
 
                     for (int i = 0; i < items.Count; i++)
                     {
-                        ItemRecord rec = reader.Read(items[i], i);
-                        ItemJson.Write(j, rec);
-                        summary.Add(rec);
+                        // index 是「實際寫出」的順序，被篩掉的節點不佔編號
+                        ItemRecord rec = reader.Read(items[i], written, readOptions);
+                        if (rec != null)
+                        {
+                            ItemJson.Write(j, rec);
+                            summary.Add(rec);
+                            written++;
+                        }
 
                         // 約每 100 ms 更新一次畫面並處理「取消」
                         int now = Environment.TickCount;
@@ -75,6 +86,8 @@ namespace NavisPropertyExport
                     if (!result.Cancelled)
                     {
                         j.EndArray();
+                        // 篩選後的實際筆數要寫完才知道，所以放在 items 之後
+                        j.Property("itemCount", written);
                         j.EndObject();
                         sw.Write('\n');
                     }
@@ -96,6 +109,7 @@ namespace NavisPropertyExport
                 TryDelete(csvTmp);
             }
 
+            result.ItemCount = written;
             result.CategoryCount = summary.CategoryCount;
             result.ErrorCount = reader.ErrorCount;
             result.ElapsedSeconds = clock.Elapsed.TotalSeconds;

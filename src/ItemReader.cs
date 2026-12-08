@@ -12,8 +12,21 @@ namespace NavisPropertyExport
         private int _errorCount;
         public int ErrorCount { get { return _errorCount; } }
 
-        public ItemRecord Read(ModelItem item, int index)
+        // 內部名稱；以「類別內部名稱」比對，不受介面語言影響。
+        private const string Sp3dCategoryName = "SP3D";
+        private static readonly string[] BuiltInCategories = new string[]
         {
+            "LcOaExMaterial",           // 材料
+            "LcOpGeometryProperty",     // 幾何圖形旗標
+            "LcOdpTimeLinerProperty"    // TimeLiner
+        };
+
+        /// <summary>讀取一個物件；被「只匯出 SP3D 節點」篩掉時回傳 null。</summary>
+        public ItemRecord Read(ModelItem item, int index, ReadOptions options)
+        {
+            // 先只比對類別名稱，不讀屬性值，篩掉的節點成本很低
+            if (options.OnlySp3dNodes && !HasCategory(item, Sp3dCategoryName)) return null;
+
             ItemRecord r = new ItemRecord();
             r.Index = index;
 
@@ -22,13 +35,37 @@ namespace NavisPropertyExport
             r.ClassDisplayName = Guard(delegate { return item.ClassDisplayName; }, r);
             try { r.HasGeometry = item.HasGeometry; } catch (Exception ex) { AddError(r, "HasGeometry: " + ex.Message); }
 
-            // 【不確定】InstanceGuid 型別為 System.Guid；多數節點可能是全零。
-            try { r.InstanceGuid = item.InstanceGuid.ToString(); } catch (Exception ex) { AddError(r, "InstanceGuid: " + ex.Message); }
-
             ReadPath(item, r);
             ReadBoundingBox(item, r);
-            ReadCategories(item, r);
+            ReadCategories(item, r, options);
             return r;
+        }
+
+        private static bool HasCategory(ModelItem item, string name)
+        {
+            try
+            {
+                PropertyCategoryCollection cats = item.PropertyCategories;
+                if (cats == null) return false;
+                foreach (PropertyCategory cat in cats)
+                {
+                    if (cat.Name == name) return true;
+                }
+            }
+            catch (Exception)
+            {
+                // 讀不到類別就當作沒有
+            }
+            return false;
+        }
+
+        private static bool IsBuiltIn(string categoryName)
+        {
+            for (int i = 0; i < BuiltInCategories.Length; i++)
+            {
+                if (BuiltInCategories[i] == categoryName) return true;
+            }
+            return false;
         }
 
         private void ReadPath(ModelItem item, ItemRecord r)
@@ -80,7 +117,7 @@ namespace NavisPropertyExport
             }
         }
 
-        private void ReadCategories(ModelItem item, ItemRecord r)
+        private void ReadCategories(ModelItem item, ItemRecord r, ReadOptions options)
         {
             PropertyCategoryCollection cats;
             try
@@ -99,8 +136,9 @@ namespace NavisPropertyExport
                 foreach (PropertyCategory cat in cats)
                 {
                     CategoryRecord cr = new CategoryRecord();
-                    try { cr.DisplayName = cat.DisplayName; } catch (Exception ex) { AddError(r, "Category.DisplayName: " + ex.Message); }
                     try { cr.Name = cat.Name; } catch (Exception ex) { AddError(r, "Category.Name: " + ex.Message); }
+                    if (options.SkipBuiltInCategories && IsBuiltIn(cr.Name)) continue;
+                    try { cr.DisplayName = cat.DisplayName; } catch (Exception ex) { AddError(r, "Category.DisplayName: " + ex.Message); }
                     r.Categories.Add(cr);
 
                     try
@@ -134,19 +172,22 @@ namespace NavisPropertyExport
             if (v == null) { p.ValueType = "None"; return p; }
 
             try { p.ValueType = v.DataType.ToString(); } catch (Exception ex) { SetError(p, "DataType: " + ex.Message); }
-            try { p.DisplayValue = v.ToDisplayString(); } catch (Exception ex) { SetError(p, "DisplayValue: " + ex.Message); }
-
             try
             {
                 FillRawValue(v, p);
             }
             catch (Exception ex)
             {
-                // 原始值取不到時退回顯示字串
+                // 原始值取不到時退回顯示字串（僅 IsDisplayString 時才可呼叫 ToDisplayString）
                 SetError(p, "RawValue: " + ex.Message);
                 p.Kind = ValueKind.String;
-                p.StringValue = p.DisplayValue;
+                p.StringValue = SafeDisplayString(v);
             }
+
+            // 實機驗證：ToDisplayString() 只在 IsDisplayString 為 true 時可用，
+            // 其他型別（Boolean、Double、NamedConstant…）會丟 "Not supported if '!IsDisplayString'"。
+            // 所以非字串型別的 displayValue 由原始值格式化而來。
+            try { p.DisplayValue = BuildDisplayValue(v, p); } catch (Exception ex) { SetError(p, "DisplayValue: " + ex.Message); }
             return p;
         }
 
@@ -197,14 +238,44 @@ namespace NavisPropertyExport
                     p.PointValue = new double[] { p2.X, p2.Y };
                     break;
                 default:
-                    // DisplayString、IdentifierString 與其他未預期型別：用顯示字串
+                    // DisplayString、IdentifierString 與其他未預期型別
                     p.Kind = ValueKind.String;
-                    p.StringValue = v.ToDisplayString();
+                    p.StringValue = SafeDisplayString(v);
                     break;
             }
         }
 
         // ---------- 小工具 ----------
+
+        private static string SafeDisplayString(VariantData v)
+        {
+            if (v.IsDisplayString) return v.ToDisplayString();
+            return null;
+        }
+
+        private static string BuildDisplayValue(VariantData v, PropertyRecord p)
+        {
+            if (v.IsDisplayString)
+            {
+                try { return v.ToDisplayString(); } catch (Exception) { /* 落到下面用原始值 */ }
+            }
+            switch (p.Kind)
+            {
+                case ValueKind.Boolean:
+                    return p.BoolValue ? "True" : "False";
+                case ValueKind.Number:
+                    return p.NumberValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                case ValueKind.String:
+                    return p.StringValue;
+                case ValueKind.Point:
+                    string[] parts = new string[p.PointValue.Length];
+                    for (int i = 0; i < parts.Length; i++)
+                        parts[i] = p.PointValue[i].ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    return string.Join(", ", parts);
+                default:
+                    return null;
+            }
+        }
 
         private delegate string StringGetter();
 
