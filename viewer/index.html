@@ -184,6 +184,7 @@
     { id: "equipment", label: "設備",     color: [92, 184, 92],  on: true },
     { id: "structure", label: "結構／附屬", color: [150, 150, 165], on: true },
     { id: "support",   label: "管支撐",   color: [176, 124, 198], on: true },
+    { id: "logical",   label: "邏輯支撐元件", color: [176, 124, 198], on: false },
     { id: "port",      label: "接口 Port", color: [255, 210, 63], on: false },
     { id: "volume",    label: "維修空間／體積", color: [90, 190, 190], on: false },
     { id: "other",     label: "其他",     color: [136, 136, 136], on: true }
@@ -226,7 +227,7 @@
       if (/valve/i.test(part) || /relief valve/i.test(sp.Description || "")) return "valve";
       return "fitting";
     }
-    if ("Support Assembly" in sp) return "support";
+    if ("Support Assembly" in sp) return /^Logical Support Component/i.test(sp.Name || "") ? "logical" : "support";
     if ("Part Number" in sp || "3DInteropClassID" in sp) return "structure";
     return "other";
   }
@@ -829,6 +830,19 @@
       var dir = [0, 0, 0]; dir[thin] = 1;
       return { type: "cylinder", shape: /CLAMP/i.test(nm) ? "夾環" : "圓柱", axis: thin, dir: dir, diameter: (eu + ev) / 2, length: sz[thin], solid: true };
     }
+    if (/GENERIC_L/i.test(nm) && sz[ax] >= 1.2 * Math.max(sz[u], sz[v])) {
+      // 通用 L 角鐵：斷面 = 另外兩軸，沿最長邊擠出；板厚未知，取 6 mm（不超過短邊的 40%）
+      var tL = Math.min(0.006, 0.4 * Math.min(sz[u], sz[v]));
+      return { type: "prism", shape: "通用 L 角鐵（板厚假設）", axis: ax, lo: o.bmin[ax], hi: o.bmax[ax], u: u, v: v,
+               poly: sectionPoly({ type: "L", t: tL }, sz[u], sz[v]) };
+    }
+    if (/HALF_END_PLATE/i.test(nm) && sz[thin] < 0.5 * Math.min(eu, ev)) {
+      // 半圓端板：長邊為直徑，另一邊為深度，半圓朝座標大的一側
+      var uLong = eu >= ev, Wd = uLong ? eu : ev, Dp = uLong ? ev : eu, Rr = Math.min(Wd / 2, Dp), cb = Dp - Rr, pl = [[0, 0], [Wd, 0]], q;
+      for (q = 0; q <= 12; q++) { var th = Math.PI * q / 12; pl.push([Wd / 2 + Rr * Math.cos(th), cb + Rr * Math.sin(th)]); }
+      if (!uLong) pl = pl.map(function (z) { return [z[1], z[0]]; });
+      return { type: "prism", shape: "半圓端板", axis: thin, lo: o.bmin[thin], hi: o.bmax[thin], u: tu, v: tv, poly: pl };
+    }
     if (/U_BOLT/i.test(nm)) {
       // 平面在最小軸以外兩軸；長邊為桿方向，半圓在座標大的一端
       var Lx = eu >= ev ? tu : tv, Wx = eu >= ev ? tv : tu, Ll = sz[Lx], Ww = sz[Wx];
@@ -843,6 +857,40 @@
         parts.push({ start: pt(cL + Rc * Math.cos(t0), Rc * Math.sin(t0) * -1), end: pt(cL + Rc * Math.cos(t1), Rc * Math.sin(t1) * -1), r0: rod, r1: rod });
       }
       return { type: "composite", shape: "U 形螺栓", parts: parts };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------
+  // 設備：依名稱辨識的簡化外型（人形、路燈、直立容器）；其餘維持方塊
+  // ------------------------------------------------------------
+  function fitEquipment(o) {
+    var nm = String(o.sp.Name || o.src.displayName || ""), sz = o.size, z0 = o.bmin[2], z1 = o.bmax[2], H = sz[2];
+    var cx = o.center[0], cy = o.center[1];
+    var P = function (x, y, z) { return [x, y, z]; };
+    if (/^Sixfootworker/i.test(nm)) {
+      var k = H / 1.82, parts = [], lat = 0.11 * k;
+      var add = function (x0, y0, za, x1, y1, zb, r) { parts.push({ start: P(x0, y0, za), end: P(x1, y1, zb), r0: r, r1: r }); };
+      add(cx - lat, cy, z0, cx - lat, cy, z0 + 0.85 * k, 0.075 * k);        // 雙腿
+      add(cx + lat, cy, z0, cx + lat, cy, z0 + 0.85 * k, 0.075 * k);
+      add(cx, cy, z0 + 0.85 * k, cx, cy, z0 + 1.5 * k, 0.17 * k);           // 軀幹
+      add(cx - 0.24 * k, cy, z0 + 1.45 * k, cx - 0.24 * k, cy, z0 + 0.95 * k, 0.05 * k);   // 雙臂
+      add(cx + 0.24 * k, cy, z0 + 1.45 * k, cx + 0.24 * k, cy, z0 + 0.95 * k, 0.05 * k);
+      add(cx, cy, z0 + 1.55 * k, cx, cy, z0 + 1.8 * k, 0.1 * k);           // 頭
+      return { type: "composite", shape: "人形（簡化）", parts: parts };
+    }
+    if (/^LP-/i.test(nm) && H > 1.5) {
+      var rl = Math.min(sz[0], sz[1]) / 2, head = Math.min(0.3, H * 0.12);
+      return { type: "composite", shape: "路燈（簡化）", parts: [
+        { start: P(cx, cy, z0), end: P(cx, cy, z1 - head), r0: 0.045, r1: 0.045 },
+        { start: P(cx, cy, z1 - head), end: P(cx, cy, z1), r0: rl, r1: rl }] };
+    }
+    if ((o.sp.Name && /^D-\d/i.test(o.sp.Name) || /^Aspects$/i.test(o.src.displayName)) && H > 1.5 * Math.max(sz[0], sz[1])) {
+      var R = Math.min(sz[0], sz[1]) / 2, hh = Math.min(0.25 * R, H * 0.1);
+      return { type: "composite", shape: "直立容器（簡化，管口與平台未畫）", parts: [
+        { start: P(cx, cy, z0 + hh), end: P(cx, cy, z1 - hh), r0: R, r1: R },
+        { start: P(cx, cy, z0), end: P(cx, cy, z0 + hh), r0: R * 0.55, r1: R },
+        { start: P(cx, cy, z1 - hh), end: P(cx, cy, z1), r0: R, r1: R * 0.55 }] };
     }
     return null;
   }
@@ -937,7 +985,13 @@
       var fit = fitValve(o, all);
       if (fit) { o.prim = fit; cnt.valve[0]++; }
     });
-    cnt.support = [0, 0];
+    cnt.support = [0, 0]; cnt.equip = [0, 0];
+    items.forEach(function (o) {                       // 設備：依名稱辨識簡化外型
+      if (o.kind !== "equipment" || o.prim.type !== "box") return;
+      cnt.equip[1]++;
+      var fit = fitEquipment(o);
+      if (fit) { o.prim = fit; cnt.equip[0]++; }
+    });
     items.forEach(function (o) {                       // 管支撐：依名稱辨識外型
       if (o.kind !== "support") return;
       cnt.support[1]++;
@@ -1391,7 +1445,7 @@
     var h = "<p><span class='tag' style='border-color:rgb(" + k.color.join(",") + ")'>" + esc(k.label) + "</span> <b>" + esc(o.src.displayName) + "</b></p>";
     h += "<table>";
     if (p.primitive.type === "support") {
-      h += "<tr><td>擬合形狀</td><td>管支撐：" + esc(p.primitive.shape) + (p.primitive.section ? "（" + esc(p.primitive.section) + "）" : "") + "；斷面朝向為近似</td></tr>";
+      h += "<tr><td>擬合形狀</td><td>近似外型：" + esc(p.primitive.shape) + (p.primitive.section ? "（" + esc(p.primitive.section) + "）" : "") + "；斷面朝向為近似</td></tr>";
     } else if (p.primitive.type === "valve") {
       h += "<tr><td>擬合形狀</td><td>閥門（近似）：本體＋法蘭" + (o.prim.parts.length > 3 ? "＋閥桿＋手輪" : "") + "；流向軸 " + p.primitive.flowAxis +
         (o.prim.parts.length > 3 ? "，閥桿軸 " + p.primitive.stemAxis + "（" + (p.primitive.stemSign > 0 ? "+" : "−") + "）" : "") + "</td></tr>";
@@ -1492,7 +1546,7 @@
       "<br>直管 " + scene.pipeStat.pipes + "：斜管 " + scene.pipeStat.diagonal + "（符號不確定 " + scene.pipeStat.ambiguous + "）、擬合失敗 " + scene.pipeStat.failed +
       "<br>管件擬合（成功／總數）：彎頭 " + f.elbow[0] + "/" + f.elbow[1] + "、三通 " + f.tee[0] + "/" + f.tee[1] +
       "、異徑管 " + f.reducer[0] + "/" + f.reducer[1] + "（大小端判出 " + f.reducerKnown + "）、閥門 " + f.valve[0] + "/" + f.valve[1] +
-      "、法蘭／聯結器等 " + f.solid[0] + "/" + f.solid[1] + "、管支撐 " + f.support[0] + "/" + f.support[1] +
+      "、法蘭／聯結器等 " + f.solid[0] + "/" + f.solid[1] + "、管支撐 " + f.support[0] + "/" + f.support[1] + "、設備（方塊中） " + f.equip[0] + "/" + f.equip[1] +
       "<br>單位：" +
       esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
     buildKindList();
