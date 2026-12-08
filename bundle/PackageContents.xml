@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same schema as the working CTCI.Nv3DTextTest.bundle on the target machine.
+     Nw20 = Navisworks 2023. -->
+<ApplicationPackage>
+
+  <Components Description="Property Export" Name="NavisPropertyExport">
+    <RuntimeRequirements OS="Win64" Platform="NAVMAN|NAVSIM" SeriesMin="Nw20" SeriesMax="Nw20" />
+    <ComponentEntry AppName="NavisPropertyExport" AppType="ManagedPlugin" ModuleName="./Contents/v20/NavisPropertyExport.dll" />
+  </Components>
+
+</ApplicationPackage>

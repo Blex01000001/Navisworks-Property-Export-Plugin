@@ -9,9 +9,8 @@
 
 ## 1. 編譯
 
-1. 用記事本開啟 `build.bat`，確認開頭三個變數：
+1. 用記事本開啟 `build.bat`，確認開頭兩個變數：
    - `NAVIS_DIR`：Navisworks 安裝資料夾（內含 `Autodesk.Navisworks.Api.dll`），預設 `C:\Program Files\Autodesk\Navisworks Manage 2023`
-   - `NAVIS_APPDATA_NAME`：使用者層級資料夾名稱，預設 `Autodesk Navisworks Manage 2023`
    - `CSC`：`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`
 2. 在專案資料夾執行（CMD）：
    ```
@@ -19,24 +18,29 @@
    ```
 3. 成功後產出 `bin\NavisPropertyExport.dll`。
 
-`build.bat install` 會編譯後直接複製到下面的使用者層級資料夾（Navisworks 需先關閉）。
-
 ## 2. 安裝
 
-資料夾名稱必須與 DLL 檔名（不含副檔名）相同。
+**優先：使用者層級 bundle（不需系統管理員權限）**
 
-**優先：使用者層級（不需系統管理員權限）**
+Navisworks 2023 不會掃描 `%APPDATA%\Autodesk Navisworks Manage 2023\Plugins`，要用 ApplicationPlugins bundle。
+編譯並安裝（先關閉 Navisworks）：
 ```
-%APPDATA%\Autodesk Navisworks Manage 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll
+build.bat install
 ```
-即 `C:\Users\<你>\AppData\Roaming\Autodesk Navisworks Manage 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll`
+會建立：
+```
+%APPDATA%\Autodesk\ApplicationPlugins\NavisPropertyExport.bundle\PackageContents.xml
+%APPDATA%\Autodesk\ApplicationPlugins\NavisPropertyExport.bundle\Contents\v20\NavisPropertyExport.dll
+```
+`PackageContents.xml` 來自 `bundle\PackageContents.xml`；`Nw20` 代表 Navisworks 2023。
 
 **備選：系統層級（需系統管理員權限）**
 ```
 C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll
 ```
+資料夾名稱必須與 DLL 檔名（不含副檔名）相同。
 
-安裝後**重新啟動 Navisworks**。若 DLL 是從網路或信件取得，先在檔案「內容」勾選「解除封鎖」。
+安裝後**重新啟動 Navisworks**，按鈕會在「增益集」頁籤（中文介面可能叫「工具增益集 1」）。
 
 ## 3. 使用
 
@@ -75,7 +79,7 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 
 ## 4. 移除
 
-關閉 Navisworks，刪除 `…\Plugins\NavisPropertyExport\` 資料夾，重新啟動即可。
+關閉 Navisworks，刪除 `%APPDATA%\Autodesk\ApplicationPlugins\NavisPropertyExport.bundle` 資料夾（若曾裝在系統層級，也刪除該 `Plugins\NavisPropertyExport`），重新啟動即可。
 
 ## 5. 常見錯誤與排除
 
@@ -85,7 +89,7 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 | 說找不到 `Autodesk.Navisworks.Api.dll` | 修改 `NAVIS_DIR`，指到實際安裝資料夾。 |
 | 編譯錯誤 `CS1061 … does not contain a definition for …`（API 成員名稱不符） | 執行 `powershell -ExecutionPolicy Bypass -File tools\dump-api.ps1`，把產生的 `tools\api-members.txt` 提供給開發者核對。原始碼中標示「【不確定】」的地方最可能出問題，例如 `BoundingBox()` 是方法或屬性、`VariantDataType` 成員名稱。 |
 | 編譯錯誤 `CS1056` 或中文亂碼 | 原始檔須為 UTF-8，`build.bat` 已加 `/codepage:65001`；不要用其他編碼另存。 |
-| 外掛沒出現 | 1) 資料夾名與 DLL 名是否相同；2) 路徑的年份／產品名是否與你的 Navisworks 相符（Simulate / Manage 不同，你的是 Manage）；3) 是否重啟過；4) DLL 是否被封鎖；5) 到 Navisworks 的 Options → Developer／Plugins 相關設定查看載入狀態（【不確定】位置依版本而異）。 |
+| 外掛沒出現 | 1) 是否用 `build.bat install` 安裝成 bundle（不要放 `%APPDATA%\Autodesk Navisworks Manage 2023\Plugins`，那個路徑不會被載入）；2) `PackageContents.xml` 的 `Nw20` 是否對應你的版本；3) 是否重啟過；4) DLL 是否被封鎖；5) 到 Navisworks 的 Options → Developer／Plugins 相關設定查看載入狀態（【不確定】位置依版本而異）。 |
 | 載入時出現版本／BadImageFormat 錯誤 | Navisworks 為 64 位元，本專案以 `/platform:x64` 編譯；確認用的是 Navisworks 2023 的 DLL，且機器安裝 .NET Framework 4.8。 |
 | 更新 DLL 時複製失敗 | Navisworks 執行中會鎖住 DLL，先關閉。 |
 | 「Add-ins」頁籤沒有按鈕但外掛已載入 | 按鈕可能在 External Tools 下拉選單內。 |
