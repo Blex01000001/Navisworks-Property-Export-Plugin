@@ -75,6 +75,7 @@
   <h2>顯示</h2>
   <div id="kinds"></div>
   <div class="row"><label><input type="checkbox" id="wire"> 只畫線框</label></div>
+  <div class="row"><label><input type="checkbox" id="insul" checked> 顯示保溫層（半透明）</label></div>
   <div class="row"><label><input type="checkbox" id="shade" checked> 光影</label></div>
   <div class="row"><label for="seg">圓周分段</label>
     <select id="seg">
@@ -363,7 +364,7 @@
     }
     return { type: "cylinder", axis: best.axis, dir: dir, diameter: best.D, length: L,
              diagonal: best.axis < 0, ambiguous: ambiguous, fitError: best.rms, connectGap: score,
-             insulated: !!(ins > 0 && od && Math.abs(best.D - od) > 1e-9) };
+             insulated: !!(ins > 0 && od && Math.abs(best.D - od) > 1e-9), innerDiameter: od };
   }
 
   // ------------------------------------------------------------
@@ -888,6 +889,16 @@
     if (o.prim.type === "cylinder") {
       var d = o.prim.dir, L2 = o.prim.length / 2, ce = o.center;
       var r = o.prim.diameter / 2;
+      var P0c = [ce[0] - d[0] * L2, ce[1] - d[1] * L2, ce[2] - d[2] * L2], P1c = [ce[0] + d[0] * L2, ce[1] + d[1] * L2, ce[2] + d[2] * L2];
+      if (o.prim.insulated && o.prim.innerDiameter) {
+        // 保溫層：內側畫實心管，外側畫半透明殼（alpha 面不畫邊線）
+        var ri = o.prim.innerDiameter / 2;
+        var inner = loftFaces(P0c, P1c, ri, ri, o, c);
+        if (!document.getElementById("insul").checked) return inner;
+        var shell = loftFaces(P0c, P1c, r, r, o, c);
+        shell.forEach(function (f) { f.alpha = 0.28; });
+        return inner.concat(shell);
+      }
       return loftFaces([ce[0] - d[0] * L2, ce[1] - d[1] * L2, ce[2] - d[2] * L2],
                        [ce[0] + d[0] * L2, ce[1] + d[1] * L2, ce[2] + d[2] * L2], r, r, o, c);
     }
@@ -1019,16 +1030,16 @@
       for (var q = 1; q < e.pts.length; q++) ctx.lineTo(e.pts[q][0], e.pts[q][1]);
       ctx.closePath();
       if (!wireOnly) {
-        ctx.fillStyle = "rgba(" + Math.round(col[0]*shade) + "," + Math.round(col[1]*shade) + "," + Math.round(col[2]*shade) + "," + (isVol ? 0.18 : 1) + ")";
+        ctx.fillStyle = "rgba(" + Math.round(col[0]*shade) + "," + Math.round(col[1]*shade) + "," + Math.round(col[2]*shade) + "," + (isVol ? 0.18 : (e.f.alpha || 1)) + ")";
         ctx.fill();
       }
       // 曲面（圓柱側面、彎管）分段多時，黑色邊線會把細管塗黑；改用與填色相同的細線只補抗鋸齒縫隙。
       // 方塊（平面）保留深色邊線；選取的物件一律用黃色邊線。
-      var curved = e.f.smooth && !wireOnly && !e.sel;
+      var curved = e.f.smooth && !wireOnly && !e.sel && !e.f.alpha;
       ctx.lineWidth = e.sel ? 2 : (curved ? 0.7 : 1);
       ctx.strokeStyle = e.sel ? "#ffcc00" : (wireOnly ? "rgba(" + col[0] + "," + col[1] + "," + col[2] + ",0.9)"
         : (curved ? ctx.fillStyle : "rgba(0,0,0,0.25)"));
-      ctx.stroke();
+      if (!(e.f.alpha && !e.sel)) ctx.stroke();
       drawn.push(e);
     }
     if (drag && !drag.pan && document.getElementById("pivotMark").checked) {   // 旋轉中顯示軸心（畫面中心）
@@ -1274,6 +1285,9 @@
 
   document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
   document.getElementById("shade").addEventListener("change", function (e) { useShade = e.target.checked; requestDraw(); });
+  document.getElementById("insul").addEventListener("change", function () {
+    if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); requestDraw(); }
+  });
   document.getElementById("seg").addEventListener("change", function (e) {
     SEG = parseInt(e.target.value, 10);
     if (scene) scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); });
