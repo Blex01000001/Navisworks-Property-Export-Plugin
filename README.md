@@ -46,7 +46,9 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 
 1. 開啟模型，在模型樹或畫面選取物件。
 2. 到「增益集（Add-ins）」頁籤，點「匯出屬性」（可能在 External Tools 下拉選單內）。
-3. 選擇範圍：「只匯出選取的物件」或「包含所有子物件」。
+3. 選擇範圍：「只匯出選取的物件」或「包含所有子物件」，以及兩個篩選選項（預設都勾選）：
+   - **只匯出有 SP3D 屬性的節點**：略過沒有 `SP3D` 類別的節點（例如 Smart 3D 物件底下的純幾何葉節點）。
+   - **略過材料、幾何旗標、TimeLiner 類別**：不輸出 `LcOaExMaterial`、`LcOpGeometryProperty`、`LcOdpTimeLinerProperty`；`LcOaNode`（名稱、類型、來源檔案、圖層）和 `SP3D` 會保留。
 4. 展開後超過 5000 個物件會先詢問是否繼續。
 5. 在「另存新檔」視窗選資料夾。**檔名固定**為 `properties.json` 與 `summary.csv`，放在所選資料夾；已存在會詢問是否覆蓋。
 6. 匯出中可按「取消」；取消或失敗不會留下殘缺檔案。
@@ -57,15 +59,16 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 **properties.json**（UTF-8，不含 BOM）
 ```
 {
-  "meta": { "exportedAt", "sourceFile", "modelUnits", "includeDescendants", "itemCount" },
+  "meta": { "exportedAt", "sourceFile", "modelUnits", "includeDescendants", "scannedCount", "onlySp3dNodes", "skipBuiltInCategories" },
   "items": [ {
-    "index", "instanceGuid",
+    "index",   // 實際寫出的順序，從 0 開始
     "path": ["根", ..., "物件"],
     "displayName", "classDisplayName", "hasGeometry",
     "boundingBox": { "min": {x,y,z}, "max": {x,y,z} }  // 無外框時為 null
     "categories": [ { "displayName", "name",
        "properties": [ { "displayName", "name", "displayValue", "valueType", "value" } ] } ]
-  } ]
+  } ],
+  "itemCount": 123   // 實際寫出的物件數（篩選後，放在 items 之後）
 }
 ```
 - `value` 是原始型別的值（數字、布林、字串、座標物件或 null）；`DoubleLength` 為模型單位的原始數字，單位見 `meta.modelUnits`。
@@ -74,7 +77,7 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 **summary.csv**（UTF-8 含 BOM，Excel 可直接開啟）
 
 欄位：類別名稱、類別內部名稱、屬性名稱、屬性內部名稱、出現次數、範例值1~3。
-以「類別內部名稱 + 屬性內部名稱」分組；範例值為前 3 個不重複且非空的顯示字串。
+以「類別內部名稱 + 屬性內部名稱」分組（被略過的類別不計入）；範例值為前 3 個不重複且非空的顯示字串。
 以 `=`、`@` 開頭的值前面會加 `'`，避免 Excel 當成公式。
 
 ## 4. 移除

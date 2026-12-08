@@ -47,7 +47,6 @@ namespace NavisPropertyExport
     internal sealed class ItemRecord
     {
         public int Index;
-        public string InstanceGuid;
         public List<string> Path = new List<string>();
         public string DisplayName;
         public string ClassDisplayName;
@@ -70,12 +69,28 @@ namespace NavisPropertyExport
         public string SourceFile;
         public string ModelUnits;
         public bool IncludeDescendants;
+
+        /// <summary>只匯出有 SP3D 屬性類別的節點（略過純幾何葉節點等）。</summary>
+        public bool OnlySp3dNodes;
+
+        /// <summary>略過材料、幾何旗標、TimeLiner 這三個 Navisworks 內建類別。</summary>
+        public bool SkipBuiltInCategories;
+    }
+
+    internal sealed class ReadOptions
+    {
+        public bool OnlySp3dNodes;
+        public bool SkipBuiltInCategories;
     }
 
     internal sealed class ExportResult
     {
         public bool Cancelled;
+        /// <summary>實際寫出的物件數。</summary>
         public int ItemCount;
+
+        /// <summary>掃描過的節點數（含被篩選掉的）。</summary>
+        public int ScannedCount;
         public int CategoryCount;
         public int ErrorCount;
         public double ElapsedSeconds;

@@ -65,10 +65,14 @@ namespace NavisPropertyExport
 
             // 1) 選項
             bool includeDescendants;
+            bool onlySp3d;
+            bool skipBuiltIn;
             using (OptionsForm opt = new OptionsForm(selected.Count))
             {
                 if (opt.ShowDialog() != WinForms.DialogResult.OK) return 0;
                 includeDescendants = opt.IncludeDescendants;
+                onlySp3d = opt.OnlySp3dNodes;
+                skipBuiltIn = opt.SkipBuiltInCategories;
             }
 
             // 2) 展開並去重
@@ -87,7 +91,7 @@ namespace NavisPropertyExport
             if (items.Count > LargeCountThreshold)
             {
                 WinForms.DialogResult answer = WinForms.MessageBox.Show(
-                    "將匯出 " + items.Count + " 個物件（超過 " + LargeCountThreshold + "），可能需要較長時間。\n\n是否繼續？",
+                    "將掃描 " + items.Count + " 個節點（超過 " + LargeCountThreshold + "），可能需要較長時間。\n\n是否繼續？",
                     Title, WinForms.MessageBoxButtons.YesNo, WinForms.MessageBoxIcon.Question);
                 if (answer != WinForms.DialogResult.Yes) return 0;
             }
@@ -109,6 +113,8 @@ namespace NavisPropertyExport
             ExportContext ctx = new ExportContext();
             ctx.Directory = dir;
             ctx.IncludeDescendants = includeDescendants;
+            ctx.OnlySp3dNodes = onlySp3d;
+            ctx.SkipBuiltInCategories = skipBuiltIn;
             ctx.SourceFile = doc.FileName;
             ctx.ModelUnits = doc.Units.ToString();   // 【不確定】Document.Units 為 Units 列舉
 
@@ -135,7 +141,7 @@ namespace NavisPropertyExport
             }
 
             string msg = "匯出完成。\n\n"
-                + "匯出物件數：" + result.ItemCount + "\n"
+                + "匯出物件數：" + result.ItemCount + "（掃描 " + result.ScannedCount + " 個節點）\n"
                 + "屬性類別數：" + result.CategoryCount + "\n"
                 + "耗時：" + result.ElapsedSeconds.ToString("0.0") + " 秒\n\n"
                 + "檔案位置：\n" + result.JsonPath + "\n" + result.CsvPath;

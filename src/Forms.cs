@@ -11,6 +11,8 @@ namespace NavisPropertyExport
     {
         private readonly RadioButton _selectedOnly;
         private readonly RadioButton _withDescendants;
+        private readonly CheckBox _onlySp3d;
+        private readonly CheckBox _skipBuiltIn;
 
         public OptionsForm(int selectedCount)
         {
@@ -20,7 +22,7 @@ namespace NavisPropertyExport
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(380, 150);
+            ClientSize = new Size(380, 210);
 
             Label info = new Label();
             info.Text = "目前選取 " + selectedCount + " 個物件。請選擇匯出範圍：";
@@ -39,16 +41,28 @@ namespace NavisPropertyExport
             _withDescendants.SetBounds(28, 68, 330, 22);
             Controls.Add(_withDescendants);
 
+            _onlySp3d = new CheckBox();
+            _onlySp3d.Text = "只匯出有 SP3D 屬性的節點（略過純幾何葉節點）";
+            _onlySp3d.Checked = true;
+            _onlySp3d.SetBounds(16, 104, 350, 22);
+            Controls.Add(_onlySp3d);
+
+            _skipBuiltIn = new CheckBox();
+            _skipBuiltIn.Text = "略過材料、幾何旗標、TimeLiner 類別";
+            _skipBuiltIn.Checked = true;
+            _skipBuiltIn.SetBounds(16, 130, 350, 22);
+            Controls.Add(_skipBuiltIn);
+
             Button ok = new Button();
             ok.Text = "下一步";
             ok.DialogResult = DialogResult.OK;
-            ok.SetBounds(196, 108, 80, 28);
+            ok.SetBounds(196, 170, 80, 28);
             Controls.Add(ok);
 
             Button cancel = new Button();
             cancel.Text = "取消";
             cancel.DialogResult = DialogResult.Cancel;
-            cancel.SetBounds(286, 108, 80, 28);
+            cancel.SetBounds(286, 170, 80, 28);
             Controls.Add(cancel);
 
             AcceptButton = ok;
@@ -56,6 +70,8 @@ namespace NavisPropertyExport
         }
 
         public bool IncludeDescendants { get { return _withDescendants.Checked; } }
+        public bool OnlySp3dNodes { get { return _onlySp3d.Checked; } }
+        public bool SkipBuiltInCategories { get { return _skipBuiltIn.Checked; } }
     }
 
     /// <summary>

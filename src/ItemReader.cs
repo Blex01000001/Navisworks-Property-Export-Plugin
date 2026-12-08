@@ -12,8 +12,21 @@ namespace NavisPropertyExport
         private int _errorCount;
         public int ErrorCount { get { return _errorCount; } }
 
-        public ItemRecord Read(ModelItem item, int index)
+        // 內部名稱；以「類別內部名稱」比對，不受介面語言影響。
+        private const string Sp3dCategoryName = "SP3D";
+        private static readonly string[] BuiltInCategories = new string[]
         {
+            "LcOaExMaterial",           // 材料
+            "LcOpGeometryProperty",     // 幾何圖形旗標
+            "LcOdpTimeLinerProperty"    // TimeLiner
+        };
+
+        /// <summary>讀取一個物件；被「只匯出 SP3D 節點」篩掉時回傳 null。</summary>
+        public ItemRecord Read(ModelItem item, int index, ReadOptions options)
+        {
+            // 先只比對類別名稱，不讀屬性值，篩掉的節點成本很低
+            if (options.OnlySp3dNodes && !HasCategory(item, Sp3dCategoryName)) return null;
+
             ItemRecord r = new ItemRecord();
             r.Index = index;
 
@@ -22,13 +35,37 @@ namespace NavisPropertyExport
             r.ClassDisplayName = Guard(delegate { return item.ClassDisplayName; }, r);
             try { r.HasGeometry = item.HasGeometry; } catch (Exception ex) { AddError(r, "HasGeometry: " + ex.Message); }
 
-            // 【不確定】InstanceGuid 型別為 System.Guid；多數節點可能是全零。
-            try { r.InstanceGuid = item.InstanceGuid.ToString(); } catch (Exception ex) { AddError(r, "InstanceGuid: " + ex.Message); }
-
             ReadPath(item, r);
             ReadBoundingBox(item, r);
-            ReadCategories(item, r);
+            ReadCategories(item, r, options);
             return r;
+        }
+
+        private static bool HasCategory(ModelItem item, string name)
+        {
+            try
+            {
+                PropertyCategoryCollection cats = item.PropertyCategories;
+                if (cats == null) return false;
+                foreach (PropertyCategory cat in cats)
+                {
+                    if (cat.Name == name) return true;
+                }
+            }
+            catch (Exception)
+            {
+                // 讀不到類別就當作沒有
+            }
+            return false;
+        }
+
+        private static bool IsBuiltIn(string categoryName)
+        {
+            for (int i = 0; i < BuiltInCategories.Length; i++)
+            {
+                if (BuiltInCategories[i] == categoryName) return true;
+            }
+            return false;
         }
 
         private void ReadPath(ModelItem item, ItemRecord r)
@@ -80,7 +117,7 @@ namespace NavisPropertyExport
             }
         }
 
-        private void ReadCategories(ModelItem item, ItemRecord r)
+        private void ReadCategories(ModelItem item, ItemRecord r, ReadOptions options)
         {
             PropertyCategoryCollection cats;
             try
@@ -99,8 +136,9 @@ namespace NavisPropertyExport
                 foreach (PropertyCategory cat in cats)
                 {
                     CategoryRecord cr = new CategoryRecord();
-                    try { cr.DisplayName = cat.DisplayName; } catch (Exception ex) { AddError(r, "Category.DisplayName: " + ex.Message); }
                     try { cr.Name = cat.Name; } catch (Exception ex) { AddError(r, "Category.Name: " + ex.Message); }
+                    if (options.SkipBuiltInCategories && IsBuiltIn(cr.Name)) continue;
+                    try { cr.DisplayName = cat.DisplayName; } catch (Exception ex) { AddError(r, "Category.DisplayName: " + ex.Message); }
                     r.Categories.Add(cr);
 
                     try
