@@ -675,7 +675,34 @@
       var a = fv.f, d2 = [0, 0, 0]; d2[a] = 1;
       return { type: "cylinder", axis: a, dir: d2, diameter: (sz[(a + 1) % 3] + sz[(a + 2) % 3]) / 2, length: sz[a], solid: true };
     }
+    // 小口徑聯結器（接近正方體、沒有相鄰零件）：取另兩邊最接近相等的軸當軸向
+    if (/coupling/i.test(o.part || "")) {
+      var bestAx = -1, bestR = Infinity;
+      for (var k = 0; k < 3; k++) {
+        var p1 = sz[(k + 1) % 3], p2 = sz[(k + 2) % 3], bg = Math.max(p1, p2);
+        if (bg > 0 && Math.abs(p1 - p2) / bg < bestR) { bestR = Math.abs(p1 - p2) / bg; bestAx = k; }
+      }
+      if (bestAx >= 0 && bestR <= 0.15) {
+        var d3 = [0, 0, 0]; d3[bestAx] = 1;
+        return { type: "cylinder", axis: bestAx, dir: d3, diameter: (sz[(bestAx + 1) % 3] + sz[(bestAx + 2) % 3]) / 2, length: sz[bestAx], solid: true, axisGuessed: true };
+      }
+    }
     return null;
+  }
+
+  // 眼鏡盲板（Spectacle Blank）：兩個圓盤沿長邊排列，中間以細桿相連（Open 的那個孔未畫）
+  function fitSpectacle(o) {
+    if (!/spectacle/i.test(o.part || "")) return null;
+    var sz = o.size, k, thin = 0, lng = 0;
+    for (k = 1; k < 3; k++) { if (sz[k] < sz[thin]) thin = k; }
+    for (k = 0; k < 3; k++) { if (k !== thin && (lng === thin || sz[k] > sz[lng])) lng = k; }
+    var oth = 3 - thin - lng, R = Math.min(sz[oth], sz[lng] / 2) / 2;
+    if (R <= 0 || sz[thin] > R) return null;
+    var P = function (l, t) { var q = o.center.slice(); q[lng] = l; q[thin] = o.center[thin] + t; return q; };
+    var l0 = o.bmin[lng] + R, l1 = o.bmax[lng] - R, h = sz[thin] / 2;
+    return { type: "composite", shape: "眼鏡盲板（兩圓盤＋連桿）", parts: [
+      { start: P(l0, -h), end: P(l0, h), r0: R, r1: R }, { start: P(l1, -h), end: P(l1, h), r0: R, r1: R },
+      { start: P(l0 + R, 0), end: P(l1 - R, 0), r0: Math.max(h, 0.003), r1: Math.max(h, 0.003) }] };
   }
 
   // ------------------------------------------------------------
@@ -1010,14 +1037,29 @@
   //   3) 其餘（空間斜撐）維持方塊。斷面的開口方向（C 的翼板側、L 的角落）一律取座標小的一側。
   // ------------------------------------------------------------
   function fitSteel(o, steels, assigned, flip) {
-    var sec = sectionSpec(String(o.sp["Section Name"] || "").replace(/^.*?([LCH]\d)/, "$1"));
+    var secStr = String(o.sp["Section Name"] || supportName(o));
+    var sec = sectionSpec(secStr.replace(/^.*?([LCH]\d)/, "$1"));
     if (!sec) return null;
     var L = parseLengthM(o.sp["Cut Length"]);
     var Wd = parseLengthM(o.sp.Width) || sec.b, Dp = parseLengthM(o.sp.Depth) || sec.h;
-    if (!L || L <= 0) return null;
+    if (!L || L <= 0) {
+      // 沒有 Cut Length（管支撐的型鋼）：平面斜撐可由外框兩邊同時解出長度與角度
+      var cz = -1, kk;
+      for (kk = 0; kk < 3; kk++) if (Math.abs(o.size[kk] - Wd) <= 0.05 * Wd + 0.003 || Math.abs(o.size[kk] - Dp) <= 0.05 * Dp + 0.003) { if (cz < 0 || o.size[kk] < o.size[cz]) cz = kk; }
+      if (cz < 0) return null;
+      var ia = (cz + 1) % 3, ib = (cz + 2) % 3, cc0 = Math.abs(o.size[cz] - Wd) <= 0.05 * Wd + 0.003 ? Dp : Wd;
+      var bt = -1, be = Infinity, t2;
+      for (t2 = Math.PI / 360; t2 < Math.PI / 2; t2 += Math.PI / 720) {
+        var La = (o.size[ia] - cc0 * Math.sin(t2)) / Math.cos(t2), Lb = (o.size[ib] - cc0 * Math.cos(t2)) / Math.sin(t2);
+        if (La <= 0 || Lb <= 0) continue;
+        var er = Math.abs(La - Lb);
+        if (er < be) { be = er; bt = t2; L = (La + Lb) / 2; }
+      }
+      if (bt < 0 || be > 0.02) return null;
+    }
     var sz = o.size, k, ax = -1;
     var near = function (x, y) { return Math.abs(x - y) <= 0.03 * y + 0.004; };
-    var spec = String(o.sp["Section Name"]);
+    var spec = secStr.replace(/-.*$/, "");
     for (k = 0; k < 3; k++) {
       var u = (k + 1) % 3, v = (k + 2) % 3;
       if (near(sz[k], L) && ((near(sz[u], Wd) && near(sz[v], Dp)) || (near(sz[u], Dp) && near(sz[v], Wd)))) { ax = k; break; }
@@ -1130,7 +1172,7 @@
     items.forEach(function (o) {                       // 1) 其餘管件：實心圓柱
       if (o.kind !== "fitting" || isSpecial(o)) return;
       cnt.solid[1]++;
-      var fit = fitSolidCylinder(o, all);
+      var fit = fitSolidCylinder(o, all) || fitSpectacle(o);
       if (fit) { o.prim = fit; cnt.solid[0]++; }
     });
     items.forEach(function (o) {                       // 2) 異徑管
@@ -1186,6 +1228,7 @@
       if (o.kind !== "support") return;
       cnt.support[1]++;
       var fit = fitSupport(o);
+      if (!fit && sectionSpec(supportName(o))) fit = fitSteel(o, items.filter(function (q) { return q.kind === "structure" || q.kind === "support"; }), diagAssigned);
       if (fit) { o.prim = fit; cnt.support[0]++; }
     });
     stat.fit = cnt;
