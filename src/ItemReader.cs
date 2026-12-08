@@ -134,19 +134,22 @@ namespace NavisPropertyExport
             if (v == null) { p.ValueType = "None"; return p; }
 
             try { p.ValueType = v.DataType.ToString(); } catch (Exception ex) { SetError(p, "DataType: " + ex.Message); }
-            try { p.DisplayValue = v.ToDisplayString(); } catch (Exception ex) { SetError(p, "DisplayValue: " + ex.Message); }
-
             try
             {
                 FillRawValue(v, p);
             }
             catch (Exception ex)
             {
-                // 原始值取不到時退回顯示字串
+                // 原始值取不到時退回顯示字串（僅 IsDisplayString 時才可呼叫 ToDisplayString）
                 SetError(p, "RawValue: " + ex.Message);
                 p.Kind = ValueKind.String;
-                p.StringValue = p.DisplayValue;
+                p.StringValue = SafeDisplayString(v);
             }
+
+            // 實機驗證：ToDisplayString() 只在 IsDisplayString 為 true 時可用，
+            // 其他型別（Boolean、Double、NamedConstant…）會丟 "Not supported if '!IsDisplayString'"。
+            // 所以非字串型別的 displayValue 由原始值格式化而來。
+            try { p.DisplayValue = BuildDisplayValue(v, p); } catch (Exception ex) { SetError(p, "DisplayValue: " + ex.Message); }
             return p;
         }
 
@@ -197,14 +200,44 @@ namespace NavisPropertyExport
                     p.PointValue = new double[] { p2.X, p2.Y };
                     break;
                 default:
-                    // DisplayString、IdentifierString 與其他未預期型別：用顯示字串
+                    // DisplayString、IdentifierString 與其他未預期型別
                     p.Kind = ValueKind.String;
-                    p.StringValue = v.ToDisplayString();
+                    p.StringValue = SafeDisplayString(v);
                     break;
             }
         }
 
         // ---------- 小工具 ----------
+
+        private static string SafeDisplayString(VariantData v)
+        {
+            if (v.IsDisplayString) return v.ToDisplayString();
+            return null;
+        }
+
+        private static string BuildDisplayValue(VariantData v, PropertyRecord p)
+        {
+            if (v.IsDisplayString)
+            {
+                try { return v.ToDisplayString(); } catch (Exception) { /* 落到下面用原始值 */ }
+            }
+            switch (p.Kind)
+            {
+                case ValueKind.Boolean:
+                    return p.BoolValue ? "True" : "False";
+                case ValueKind.Number:
+                    return p.NumberValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                case ValueKind.String:
+                    return p.StringValue;
+                case ValueKind.Point:
+                    string[] parts = new string[p.PointValue.Length];
+                    for (int i = 0; i < parts.Length; i++)
+                        parts[i] = p.PointValue[i].ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    return string.Join(", ", parts);
+                default:
+                    return null;
+            }
+        }
 
         private delegate string StringGetter();
 
