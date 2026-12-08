@@ -1,0 +1,190 @@
+// 外掛進入點：Add-ins 頁籤的「匯出屬性」按鈕。
+// 不可讓例外傳回 Navisworks：Execute() 最外層一定 try/catch。
+// 不修改模型：全程只讀取 Selection / ModelItem / 屬性。
+using System;
+using System.Collections.Generic;
+using Autodesk.Navisworks.Api;
+using Autodesk.Navisworks.Api.Plugins;
+using WinForms = System.Windows.Forms;   // 別名：避免與 Autodesk.Navisworks.Api.Application 衝突
+
+namespace NavisPropertyExport
+{
+    // 【不確定】Plugin 屬性的第二個參數是 4 個字元的開發者 ID，與第一個參數組成唯一識別。
+    // 若與公司內其他外掛衝突，請改掉 "NPEX"。
+    [Plugin("NavisPropertyExport", "NPEX",
+        DisplayName = "匯出屬性",
+        ToolTip = "把選取物件的所有屬性匯出成 properties.json 與 summary.csv")]
+    // 【不確定】AddInLocation.AddIn：按鈕出現在 Add-ins 頁籤（通常在 External Tools 下拉選單內）。
+    [AddInPlugin(AddInLocation.AddIn)]
+    public class ExportPropertiesPlugin : AddInPlugin
+    {
+        private const string Title = "匯出屬性";
+        private const int LargeCountThreshold = 5000;
+
+        // 記住上次的輸出資料夾（僅存在於這次 Navisworks 執行期間）
+        private static string _lastDirectory;
+
+        public override int Execute(params string[] parameters)
+        {
+            try
+            {
+                return Run();
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    WinForms.MessageBox.Show("匯出時發生錯誤：\n\n" + ex.Message + "\n\n" + ex.GetType().FullName,
+                        Title, WinForms.MessageBoxButtons.OK, WinForms.MessageBoxIcon.Error);
+                }
+                catch (Exception)
+                {
+                    // 連訊息視窗都失敗時，也不能讓例外傳回 Navisworks
+                }
+                return 0;
+            }
+        }
+
+        private int Run()
+        {
+            Document doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
+            if (doc == null)
+            {
+                Info("目前沒有開啟的文件。");
+                return 0;
+            }
+
+            // 取選取物件（立刻複製成 List，避免後續選取變動影響）
+            List<ModelItem> selected = new List<ModelItem>();
+            foreach (ModelItem m in doc.CurrentSelection.SelectedItems) selected.Add(m);
+            if (selected.Count == 0)
+            {
+                Info("請先在模型中選取要匯出的物件。");
+                return 0;
+            }
+
+            // 1) 選項
+            bool includeDescendants;
+            using (OptionsForm opt = new OptionsForm(selected.Count))
+            {
+                if (opt.ShowDialog() != WinForms.DialogResult.OK) return 0;
+                includeDescendants = opt.IncludeDescendants;
+            }
+
+            // 2) 展開並去重
+            List<ModelItem> items;
+            using (new WaitCursor())
+            {
+                items = ItemCollector.Collect(selected, includeDescendants);
+            }
+            if (items.Count == 0)
+            {
+                Info("沒有可匯出的物件。");
+                return 0;
+            }
+
+            // 3) 數量過多先確認（以展開後的數量為準）
+            if (items.Count > LargeCountThreshold)
+            {
+                WinForms.DialogResult answer = WinForms.MessageBox.Show(
+                    "將匯出 " + items.Count + " 個物件（超過 " + LargeCountThreshold + "），可能需要較長時間。\n\n是否繼續？",
+                    Title, WinForms.MessageBoxButtons.YesNo, WinForms.MessageBoxIcon.Question);
+                if (answer != WinForms.DialogResult.Yes) return 0;
+            }
+
+            // 4) 選輸出位置：檔名固定，只取資料夾
+            string dir = PickDirectory();
+            if (dir == null) return 0;
+
+            // 檔名固定，所以在這裡統一確認是否覆蓋（SaveFileDialog 只會檢查使用者輸入的檔名）
+            if (System.IO.File.Exists(System.IO.Path.Combine(dir, Exporter.JsonFileName))
+                || System.IO.File.Exists(System.IO.Path.Combine(dir, Exporter.CsvFileName)))
+            {
+                WinForms.DialogResult ow = WinForms.MessageBox.Show(
+                    "該資料夾已有 " + Exporter.JsonFileName + " 或 " + Exporter.CsvFileName + "，是否覆蓋？",
+                    Title, WinForms.MessageBoxButtons.YesNo, WinForms.MessageBoxIcon.Warning);
+                if (ow != WinForms.DialogResult.Yes) return 0;
+            }
+
+            ExportContext ctx = new ExportContext();
+            ctx.Directory = dir;
+            ctx.IncludeDescendants = includeDescendants;
+            ctx.SourceFile = doc.FileName;
+            ctx.ModelUnits = doc.Units.ToString();   // 【不確定】Document.Units 為 Units 列舉
+
+            // 5) 匯出
+            ExportResult result;
+            using (ProgressForm progress = new ProgressForm())
+            {
+                progress.Show();
+                try
+                {
+                    result = Exporter.Export(items, ctx, progress);
+                }
+                finally
+                {
+                    progress.Close();
+                }
+            }
+
+            // 6) 結果訊息
+            if (result.Cancelled)
+            {
+                Info("已取消，沒有輸出任何檔案。");
+                return 0;
+            }
+
+            string msg = "匯出完成。\n\n"
+                + "匯出物件數：" + result.ItemCount + "\n"
+                + "屬性類別數：" + result.CategoryCount + "\n"
+                + "耗時：" + result.ElapsedSeconds.ToString("0.0") + " 秒\n\n"
+                + "檔案位置：\n" + result.JsonPath + "\n" + result.CsvPath;
+            if (result.ErrorCount > 0)
+            {
+                msg += "\n\n注意：有 " + result.ErrorCount + " 個欄位讀取失敗，詳見 properties.json 內的 \"error\" 欄位。";
+            }
+            WinForms.MessageBox.Show(msg, Title, WinForms.MessageBoxButtons.OK, WinForms.MessageBoxIcon.Information);
+            return 0;
+        }
+
+        private static string PickDirectory()
+        {
+            using (WinForms.SaveFileDialog dlg = new WinForms.SaveFileDialog())
+            {
+                dlg.Title = "選擇輸出位置（檔名固定為 " + Exporter.JsonFileName + " 與 " + Exporter.CsvFileName + "，會放在所選資料夾）";
+                dlg.Filter = "JSON (*.json)|*.json";
+                dlg.FileName = Exporter.JsonFileName;
+                dlg.OverwritePrompt = false;   // 覆蓋確認由 Run() 統一處理
+                dlg.AddExtension = true;
+                if (_lastDirectory != null && System.IO.Directory.Exists(_lastDirectory)) dlg.InitialDirectory = _lastDirectory;
+
+                if (dlg.ShowDialog() != WinForms.DialogResult.OK) return null;
+
+                string dir = System.IO.Path.GetDirectoryName(dlg.FileName);
+                if (string.IsNullOrEmpty(dir)) return null;
+                _lastDirectory = dir;
+                return dir;
+            }
+        }
+
+        private static void Info(string text)
+        {
+            WinForms.MessageBox.Show(text, Title, WinForms.MessageBoxButtons.OK, WinForms.MessageBoxIcon.Information);
+        }
+
+        /// <summary>簡單的等待游標（using 區塊內顯示沙漏）。</summary>
+        private sealed class WaitCursor : IDisposable
+        {
+            private readonly WinForms.Cursor _old;
+            public WaitCursor()
+            {
+                _old = WinForms.Cursor.Current;
+                WinForms.Cursor.Current = WinForms.Cursors.WaitCursor;
+            }
+            public void Dispose()
+            {
+                WinForms.Cursor.Current = _old;
+            }
+        }
+    }
+}

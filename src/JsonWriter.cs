@@ -124,7 +124,7 @@ namespace NavisPropertyExport
         {
             Level l = _stack[_stack.Count - 1];
             _stack.RemoveAt(_stack.Count - 1);
-            if (l.HasItems && !l.Inline) NewLine();
+            if (l.HasItems) { if (l.Inline) _w.Write(' '); else NewLine(); }
             _w.Write(closer);
         }
 

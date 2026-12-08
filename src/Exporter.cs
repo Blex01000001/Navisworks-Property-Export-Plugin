@@ -1,0 +1,117 @@
+// 匯出主流程：逐物件讀取 → 串流寫入 properties.json → 累計摘要 → 寫 summary.csv。
+// 先寫到 .tmp 暫存檔，全部成功才換成正式檔名；取消或失敗時刪除暫存檔，不留殘缺檔案。
+// 完全沒有網路相關程式碼。
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using Autodesk.Navisworks.Api;
+
+namespace NavisPropertyExport
+{
+    internal static class Exporter
+    {
+        public const string JsonFileName = "properties.json";
+        public const string CsvFileName = "summary.csv";
+
+        public static ExportResult Export(IList<ModelItem> items, ExportContext ctx, ProgressForm progress)
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            ExportResult result = new ExportResult();
+            result.JsonPath = System.IO.Path.Combine(ctx.Directory, JsonFileName);
+            result.CsvPath = System.IO.Path.Combine(ctx.Directory, CsvFileName);
+            result.ItemCount = items.Count;
+
+            string jsonTmp = result.JsonPath + ".tmp";
+            string csvTmp = result.CsvPath + ".tmp";
+
+            ItemReader reader = new ItemReader();
+            SummaryBuilder summary = new SummaryBuilder();
+
+            try
+            {
+                using (System.IO.FileStream fs = new System.IO.FileStream(jsonTmp, System.IO.FileMode.Create, System.IO.FileAccess.Write))
+                using (System.IO.StreamWriter sw = new System.IO.StreamWriter(fs, new UTF8Encoding(false), 65536))   // false = 不含 BOM
+                {
+                    JsonWriter j = new JsonWriter(sw);
+                    j.BeginObject(false);
+
+                    j.Name("meta");
+                    j.BeginObject(false);
+                    j.Property("exportedAt", DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture));
+                    j.Property("sourceFile", ctx.SourceFile);
+                    j.Property("modelUnits", ctx.ModelUnits);
+                    j.Property("includeDescendants", ctx.IncludeDescendants);
+                    j.Property("itemCount", items.Count);
+                    j.EndObject();
+
+                    j.Name("items");
+                    j.BeginArray(false);
+
+                    int lastTick = Environment.TickCount;
+                    progress.ReportProgress(0, items.Count);
+
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        ItemRecord rec = reader.Read(items[i], i);
+                        ItemJson.Write(j, rec);
+                        summary.Add(rec);
+
+                        // 約每 100 ms 更新一次畫面並處理「取消」
+                        int now = Environment.TickCount;
+                        if (now - lastTick > 100 || i == items.Count - 1)
+                        {
+                            lastTick = now;
+                            progress.ReportProgress(i + 1, items.Count);
+                        }
+                        if (progress.CancelRequested)
+                        {
+                            result.Cancelled = true;
+                            break;
+                        }
+                    }
+
+                    if (!result.Cancelled)
+                    {
+                        j.EndArray();
+                        j.EndObject();
+                        sw.Write('\n');
+                    }
+                }
+
+                if (!result.Cancelled)
+                {
+                    progress.SetMessage("寫入 summary.csv…");
+                    CsvWriter.Write(csvTmp, summary.Entries);
+
+                    // 兩個暫存檔都成功後才覆蓋正式檔
+                    Replace(jsonTmp, result.JsonPath);
+                    Replace(csvTmp, result.CsvPath);
+                }
+            }
+            finally
+            {
+                TryDelete(jsonTmp);
+                TryDelete(csvTmp);
+            }
+
+            result.CategoryCount = summary.CategoryCount;
+            result.ErrorCount = reader.ErrorCount;
+            result.ElapsedSeconds = clock.Elapsed.TotalSeconds;
+            return result;
+        }
+
+        private static void Replace(string tmp, string dest)
+        {
+            if (System.IO.File.Exists(dest)) System.IO.File.Delete(dest);
+            System.IO.File.Move(tmp, dest);
+        }
+
+        private static void TryDelete(string path)
+        {
+            try { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); }
+            catch (Exception) { /* 刪不掉就算了 */ }
+        }
+    }
+}
