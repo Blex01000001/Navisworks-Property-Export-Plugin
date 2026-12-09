@@ -16,6 +16,15 @@ if errorlevel 1 (
   exit /b 1
 )
 
+git rev-parse --is-inside-work-tree >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] This folder is not a git repository (it looks like a downloaded zip).
+  echo         Clone it once instead, then run update.bat from the cloned folder:
+  echo           git clone https://github.com/Blex01000001/Navisworks-Property-Export-Plugin.git
+  pause
+  exit /b 1
+)
+
 for /f "delims=" %%b in ('git rev-parse --abbrev-ref HEAD') do set "BRANCH=%%b"
 if /i not "%BRANCH%"=="main" (
   echo [WARN] Current branch is "%BRANCH%", not main. Switching to main...
