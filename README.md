@@ -9,7 +9,7 @@
 
 ## 0. 更新（已用 git clone 的電腦）
 
-雙擊 `update.bat`：從 GitHub 的 main 更新（只做 fast-forward，不會覆蓋本機修改），完成後自動用預設瀏覽器開啟 `viewer/index.html`。若這次更新動到外掛原始碼（`src`、`build.bat`、`bundle`），會提示你先關閉 Navisworks 再執行 `build.bat install`；只用檢視器則不需要。
+雙擊 `update.bat`：從 GitHub 的 main 更新（只做 fast-forward，不會覆蓋本機修改），並檢查外掛有沒有更新：自上次安裝後 `src`、`build.bat`、`bundle` 有變動（或從未安裝過）時，會自動執行 `build.bat install`；**若偵測到 Navisworks 正在執行（`Roamer.exe`），就跳過安裝並提示**（DLL 被鎖住），關閉 Navisworks 後再雙擊一次即可。最後自動用預設瀏覽器開啟 `viewer/index.html`。上次安裝的版本記在 `bin\installed-commit.txt`。
 
 ## 1. 編譯
 

@@ -1,9 +1,11 @@
 @echo off
 rem ============================================================
-rem  Double-click to update this folder from GitHub (main), then open the viewer.
+rem  Double-click to update this folder from GitHub (main), install the plugin if
+rem  needed, then open the viewer.
 rem  - Only fast-forwards; never overwrites your local changes.
-rem  - If the plugin sources changed, it tells you to rebuild. It does NOT rebuild
-rem    by itself, because Navisworks must be closed first:  build.bat install
+rem  - Plugin: if its sources changed since the last install, it runs build.bat install,
+rem    unless Navisworks is running (the DLL is locked then): it skips and says so,
+rem    and the next run tries again. The last installed commit is kept in bin\installed-commit.txt.
 rem  NOTE for editors: never put an unescaped closing parenthesis inside an echo
 rem  that sits in a parenthesized block - it ends the block and breaks the script.
 rem  This file uses goto labels instead of blocks for that reason.
@@ -33,22 +35,41 @@ if errorlevel 1 goto :pullfail
 
 for /f "delims=" %%h in ('git rev-parse HEAD') do set "NEW=%%h"
 echo.
-if "%OLD%"=="%NEW%" goto :uptodate
-echo Updated: %OLD:~0,7% to %NEW:~0,7%
-git diff --quiet %OLD% %NEW% -- src build.bat bundle
-if errorlevel 1 goto :pluginchanged
+if "%OLD%"=="%NEW%" echo Already up to date.
+if not "%OLD%"=="%NEW%" echo Updated: %OLD:~0,7% to %NEW:~0,7%
+
+rem ---- plugin: install when sources changed since the last installed commit ----
+set "MARK=%~dp0bin\installed-commit.txt"
+set "INST="
+if exist "%MARK%" set /p INST=<"%MARK%"
+if "%INST%"=="" goto :needplugin
+git diff --quiet %INST% %NEW% -- src build.bat bundle
+if errorlevel 1 goto :needplugin
+echo Plugin is up to date.
 goto :openviewer
 
-:uptodate
-echo Already up to date.
+:needplugin
+tasklist /fi "imagename eq Roamer.exe" 2>nul | find /i "Roamer.exe" >nul
+if not errorlevel 1 goto :navisrunning
+echo.
+echo Installing the Navisworks plugin...
+call "%~dp0build.bat" install
+if errorlevel 1 goto :buildfail
+if not exist "%~dp0bin" mkdir "%~dp0bin"
+>"%MARK%" echo %NEW%
+echo Plugin installed. Restart Navisworks to use it.
 goto :openviewer
 
-:pluginchanged
+:navisrunning
 echo.
-echo [NOTE] The Navisworks plugin sources changed.
-echo        To use the new plugin: close Navisworks, run build.bat install, then restart Navisworks.
-echo        The viewer does not need this.
+echo [SKIP] The plugin has an update, but Navisworks is running, so it was not installed.
+echo        Close Navisworks and run update.bat again to install it.
+pause
+goto :openviewer
+
+:buildfail
 echo.
+echo [ERROR] Building or installing the plugin failed. See the messages above.
 pause
 goto :openviewer
 
