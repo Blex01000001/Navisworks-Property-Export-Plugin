@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 獨立的測試 bundle，與「匯出屬性」互不影響。Nw20 = Navisworks 2023。 -->
+<ApplicationPackage>
+
+  <Components Description="Mesh export test" Name="NavisMeshTest">
+    <RuntimeRequirements OS="Win64" Platform="NAVMAN|NAVSIM" SeriesMin="Nw20" SeriesMax="Nw20" />
+    <ComponentEntry AppName="NavisMeshTest" AppType="ManagedPlugin" ModuleName="./Contents/v20/NavisMeshTest.dll" />
+  </Components>
+
+</ApplicationPackage>

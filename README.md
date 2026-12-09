@@ -122,3 +122,16 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 - 「匯出重建參數」會輸出 `reconstruction.json`：每個物件一筆，單位統一為公尺／公斤，含種類、管徑（含外徑換算）、長度、型鋼斷面、位置、外框、擬合的圓柱（含方向單位向量與起訖端點）或方塊參數，可直接餵給之後的參數化畫布。
 
 限制：斜管的方向由外框解出，若管徑或 Length 與外框對不上（誤差超過約 3%）就退回方塊；斜管正負號若無相鄰管件可判斷，面板會標示「正負號不確定」；其他斜向物件（斜撐等）的外框比實際大，只能當粗略範圍；沒有旋轉資訊，擬合不出的管件（少數彎頭、Sockolet、PSV、盲板等）仍畫成外框方塊；閥門形狀只是近似；Port 與維修空間預設隱藏。
+
+## 7. 網格匯出測試版（`meshtest/`，選用）
+
+目前匯出只有外框與屬性，沒有幾何，所以檢視器只能猜形狀。`meshtest/` 是**獨立的最小測試版**（另一個 DLL、另一個 bundle，不影響「匯出屬性」），用來確認這台機器能不能透過 COM API 取得三角網格。
+
+1. 編譯並安裝（需要 Navisworks 資料夾內有 `Autodesk.Navisworks.ComApi.dll` 與 `Autodesk.Navisworks.Interop.ComApi.dll`；路徑變數與 `build.bat` 相同）：
+   ```
+   meshtest\build-meshtest.bat install
+   ```
+2. 重開 Navisworks，選 1～3 個物件（例如一支管托、一支管子），Add-ins 頁籤按「網格測試」，選輸出資料夾。
+3. 會產生 `mesh-test.txt`（每一步成功或失敗、三角形數、外框比對）與 `mesh-test.obj`（網格，最多測 10 個有幾何的物件）。把 `mesh-test.txt` 傳回來即可判斷下一步。
+
+測試版會用三種座標轉換（不轉換、平移在 13～15、平移在 4／8／12）各算一次外框，與 ModelItem 外框比較，報告哪一種吻合，並用最吻合的寫出 OBJ。只讀取、不修改模型。
