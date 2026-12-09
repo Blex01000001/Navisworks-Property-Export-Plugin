@@ -1145,59 +1145,58 @@
 
 
   // ------------------------------------------------------------
-  // 低溫管托（CType…CSPart）：包住管子的承托塊。找「軸線穿過外框」的軸向直管，把外框畫成
-  // 斷面為「矩形挖掉管子圓孔」的擠出塊（孔從上方開口，視覺上管子穿過塊）。找不到管子就維持方塊。
+  // 低溫管托（CType…CSPart）：對照 Navisworks，是一圈套在管上的圓環套筒（外徑 ≈ 外框較短邊，
+  // 長度 = 軸向外框）加底下的小承座。管孔（內徑）取自軸向直管本體，找不到管子時取
+  // Support Assembly 名稱的管徑（如 …-12B）。圓環與外框頂部對齊，外框多出的底部畫成承座。
   // ------------------------------------------------------------
   function fitPipeSaddle(o, pipes) {
     if (!/^CType/i.test(supportName(o))) return null;
     var best = null;
-    if (!pipes) pipes = [];
-    pipes.forEach(function (q) {
+    (pipes || []).forEach(function (q) {
       var pr = q.prim;
       if (pr.type !== "cylinder" || pr.axis == null || pr.axis < 0) return;
       var a = pr.axis, u = (a + 1) % 3, v = (a + 2) % 3;
       if (q.bmax[a] < o.bmin[a] - 0.02 || q.bmin[a] > o.bmax[a] + 0.02) return;
       var d = Math.sqrt(Math.pow(q.center[u] - o.center[u], 2) + Math.pow(q.center[v] - o.center[v], 2));
       if (d > 0.5 * Math.max(o.size[u], o.size[v]) && d > 0.15) return;
-      if (!best || d < best.d) best = { q: q, a: a, u: u, v: v, d: d };
+      if (!best || d < best.d) best = { q: q, a: a, d: d };
     });
-    var a, u, v, R, known = !!best, cxAbs = null, cyAbs = null;
+    var a, rBore, k2;
     if (best) {
-      a = best.a; R = (best.q.prim.innerDiameter || best.q.prim.diameter) / 2;   // 孔 = 管子本體（保溫外徑是塊的外緣）
-      cxAbs = best.q.center; cyAbs = best.q.center;
+      a = best.a; rBore = (best.q.prim.innerDiameter || best.q.prim.diameter) / 2;
     } else {
-      // 找不到管子（匯出只含選取物件）：由 Support Assembly 名稱的管徑（如 …-12B）決定孔徑，軸向取外框最短邊
       var mAs = /-(\d+(?:\.\d+)?)B(?:-|$)/.exec(String(o.sp["Support Assembly"] || ""));
       if (!mAs) return null;
-      a = 0; for (var k2 = 1; k2 < 3; k2++) if (o.size[k2] < o.size[a]) a = k2;
-      R = odOfNps(parseFloat(mAs[1])) / 2;
+      a = 0; for (k2 = 1; k2 < 3; k2++) if (o.size[k2] < o.size[a]) a = k2;
+      rBore = odOfNps(parseFloat(mAs[1])) / 2;
     }
     if (a === 2) return null;                         // 垂直管不處理
-    u = (a + 1) % 3; v = (a + 2) % 3;
-    // 在斷面平面上：side = 水平側軸，up = Z 軸
-    var side = u === 2 ? v : u, up = 2;
-    var W = o.size[side], Hh = o.size[up];
-    var cx = known ? best.q.center[side] - o.bmin[side] : W / 2, cy = known ? best.q.center[up] - o.bmin[up] : Hh / 2;
-    if (cy - R < 0 || cx - R < -1e-6 || cx + R > W + 1e-6) R = Math.min(R, cy, cx, W - cx);   // 孔不超出左右與底
-    R = Math.min(R, 0.45 * Math.min(W, Hh));
-    if (R <= 0.005) return null;
-    var poly = [[0, 0], [W, 0], [W, Hh]], i, n = 28;
-    var topIn = cy + R <= Hh;
-    var dx = topIn ? 0.004 : Math.sqrt(Math.max(0, R * R - (Hh - cy) * (Hh - cy)));
-    var yEdge = topIn ? cy + Math.sqrt(Math.max(0, R * R - dx * dx)) : Hh;
-    poly.push([cx + dx, Hh]);
-    if (topIn) poly.push([cx + dx, yEdge]);
-    var a0 = Math.atan2(yEdge - cy, dx), a1 = Math.PI - a0;      // 右上 → 順時針經底部 → 左上
-    for (i = 0; i <= n; i++) {
-      var ang = a0 - (a0 + (2 * Math.PI - a1)) * i / n;
-      poly.push([cx + R * Math.cos(ang), cy + R * Math.sin(ang)]);
+    var side = a === 0 ? 1 : 0, W = o.size[side], Hh = o.size[2];
+    var Rr = Math.min(W, Hh) / 2;
+    var cx = W / 2, cy = Hh - Rr;                     // 圓環與外框頂部對齊
+    rBore = Math.max(0.005, Math.min(rBore, 0.85 * Rr));
+    if (Rr < 0.02) return null;
+    var poly = [], i, n = 32, eps = 0.02;
+    for (i = 0; i <= n; i++) {                        // 外圓：由縫的右側繞一圈（逆時針）到縫的左側
+      var t = Math.PI / 2 + eps + (2 * Math.PI - 2 * eps) * i / n;
+      poly.push([cx + Rr * Math.cos(t), cy + Rr * Math.sin(t)]);
     }
-    if (topIn) poly.push([cx - dx, Hh]);
-    poly.push([cx - dx, Hh]); poly.push([0, Hh]);
-    // 轉成 prism 的 (u, v) 座標：prism 的 u/v = (axis+1)%3, (axis+2)%3
+    for (i = 0; i <= n; i++) {                        // 內圓（管孔）反向繞回
+      var t2 = Math.PI / 2 - eps - (2 * Math.PI - 2 * eps) * i / n;
+      poly.push([cx + rBore * Math.cos(t2), cy + rBore * Math.sin(t2)]);
+    }
     var pu = (a + 1) % 3;
     var mapped = poly.map(function (q) { return pu === side ? [q[0], q[1]] : [q[1], q[0]]; });
-    return { type: "prism", shape: known ? "管托（保溫承托塊，孔對應軸向直管）" : "管托（保溫承托塊，孔徑取自 Support Assembly 管徑，位置取中心）", axis: a, lo: o.bmin[a], hi: o.bmax[a], u: pu, v: (a + 2) % 3, poly: mapped, bore: true };
+    var foot = Hh - 2 * Rr, base = null;
+    if (foot > 0.01 || Rr > 0.15) {                   // 底部承座：寬 ≈ 一半直徑、沿軸向 80%，頂到圓環中段
+      var bl = o.bmin.slice(), bh = o.bmax.slice(), axLen = o.size[a];
+      bl[side] = o.center[side] - Rr * 0.5; bh[side] = o.center[side] + Rr * 0.5;
+      bl[a] = o.center[a] - axLen * 0.4; bh[a] = o.center[a] + axLen * 0.4;
+      bl[2] = o.bmin[2]; bh[2] = o.bmin[2] + Math.max(foot, 0.04) + 0.25 * Rr;
+      base = { lo: bl, hi: bh };
+    }
+    return { type: "prism", shape: best ? "管托（圓環套筒＋承座，管孔取自軸向直管）" : "管托（圓環套筒＋承座，管孔取自 Support Assembly 管徑）",
+             axis: a, lo: o.bmin[a], hi: o.bmax[a], u: pu, v: (a + 2) % 3, poly: mapped, smooth: true, base: base };
   }
 
   function dist3(a, b) { var x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); }
@@ -1427,10 +1426,19 @@
         capLo.push(P3(A0, pr.lo)); capHi.push(P3(A0, pr.hi));
         if (ln < 1e-9) continue;
         var nn3 = [0, 0, 0]; nn3[pu] = sgn * dy / ln; nn3[pv] = -sgn * dx / ln;
-        pf.push({ pts: [P3(A0, pr.lo), P3(B0, pr.lo), P3(B0, pr.hi), P3(A0, pr.hi)], n: nn3, obj: o });
+        pf.push({ pts: [P3(A0, pr.lo), P3(B0, pr.lo), P3(B0, pr.hi), P3(A0, pr.hi)], n: nn3, obj: o, smooth: !!pr.smooth });
       }
       var nl = [0, 0, 0], nh = [0, 0, 0]; nl[pr.axis] = -1; nh[pr.axis] = 1;
       pf.push({ pts: capLo, n: nl, obj: o }); pf.push({ pts: capHi, n: nh, obj: o });
+      if (pr.base) {                                   // 附加的方塊承座
+        var bs = pr.base, bq = function (x, y, z) { return [(x ? bs.hi[0] : bs.lo[0]) - c[0], (y ? bs.hi[1] : bs.lo[1]) - c[1], (z ? bs.hi[2] : bs.lo[2]) - c[2]]; };
+        pf.push({ pts: [bq(0,0,0), bq(0,1,0), bq(0,1,1), bq(0,0,1)], n: [-1, 0, 0], obj: o });
+        pf.push({ pts: [bq(1,0,0), bq(1,0,1), bq(1,1,1), bq(1,1,0)], n: [1, 0, 0], obj: o });
+        pf.push({ pts: [bq(0,0,0), bq(0,0,1), bq(1,0,1), bq(1,0,0)], n: [0, -1, 0], obj: o });
+        pf.push({ pts: [bq(0,1,0), bq(1,1,0), bq(1,1,1), bq(0,1,1)], n: [0, 1, 0], obj: o });
+        pf.push({ pts: [bq(0,0,0), bq(1,0,0), bq(1,1,0), bq(0,1,0)], n: [0, 0, -1], obj: o });
+        pf.push({ pts: [bq(0,0,1), bq(0,1,1), bq(1,1,1), bq(1,0,1)], n: [0, 0, 1], obj: o });
+      }
       return pf;
     }
     if (o.prim.type === "reducer") {
