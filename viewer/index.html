@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>屬性粗略重建檢視器</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231f2937'/%3E%3Cpath d='M32 10 52 21v22L32 54 12 43V21z' fill='%232563eb'/%3E%3Cpath d='M32 10 52 21 32 32 12 21z' fill='%2393c5fd'/%3E%3Cpath d='M32 32v22L12 43V21z' fill='%231d4ed8'/%3E%3Cpath d='M32 32 52 21v22L32 54z' fill='%233b82f6'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3C/svg%3E">
 <!--
   離線單檔：不載入任何外部資源（無 CDN、無字型、無網路請求）。
   資料只在瀏覽器記憶體內處理，用「選擇檔案」或拖放載入 properties.json。
@@ -71,12 +72,15 @@
   <h1>屬性粗略重建檢視器</h1>
   <p class="hint">載入 Navisworks 外掛匯出的 properties.json，用外框與屬性畫出粗略 3D 模型。離線執行，資料不會離開這個瀏覽器分頁。</p>
   <label class="btn primary" for="file">選擇 properties.json</label>
-  <input id="file" type="file" accept=".json,application/json" hidden>
+  <input id="file" type="file" accept=".json,.bin,application/json" multiple hidden>
+  <p class="hint">要用真實網格時，同時選 properties.json、meshes.json、meshes.bin（可一起拖放）。</p>
   <h2>統計</h2>
   <div id="stats" class="hint">尚未載入</div>
+  <div id="meshStat" class="hint"></div>
   <h2>顯示</h2>
   <div id="kinds"></div>
   <div class="row"><label><input type="checkbox" id="wire"> 只畫線框</label></div>
+  <div class="row"><label><input type="checkbox" id="useMesh" checked> 使用真實網格（有載入時）</label></div>
   <div class="row"><label><input type="checkbox" id="insul" checked> 顯示保溫層（半透明）</label></div>
   <div class="row"><label><input type="checkbox" id="shade" checked> 光影</label></div>
   <div class="row"><label for="seg">圓周分段</label>
@@ -96,6 +100,7 @@
   <button id="pivotCenter" disabled>軸心回場景中心</button></div>
   <div class="row"><label><input type="checkbox" id="pivotMark" checked> 顯示軸心十字（拖曳時）</label></div>
   <div class="row"><button id="reset" disabled>重設視角</button>
+  <button id="fitAll" style="display:none" title="含座標異常遠的離群物件">全部顯示</button>
   <button id="export" disabled>匯出重建參數</button></div>
 </aside>
 
@@ -1525,7 +1530,7 @@
   var selected = null, dpr = 1, W = 0, H = 0, raf = 0;
   var wireOnly = false, useShade = true;
   var SEG = 24;   // 圓周分段數（圓柱、彎管、異徑管、三通共用）；選項可切換並重建面
-  var geoDirty = true, geoScene = null, geo = null;   // geo：上傳到 GPU 的幾何；faces 重建後把 geoDirty 設為 true
+  var geoDirty = true, geoScene = null, geo = null, useMeshes = true, meshData = null;   // geo：上傳到 GPU 的幾何；faces 重建後把 geoDirty 設為 true
   var TAN = Math.tan(25 * Math.PI / 180);             // 垂直視角的一半
 
   function resize() {
@@ -1621,11 +1626,29 @@
     var u = {}; names.forEach(function (n) { u[n] = gl.getUniformLocation(p, n); });
     return { p: p, u: u };
   }
-  var progMain = null, progLine = null;
+  // 真實網格：共用頂點＋索引；法線用螢幕空間導數算（平面著色），雙面顯示，不依賴三角形繞向
+  var VS_MESH = "#version 300 es\n" +
+    "uniform mat4 u_vp;\n" +
+    "layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_col; layout(location=2) in float a_id;\n" +
+    "out vec3 v_pos; flat out vec4 v_col; flat out float v_id;\n" +
+    "void main(){ v_pos=a_pos; v_col=a_col; v_id=a_id; gl_Position=u_vp*vec4(a_pos,1.0); }";
+  var FS_MESH = "#version 300 es\nprecision highp float;\n" +
+    "uniform vec3 u_cam; uniform vec3 u_light; uniform int u_mode; uniform float u_shade; uniform float u_tint; uniform float u_alpha;\n" +
+    "in vec3 v_pos; flat in vec4 v_col; flat in float v_id;\nout vec4 o;\n" +
+    "void main(){\n" +
+    "  if (u_mode == 1) { o = u_tint > 0.5 ? vec4(1.0, 0.8, 0.0, 1.0) : vec4(v_col.rgb, 0.9); return; }\n" +
+    "  if (u_mode == 2) { float id = v_id + 1.0; o = vec4(mod(id, 256.0), mod(floor(id / 256.0), 256.0), floor(id / 65536.0), 255.0) / 255.0; return; }\n" +
+    "  vec3 n = normalize(cross(dFdx(v_pos), dFdy(v_pos)));\n" +
+    "  if (dot(n, u_cam - v_pos) < 0.0) n = -n;\n" +
+    "  float s = u_shade > 0.5 ? 0.55 + 0.45 * max(0.0, dot(n, u_light)) : 1.0;\n" +
+    "  vec3 c = mix(v_col.rgb * s, vec3(1.0, 0.8, 0.0), u_tint * 0.6);\n" +
+    "  o = vec4(c, u_alpha);\n}";
+  var progMain = null, progLine = null, progMesh = null;
   function initGL() {
     if (progMain || !gl) return;
     progMain = makeProgram(VS_MAIN, FS_MAIN, ["u_vp", "u_cam", "u_light", "u_mode", "u_shade", "u_tint"]);
     progLine = makeProgram(VS_LINE, FS_LINE, ["u_vp", "u_res", "u_width", "u_tint"]);
+    progMesh = makeProgram(VS_MESH, FS_MESH, ["u_vp", "u_cam", "u_light", "u_mode", "u_shade", "u_tint", "u_alpha"]);
   }
 
   // ---------- 幾何：由 faces 轉成 GPU 緩衝 ----------
@@ -1687,7 +1710,7 @@
       list.forEach(function (idx) {
         var o = scene.items[idx], s0 = {};
         Object.keys(sets).forEach(function (s) { s0[s] = sets[s].a.length / STRIDE; });
-        o.faces.forEach(function (f) {
+        (useMeshes && o.mesh ? [] : o.faces).forEach(function (f) {
           nf++;
           var alpha = f.alpha || (kd.id === "volume" ? 0.18 : 1);
           var col = [kd.color[0] / 255, kd.color[1] / 255, kd.color[2] / 255, alpha];
@@ -1741,11 +1764,104 @@
       }
     });
     gl.bindVertexArray(null);
-    geo = { sets: sets, kindFaces: kindFaces };
+    var meshGeo = buildMeshGeo(buckets, kindFaces);
+    geo = { sets: sets, kindFaces: kindFaces, mesh: meshGeo };
     geoScene = scene; geoDirty = false;
   }
+  // 真實網格：每個有網格的物件換成世界座標（公尺、減去場景中心）後依類別排序，合成一個頂點緩衝＋一個索引緩衝
+  function buildMeshGeo(buckets, kindFaces) {
+    if (!useMeshes) return null;
+    var order = [], tv = 0, ti = 0;
+    KINDS.forEach(function (kd) {
+      (buckets[kd.id] || []).forEach(function (idx) {
+        var o = scene.items[idx];
+        if (o.mesh) { order.push(idx); tv += o.mesh.vcount; ti += o.mesh.idx.length; }
+      });
+    });
+    if (!order.length) return null;
+    var buf = new ArrayBuffer(tv * 20), f32 = new Float32Array(buf), u8 = new Uint8Array(buf), idxArr = new Uint32Array(ti);
+    var vc = 0, ic = 0, c = scene.center, sc = scene.scale, org = meshData.origin;
+    var M = { kind: {}, item: {}, tri: ti / 3 };
+    var curKind = null, kStart = 0;
+    function closeKind() { if (curKind) M.kind[curKind] = [kStart, ic - kStart]; }
+    order.forEach(function (idx) {
+      var o = scene.items[idx], m = o.mesh, kd = KIND_BY_ID[o.kind];
+      if (curKind !== o.kind) { closeKind(); curKind = o.kind; kStart = ic; }
+      var base = vc, i0 = ic, k;
+      for (k = 0; k < m.vcount; k++) {
+        var q = (vc + k) * 5;
+        f32[q] = (m.pos[k * 3] + org[0]) * sc - c[0];
+        f32[q + 1] = (m.pos[k * 3 + 1] + org[1]) * sc - c[1];
+        f32[q + 2] = (m.pos[k * 3 + 2] + org[2]) * sc - c[2];
+        f32[q + 4] = idx;
+        u8[q * 4 + 12] = kd.color[0]; u8[q * 4 + 13] = kd.color[1]; u8[q * 4 + 14] = kd.color[2]; u8[q * 4 + 15] = 255;
+      }
+      for (k = 0; k < m.idx.length; k++) idxArr[ic + k] = base + m.idx[k];
+      vc += m.vcount; ic += m.idx.length;
+      M.item[idx] = [i0, ic - i0];
+      kindFaces[o.kind] = (kindFaces[o.kind] || 0) + m.idx.length / 3;
+    });
+    closeKind();
+    M.idxArr = idxArr;
+    M.vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+    M.vao = gl.createVertexArray(); gl.bindVertexArray(M.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 20, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
+    M.ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxArr, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return M;
+  }
+  // 線框用索引（每個三角形 3 條邊），第一次切到線框時才建
+  function ensureMeshWire(M) {
+    if (M.wvao) return;
+    var src = M.idxArr, w = new Uint32Array(src.length * 2), n = src.length / 3;
+    for (var t = 0; t < n; t++) {
+      var a = src[t * 3], b = src[t * 3 + 1], c = src[t * 3 + 2], q = t * 6;
+      w[q] = a; w[q + 1] = b; w[q + 2] = b; w[q + 3] = c; w[q + 4] = c; w[q + 5] = a;
+    }
+    M.wvao = gl.createVertexArray(); gl.bindVertexArray(M.wvao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 20, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
+    M.wibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.wibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, w, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+  }
+  // 畫網格的顯示中類別；volume 類（半透明）與其他類別分兩趟；only＝只畫某物件
+  function drawMesh(M, mode, wire, volumeOnly, only) {
+    gl.bindVertexArray(wire ? M.wvao : M.vao);
+    var mul = wire ? 2 : 1;
+    if (only != null) {
+      var r = M.item[only];
+      if (r) gl.drawElements(mode, r[1] * mul, gl.UNSIGNED_INT, r[0] * mul * 4);
+      return;
+    }
+    KINDS.forEach(function (kd) {
+      var r = kd.on && (kd.id === "volume") === !!volumeOnly ? M.kind[kd.id] : null;
+      if (r) gl.drawElements(mode, r[1] * mul, gl.UNSIGNED_INT, r[0] * mul * 4);
+    });
+  }
+  function setMesh(vp, b, mode, tint, alpha) {
+    gl.useProgram(progMesh.p);
+    gl.uniformMatrix4fv(progMesh.u.u_vp, false, vp);
+    gl.uniform3f(progMesh.u.u_cam, b.pos[0], b.pos[1], b.pos[2]);
+    var L = norm([0.4, -0.5, 0.8]);
+    gl.uniform3f(progMesh.u.u_light, L[0], L[1], L[2]);
+    gl.uniform1i(progMesh.u.u_mode, mode);
+    gl.uniform1f(progMesh.u.u_shade, useShade ? 1 : 0);
+    gl.uniform1f(progMesh.u.u_tint, tint ? 1 : 0);
+    gl.uniform1f(progMesh.u.u_alpha, alpha);
+  }
+
   function destroyGeo() {
     if (!geo) return;
+    var M = geo.mesh;
+    if (M) {
+      gl.deleteBuffer(M.vbo); gl.deleteBuffer(M.ibo); gl.deleteVertexArray(M.vao);
+      if (M.wvao) { gl.deleteBuffer(M.wibo); gl.deleteVertexArray(M.wvao); }
+    }
     Object.keys(geo.sets).forEach(function (n) { gl.deleteBuffer(geo.sets[n].buf); gl.deleteVertexArray(geo.sets[n].vao); });
     geo = null;
   }
@@ -1808,6 +1924,12 @@
       setMain(vp, b, 0, false);
       drawKinds(S.opq, gl.TRIANGLES);
       if (si >= 0 && S.opq.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progMain.u.u_tint, 1); drawKinds(S.opq, gl.TRIANGLES, null, si); }
+      var MG = geo.mesh;
+      if (MG) {
+        setMesh(vp, b, 0, false, 1);
+        drawMesh(MG, gl.TRIANGLES, false, false);
+        if (si >= 0 && MG.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progMesh.u.u_tint, 1); drawMesh(MG, gl.TRIANGLES, false, false, si); }
+      }
       gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     // 2) 線段（GenericElement 等，有寬度）
@@ -1826,6 +1948,7 @@
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
       setMain(vp, b, 0, false);
       drawKinds(S.trn, gl.TRIANGLES);
+      if (geo.mesh) { setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, gl.TRIANGLES, false, true); }
       gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.depthMask(true);
       // 4) 平面（方塊、斷面）的細邊線
@@ -1834,6 +1957,7 @@
     } else {
       setMain(vp, b, 1, false);
       drawKinds(S.edgeAll, gl.LINES);
+      if (geo.mesh) { ensureMeshWire(geo.mesh); setMesh(vp, b, 1, false, 1); drawMesh(geo.mesh, gl.LINES, true, false); drawMesh(geo.mesh, gl.LINES, true, true); }
     }
     // 5) 選取物件的黃色邊線
     if (si >= 0 && S.edgeAll.item[si] && KIND_BY_ID[selected.kind].on) {
@@ -1843,7 +1967,7 @@
     }
     var nf = 0; KINDS.forEach(function (kd) { if (kd.on) nf += geo.kindFaces[kd.id] || 0; });
     document.getElementById("status").textContent =
-      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　面數 " + nf;
+      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　面數 " + nf + (fitOutliers ? "　（視野外離群物件 " + fitOutliers + " 個，可按「全部顯示」）" : "");
   }
 
   // ---------- 拾取：把物件編號畫到離屏緩衝，再讀回點擊處的像素 ----------
@@ -1871,6 +1995,7 @@
     setMain(vp, b, 2, false);
     drawKinds(S.opq, gl.TRIANGLES);
     drawKinds(S.trn, gl.TRIANGLES);
+    if (geo.mesh) { setMesh(vp, b, 2, false, 1); drawMesh(geo.mesh, gl.TRIANGLES, false, false); drawMesh(geo.mesh, gl.TRIANGLES, false, true); }
     var px = new Uint8Array(4);
     gl.readPixels(Math.floor(x * dpr), Math.floor(cv.height - 1 - y * dpr), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1893,34 +2018,48 @@
     return hit;
   }
 
-  // 自動縮放到整個物件：依目前畫布大小與視角，讓「顯示中」的所有物件外框頂點都落在畫面內（留 8% 邊）。
+  // 自動縮放到整個模型：依目前畫布大小與視角，讓顯示中物件的外框頂點都落在畫面內（留 8% 邊）。
+  // 為避免少數離群物件（座標異常遠的零件）讓主體縮成一點，預設只取「主體」：
+  // 各軸中心座標 2%～98% 分位範圍外擴 50% 之內的物件；離群物件數會顯示在狀態列，按「全部顯示」可含離群物件。
   // 匯入檔案後與按「重設視角」時都會呼叫。
-  function fitView() {
+  function fitView(all) {
     if (!scene) return;
     resize();   // 畫布大小可能在隱藏提示層之後才確定，先重新量測
     cam.az = -0.9; cam.el = 0.55;
-
-    // 顯示中的物件外框（座標相對場景中心）
-    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], c = scene.center;
+    var c = scene.center, items = [], k;
     scene.items.forEach(function (o) {
       if (!KIND_BY_ID[o.kind].on || !o.bmin || !o.bmax) return;
-      for (var k = 0; k < 3; k++) {
-        lo[k] = Math.min(lo[k], o.bmin[k] - c[k]);
-        hi[k] = Math.max(hi[k], o.bmax[k] - c[k]);
-      }
+      for (k = 0; k < 3; k++) if (!isFinite(o.bmin[k]) || !isFinite(o.bmax[k])) return;
+      items.push(o);
     });
-    if (lo[0] === Infinity) { lo = [-scene.radius, -scene.radius, -scene.radius]; hi = [scene.radius, scene.radius, scene.radius]; }
+    if (!items.length) items = scene.items.filter(function (o) { return o.bmin && o.bmax; });
+    var outliers = 0;
+    if (items.length >= 20 && all !== true) {
+      var keep = [true, true, true], rng = [];
+      for (k = 0; k < 3; k++) {
+        var v = items.map(function (o) { return (o.bmin[k] + o.bmax[k]) / 2; }).sort(function (x, y) { return x - y; });
+        var q0 = v[Math.floor(v.length * 0.02)], q1 = v[Math.min(v.length - 1, Math.floor(v.length * 0.98))], ext = (q1 - q0) * 0.5 + 1;
+        rng.push([q0 - ext, q1 + ext]);
+      }
+      var core = items.filter(function (o) {
+        for (var a = 0; a < 3; a++) { var m = (o.bmin[a] + o.bmax[a]) / 2; if (m < rng[a][0] || m > rng[a][1]) return false; }
+        return true;
+      });
+      if (core.length >= items.length * 0.5) { outliers = items.length - core.length; items = core; }
+    }
+    fitOutliers = outliers;
+    // 每個物件自己的外框頂點（比整體外框貼合，不會多留一圈空白）
+    var corners = [];
+    items.forEach(function (o) {
+      for (var i = 0; i < 8; i++) corners.push([(i & 1 ? o.bmax[0] : o.bmin[0]) - c[0], (i & 2 ? o.bmax[1] : o.bmin[1]) - c[1], (i & 4 ? o.bmax[2] : o.bmin[2]) - c[2]]);
+    });
+    if (!corners.length) for (var i = 0; i < 8; i++) corners.push([(i & 1 ? 1 : -1) * scene.radius, (i & 2 ? 1 : -1) * scene.radius, (i & 4 ? 1 : -1) * scene.radius]);
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    corners.forEach(function (q) { for (var a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], q[a]); hi[a] = Math.max(hi[a], q[a]); } });
     var t = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
     cam.target = t.slice();
     cam.dist = 1;
-    var b = basis(), focal = (H / 2) / Math.tan(25 * Math.PI / 180), margin = 0.92;
-    // 用每個物件自己的外框頂點（比整體外框的 8 個頂點貼合，不會多留一圈空白）
-    var corners = [];
-    scene.items.forEach(function (o) {
-      if (!KIND_BY_ID[o.kind].on || !o.bmin || !o.bmax) return;
-      for (var i = 0; i < 8; i++) corners.push([(i & 1 ? o.bmax[0] : o.bmin[0]) - c[0], (i & 2 ? o.bmax[1] : o.bmin[1]) - c[1], (i & 4 ? o.bmax[2] : o.bmin[2]) - c[2]]);
-    });
-    if (!corners.length) for (var i = 0; i < 8; i++) corners.push([(i & 1 ? hi[0] : lo[0]), (i & 2 ? hi[1] : lo[1]), (i & 4 ? hi[2] : lo[2])]);
+    var b = basis(), focal = (H / 2) / TAN, margin = 0.92;
     // 先把目標點移到「外框在畫面上的中心」，物件才不會偏向一側
     var ux0 = Infinity, ux1 = -Infinity, uy0 = Infinity, uy1 = -Infinity;
     corners.forEach(function (q) {
@@ -1937,8 +2076,10 @@
       need = Math.max(need, x * focal / (W / 2 * margin) + z, y * focal / (H / 2 * margin) + z);
     });
     cam.dist = need;
+    document.getElementById("fitAll").style.display = outliers ? "" : "none";
     requestDraw();
   }
+  var fitOutliers = 0;
 
   // ============================================================
   // 5. 互動：旋轉 / 平移 / 縮放 / 點選 / 聚焦
@@ -2186,6 +2327,7 @@
 
   document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
   document.getElementById("shade").addEventListener("change", function (e) { useShade = e.target.checked; requestDraw(); });
+  document.getElementById("useMesh").addEventListener("change", function (e) { useMeshes = e.target.checked; geoDirty = true; requestDraw(); });
   document.getElementById("insul").addEventListener("change", function () {
     if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; requestDraw(); }
   });
@@ -2194,7 +2336,8 @@
     if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; }
     requestDraw();
   });
-  document.getElementById("reset").addEventListener("click", fitView);
+  document.getElementById("reset").addEventListener("click", function () { fitView(); });
+  document.getElementById("fitAll").addEventListener("click", function () { fitView(true); });
   document.getElementById("pivotCenter").disabled = false;
 
   // 匯出「重建參數」：每個物件一筆，單位全部轉成公尺／公斤，之後可直接餵給網頁畫布
@@ -2214,13 +2357,15 @@
   // ============================================================
   // 7. 檔案載入
   // ============================================================
-  function loadText(text, name) {
+  function loadText(text, name, mesh) {
     var data;
     try { data = JSON.parse(text); } catch (err) { alert("不是有效的 JSON：" + err.message); return; }
     if (!data || !data.items) { alert("找不到 items，請選擇外掛匯出的 properties.json。"); return; }
     scene = buildScene(data);
     selected = null; showInfo(null);
     if (!scene) { alert("沒有可繪製的物件（都沒有外框）。"); return; }
+    if (mesh) attachMeshes(mesh);
+    showMeshStat();
     document.getElementById("drop").classList.add("hidden");
     document.getElementById("reset").disabled = false;
     document.getElementById("export").disabled = false;
@@ -2237,18 +2382,52 @@
       esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
     buildKindList();
     fitView();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { if (scene) fitView(); }); });   // 版面穩定後再縮放一次
   }
 
-  function readFile(f) {
-    var r = new FileReader();
-    r.onload = function () { loadText(r.result, f.name); };
-    r.readAsText(f, "utf-8");
+  // 檔案載入：properties.json（必要）＋ meshes.json、meshes.bin（選用，三個可一起選或拖放，順序不拘）
+  function handleFiles(list) {
+    var files = Array.prototype.slice.call(list);
+    Promise.all(files.map(function (f) {
+      if (/\.bin$/i.test(f.name)) return f.arrayBuffer().then(function (b) { return { bin: b, name: f.name }; });
+      return f.text().then(function (t) { return { text: t, name: f.name }; });
+    })).then(function (rs) {
+      var props = null, idx = null, bin = null;
+      rs.forEach(function (r) {
+        if (r.bin) { bin = r.bin; return; }
+        var d; try { d = JSON.parse(r.text); } catch (err) { alert(r.name + " 不是有效的 JSON：" + err.message); return; }
+        if (d && d.format === "navis-mesh-v1") idx = d; else props = r;
+      });
+      if ((idx && !bin) || (bin && !idx)) alert("網格需要 meshes.json 與 meshes.bin 一起選。");
+      var mesh = idx && bin ? { index: idx, buf: bin } : null;
+      if (props) { meshData = null; loadText(props.text, props.name, mesh); }
+      else if (mesh && scene) { attachMeshes(mesh); geoDirty = true; showMeshStat(); requestDraw(); }
+      else if (mesh) alert("請同時選取 properties.json。");
+    });
   }
-  document.getElementById("file").addEventListener("change", function (e) { if (e.target.files[0]) readFile(e.target.files[0]); });
+
+  // 把 meshes.bin 的每段資料掛到對應物件（以 properties.json 的 index 對應）
+  function attachMeshes(mesh) {
+    var d = mesh.index, buf = mesh.buf, byIndex = {}, ok = 0, bad = 0, tris = 0;
+    scene.items.forEach(function (o) { o.mesh = null; byIndex[o.src.index] = o; });
+    meshData = { origin: [d.origin && d.origin.x || 0, d.origin && d.origin.y || 0, d.origin && d.origin.z || 0], count: 0, tris: 0, bad: 0 };
+    (d.items || []).forEach(function (e) {
+      var o = byIndex[e.i];
+      if (!o || e.o + e.v * 12 + e.t * 12 > buf.byteLength || e.o % 4) { bad++; return; }
+      o.mesh = { pos: new Float32Array(buf, e.o, e.v * 3), idx: new Uint32Array(buf, e.o + e.v * 12, e.t * 3), vcount: e.v };
+      ok++; tris += e.t;
+    });
+    meshData.count = ok; meshData.tris = tris; meshData.bad = bad;
+  }
+  function showMeshStat() {
+    var el = document.getElementById("meshStat");
+    el.textContent = meshData ? "真實網格：" + meshData.count + " 個物件、" + meshData.tris + " 個三角形" + (meshData.bad ? "（" + meshData.bad + " 筆對不上而略過）" : "") : "";
+  }
+  document.getElementById("file").addEventListener("change", function (e) { if (e.target.files.length) handleFiles(e.target.files); e.target.value = ""; });
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
   window.addEventListener("drop", function (e) {
     e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
   });
   window.addEventListener("resize", resize);
   buildKindList();
