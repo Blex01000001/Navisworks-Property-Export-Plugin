@@ -1768,12 +1768,19 @@
     geo = { sets: sets, kindFaces: kindFaces, mesh: meshGeo };
     geoScene = scene; geoDirty = false;
   }
-  // 保溫殼辨識：網格裡內管與保溫外殼是彼此分離的連通區塊；有保溫的物件若有 ≥2 個區塊，
-  // 外框對角線最大且接近物件外框的區塊視為保溫殼，其三角形標記在 m.shellMask（1＝保溫殼）。找不到就不標記。
+  // 保溫殼辨識（結果存在 m.shellMask，1＝保溫殼三角形；找不到就不標記）。兩種方法依序嘗試：
+  // 1) 連通區塊：內管與外殼是彼此分離的區塊時，外框對角線最大且接近物件外框的區塊就是保溫殼（直管、法蘭、閥門等）。
+  // 2) 三角形順序：彎頭等內管與外殼在端面共用頂點而連成一塊時，匯出順序仍是「先內管、後保溫」；
+  //    從第 2 個頂點區塊起，第一個「最大尺寸 ≈ 外管外徑＋2×保溫厚度」的區塊起算到最後都是保溫殼。
   function findShell(o) {
     var m = o.mesh;
     if (m.shellDone) return m.shellMask;
-    m.shellDone = true; m.shellMask = null;
+    m.shellDone = true;
+    m.shellMask = shellByComponents(o) || shellByOrder(o);
+    return m.shellMask;
+  }
+  function shellByComponents(o) {
+    var m = o.mesh;
     var par = new Int32Array(m.vcount), i, ix = m.idx;
     for (i = 0; i < par.length; i++) par[i] = i;
     function f(a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }
@@ -1792,8 +1799,34 @@
     if (bd < diag * 0.9) return null;
     var mask = new Uint8Array(ix.length / 3);
     for (i = 0; i < mask.length; i++) mask[i] = f(ix[i * 3]) === best ? 1 : 0;
-    m.shellMask = mask;
     return mask;
+  }
+  function shellByOrder(o) {
+    var m = o.mesh, ix = m.idx, n = ix.length / 3, npd = parseNpd(o.sp.NPD), od = npd ? npsToOdM(npd.mainIn) : null, ins = insOf(o.sp);
+    if (!od || !(ins > 0) || n < 2) return null;
+    var out = (od + 2 * ins) / scene.scale, t, k, hw = -1, starts = [0];
+    for (t = 0; t < n; t++) {                       // 頂點「第一次出現」的順序：新區塊的起點
+      var a = ix[t * 3], b = ix[t * 3 + 1], c = ix[t * 3 + 2], mn = Math.min(a, b, c);
+      if (t > 0 && mn > hw) starts.push(t);
+      hw = Math.max(hw, a, b, c);
+    }
+    starts.push(n);
+    function extent(t0, t1) {                        // 三角形範圍的外框最大邊長
+      var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (var q = t0 * 3; q < t1 * 3; q++) for (var kk = 0; kk < 3; kk++) { var v = m.pos[ix[q] * 3 + kk]; if (v < lo[kk]) lo[kk] = v; if (v > hi[kk]) hi[kk] = v; }
+      return [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])];
+    }
+    for (k = 0; k + 1 < starts.length; k++) {
+      var e = extent(starts[k], starts[k + 1]);
+      if (Math.abs(Math.max(e[0], e[1], e[2]) - out) > 0.04 * out) continue;
+      if (k === 0) return null;                      // 第一塊就是外徑：順序假設不成立
+      var tail = extent(starts[k], n), diag = Math.hypot(o.size[0], o.size[1], o.size[2]) / scene.scale;
+      if (tail[3] < diag * 0.97) return null;
+      var mask = new Uint8Array(n);
+      for (t = starts[k]; t < n; t++) mask[t] = 1;
+      return mask;
+    }
+    return null;
   }
 
   // 真實網格：每個有網格的物件換成世界座標（公尺、減去場景中心）後依類別排序，合成一個頂點緩衝＋兩組索引緩衝：
