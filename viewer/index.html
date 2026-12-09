@@ -458,7 +458,9 @@
     return e;
   }
 
-  function elbowFromOnePort(P1, d1, theta, D, o) {
+  // 只有一個接口：以外框誤差搜尋 (轉向 ψ, 彎曲半徑 R)。外框常有多組近似解（鏡像或換平面），
+  // 所以保留誤差接近最小的候選，再用「另一端是否接上別的零件端面、方向是否吻合」挑出最合理的一組。
+  function elbowFromOnePort(P1, d1, theta, D, o, farPorts) {
     var a = [-d1[0], -d1[1], -d1[2]], r = D / 2;
     var ref = Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
     var u = norm(cross(a, ref)), v = cross(a, u);
@@ -467,23 +469,48 @@
       for (var k = 0; k < 3; k++) n[k] = Math.cos(ps) * u[k] + Math.sin(ps) * v[k];
       return makeElbowGeom(P1, a, n, theta, R);
     }
-    var best = { err: Infinity, psi: 0, R: D };
+    var best = { err: Infinity, psi: 0, R: D }, evals = [];
     var psi, f;
     for (psi = 0; psi < 360; psi += 3) {
       for (f = 0.6; f <= 2.0001; f += 0.05) {
         var e = tubeBoxError(geomAt(psi, f * D), r, o);
+        evals.push({ err: e, psi: psi, R: f * D });
         if (e < best.err) best = { err: e, psi: psi, R: f * D };
       }
     }
-    var p0 = best.psi, R0 = best.R;
-    for (psi = p0 - 3; psi <= p0 + 3.001; psi += 0.5) {
-      for (f = -0.05; f <= 0.0501; f += 0.01) {
-        var R2 = R0 + f * D, e2 = tubeBoxError(geomAt(psi, R2), r, o);
-        if (e2 < best.err) best = { err: e2, psi: psi, R: R2 };
+    function refine(c0) {
+      var bb = { err: c0.err, psi: c0.psi, R: c0.R };
+      for (var ps2 = c0.psi - 3; ps2 <= c0.psi + 3.001; ps2 += 0.5) {
+        for (var ff = -0.05; ff <= 0.0501; ff += 0.01) {
+          var R2 = c0.R + ff * D, e2 = tubeBoxError(geomAt(ps2, R2), r, o);
+          if (e2 < bb.err) bb = { err: e2, psi: ps2, R: R2 };
+        }
       }
+      return bb;
     }
-    if (best.err / D > 0.4) return null;
-    return { geom: geomAt(best.psi, best.R), fitError: best.err };
+    // 候選：誤差不比最佳大太多的格點，每個 ψ 只留一個 R，再依誤差取前幾名
+    var byPsi = {};
+    evals.forEach(function (c0) {
+      if (c0.err > best.err + 0.06 * D) return;
+      if (!byPsi[c0.psi] || c0.err < byPsi[c0.psi].err) byPsi[c0.psi] = c0;
+    });
+    var cands = Object.keys(byPsi).map(function (k) { return byPsi[k]; }).sort(function (x, y) { return x.err - y.err; }).slice(0, 10).map(refine);
+    cands.sort(function (x, y) { return x.err - y.err; });
+    if (cands[0].err / D > 0.4) return null;
+    var chosen = cands[0], bestGap = Infinity, farMatched = false;
+    if (farPorts && farPorts.length) {
+      cands.forEach(function (c0) {
+        var g0 = geomAt(c0.psi, c0.R), E = elbowPoint(g0, theta), out = [0, 0, 0], k, gap = Infinity;
+        for (k = 0; k < 3; k++) out[k] = g0.n[k] * Math.sin(theta) + g0.a[k] * Math.cos(theta);
+        farPorts.forEach(function (fp) {
+          if (dot(fp.inward, out) < 0.9) return;
+          var dd = dist3(E, fp.P);
+          if (dd < gap) gap = dd;
+        });
+        if (gap < 0.05 + 0.02 * D && gap < bestGap) { bestGap = gap; chosen = c0; farMatched = true; }
+      });
+    }
+    return { geom: geomAt(chosen.psi, chosen.R), fitError: chosen.err, farMatched: farMatched };
   }
 
   // 帶軸線的零件（圓柱、異徑管）的兩個端面：P = 端面中心，inward = 由端面朝零件內部的單位向量
@@ -497,6 +524,11 @@
       var rd = norm([pr.end[0] - pr.start[0], pr.end[1] - pr.start[1], pr.end[2] - pr.start[2]]);
       out.push({ P: pr.start, inward: rd });
       out.push({ P: pr.end, inward: [-rd[0], -rd[1], -rd[2]] });
+    } else if (pr.type === "elbow") {
+      // 已擬合的彎頭也提供兩個端面，讓相連的彎頭能精準接上（避免兩個彎頭之間出現縫）
+      var g = pr.geom, t1 = Math.sin(g.theta), t2 = Math.cos(g.theta);
+      out.push({ P: elbowPoint(g, 0), inward: [g.a[0], g.a[1], g.a[2]] });
+      out.push({ P: elbowPoint(g, g.theta), inward: [-(g.n[0] * t1 + g.a[0] * t2), -(g.n[1] * t1 + g.a[1] * t2), -(g.n[2] * t1 + g.a[2] * t2)] });
     }
     return out;
   }
@@ -544,8 +576,10 @@
       if (g) return { type: "elbow", geom: g, diameter: D, source: "two", fitError: 0 };
     }
     if (ports.length >= 1) {
-      var r = elbowFromOnePort(ports[0].P, ports[0].d, theta0, D, o);
-      if (r) return { type: "elbow", geom: r.geom, diameter: D, source: "one", fitError: r.fitError };
+      var farPorts = [];
+      pipes.concat(others).forEach(function (q) { if (q !== o) axisEnds(q).forEach(function (e) { farPorts.push(e); }); });
+      var r = elbowFromOnePort(ports[0].P, ports[0].d, theta0, D, o, farPorts);
+      if (r) return { type: "elbow", geom: r.geom, diameter: D, source: "one", fitError: r.fitError, farMatched: r.farMatched };
     }
     return null;
   }
@@ -1109,6 +1143,63 @@
              diagonalAngleDeg: bestT * 180 / Math.PI, ambiguous: !twin && cands.length > 1 && cands[1].score - cands[0].score < 0.1 * L, xBrace: !!twin };
   }
 
+
+  // ------------------------------------------------------------
+  // 低溫管托（CType…CSPart）：包住管子的承托塊。找「軸線穿過外框」的軸向直管，把外框畫成
+  // 斷面為「矩形挖掉管子圓孔」的擠出塊（孔從上方開口，視覺上管子穿過塊）。找不到管子就維持方塊。
+  // ------------------------------------------------------------
+  function fitPipeSaddle(o, pipes) {
+    if (!/^CType/i.test(supportName(o))) return null;
+    var best = null;
+    if (!pipes) pipes = [];
+    pipes.forEach(function (q) {
+      var pr = q.prim;
+      if (pr.type !== "cylinder" || pr.axis == null || pr.axis < 0) return;
+      var a = pr.axis, u = (a + 1) % 3, v = (a + 2) % 3;
+      if (q.bmax[a] < o.bmin[a] - 0.02 || q.bmin[a] > o.bmax[a] + 0.02) return;
+      var d = Math.sqrt(Math.pow(q.center[u] - o.center[u], 2) + Math.pow(q.center[v] - o.center[v], 2));
+      if (d > 0.5 * Math.max(o.size[u], o.size[v]) && d > 0.15) return;
+      if (!best || d < best.d) best = { q: q, a: a, u: u, v: v, d: d };
+    });
+    var a, u, v, R, known = !!best, cxAbs = null, cyAbs = null;
+    if (best) {
+      a = best.a; R = (best.q.prim.innerDiameter || best.q.prim.diameter) / 2;   // 孔 = 管子本體（保溫外徑是塊的外緣）
+      cxAbs = best.q.center; cyAbs = best.q.center;
+    } else {
+      // 找不到管子（匯出只含選取物件）：由 Support Assembly 名稱的管徑（如 …-12B）決定孔徑，軸向取外框最短邊
+      var mAs = /-(\d+(?:\.\d+)?)B(?:-|$)/.exec(String(o.sp["Support Assembly"] || ""));
+      if (!mAs) return null;
+      a = 0; for (var k2 = 1; k2 < 3; k2++) if (o.size[k2] < o.size[a]) a = k2;
+      R = odOfNps(parseFloat(mAs[1])) / 2;
+    }
+    if (a === 2) return null;                         // 垂直管不處理
+    u = (a + 1) % 3; v = (a + 2) % 3;
+    // 在斷面平面上：side = 水平側軸，up = Z 軸
+    var side = u === 2 ? v : u, up = 2;
+    var W = o.size[side], Hh = o.size[up];
+    var cx = known ? best.q.center[side] - o.bmin[side] : W / 2, cy = known ? best.q.center[up] - o.bmin[up] : Hh / 2;
+    if (cy - R < 0 || cx - R < -1e-6 || cx + R > W + 1e-6) R = Math.min(R, cy, cx, W - cx);   // 孔不超出左右與底
+    R = Math.min(R, 0.45 * Math.min(W, Hh));
+    if (R <= 0.005) return null;
+    var poly = [[0, 0], [W, 0], [W, Hh]], i, n = 28;
+    var topIn = cy + R <= Hh;
+    var dx = topIn ? 0.004 : Math.sqrt(Math.max(0, R * R - (Hh - cy) * (Hh - cy)));
+    var yEdge = topIn ? cy + Math.sqrt(Math.max(0, R * R - dx * dx)) : Hh;
+    poly.push([cx + dx, Hh]);
+    if (topIn) poly.push([cx + dx, yEdge]);
+    var a0 = Math.atan2(yEdge - cy, dx), a1 = Math.PI - a0;      // 右上 → 順時針經底部 → 左上
+    for (i = 0; i <= n; i++) {
+      var ang = a0 - (a0 + (2 * Math.PI - a1)) * i / n;
+      poly.push([cx + R * Math.cos(ang), cy + R * Math.sin(ang)]);
+    }
+    if (topIn) poly.push([cx - dx, Hh]);
+    poly.push([cx - dx, Hh]); poly.push([0, Hh]);
+    // 轉成 prism 的 (u, v) 座標：prism 的 u/v = (axis+1)%3, (axis+2)%3
+    var pu = (a + 1) % 3;
+    var mapped = poly.map(function (q) { return pu === side ? [q[0], q[1]] : [q[1], q[0]]; });
+    return { type: "prism", shape: known ? "管托（保溫承托塊，孔對應軸向直管）" : "管托（保溫承托塊，孔徑取自 Support Assembly 管徑，位置取中心）", axis: a, lo: o.bmin[a], hi: o.bmax[a], u: pu, v: (a + 2) % 3, poly: mapped, bore: true };
+  }
+
   function dist3(a, b) { var x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); }
 
   // ============================================================
@@ -1187,6 +1278,11 @@
       var fit = fitElbow(o, pipeItems, all);
       if (fit) { o.prim = fit; cnt.elbow[0]++; if (fit.source === "two") cnt.elbowTwo++; else cnt.elbowOne++; }
     });
+    items.forEach(function (o) {                       // 3b) 第二輪：只有單一接口的彎頭，用相鄰彎頭的端面重新接合
+      if (o.kind !== "fitting" || o.prim.type !== "elbow" || o.prim.source !== "one") return;
+      var again = fitElbow(o, pipeItems, all);
+      if (again && again.source === "two") { o.prim = again; cnt.elbowOne--; cnt.elbowTwo++; }
+    });
     items.forEach(function (o) {                       // 4) 三通
       if (o.kind !== "fitting" || !teeKind(o)) return;
       cnt.tee[1]++;
@@ -1227,7 +1323,7 @@
     items.forEach(function (o) {                       // 管支撐：依名稱辨識外型
       if (o.kind !== "support") return;
       cnt.support[1]++;
-      var fit = fitSupport(o);
+      var fit = fitSupport(o) || fitPipeSaddle(o, pipeItems);
       if (!fit && sectionSpec(supportName(o))) fit = fitSteel(o, items.filter(function (q) { return q.kind === "structure" || q.kind === "support"; }), diagAssigned);
       if (fit) { o.prim = fit; cnt.support[0]++; }
     });
@@ -1464,17 +1560,34 @@
         var c0 = f.pts[0];
         var toCam = [b.pos[0] - c0[0], b.pos[1] - c0[1], b.pos[2] - c0[2]];
         if (!f.line && !wireOnly && dot(f.n, toCam) <= 0) continue;
-        var pts = [], depth = 0, ok = true;
-        for (var k = 0; k < f.pts.length; k++) {
+        // 轉到相機座標；穿過近平面的面用 Sutherland–Hodgman 裁切（不裁會讓靠近鏡頭的大面整片消失）
+        var cp = [], anyNear = false, k;
+        for (k = 0; k < f.pts.length; k++) {
           var p = f.pts[k];
           var v = [p[0] - b.pos[0], p[1] - b.pos[1], p[2] - b.pos[2]];
-          var z = dot(v, b.f);
-          if (z < near) { ok = false; break; }
-          pts.push([W / 2 + dot(v, b.right) / z * focal, H / 2 - dot(v, b.up) / z * focal]);
-          depth += z;
+          var cq = [dot(v, b.right), dot(v, b.up), dot(v, b.f)];
+          if (cq[2] < near) anyNear = true;
+          cp.push(cq);
         }
-        if (!ok) continue;
-        list.push({ f: f, pts: pts, depth: depth / f.pts.length, sel: isSel });
+        if (anyNear) {
+          var clipped = [];
+          for (k = 0; k < cp.length; k++) {
+            var ca = cp[k], cb = cp[(k + 1) % cp.length], ina = ca[2] >= near, inb = cb[2] >= near;
+            if (ina) clipped.push(ca);
+            if (ina !== inb) {
+              var tt = (near - ca[2]) / (cb[2] - ca[2]);
+              clipped.push([ca[0] + (cb[0] - ca[0]) * tt, ca[1] + (cb[1] - ca[1]) * tt, near]);
+            }
+          }
+          cp = clipped;
+        }
+        if (cp.length < 2 || (cp.length < 3 && !f.line)) continue;
+        var pts = [], depth = 0;
+        for (k = 0; k < cp.length; k++) {
+          pts.push([W / 2 + cp[k][0] / cp[k][2] * focal, H / 2 - cp[k][1] / cp[k][2] * focal]);
+          depth += cp[k][2];
+        }
+        list.push({ f: f, pts: pts, depth: depth / cp.length, sel: isSel });
       }
     }
     list.sort(function (a, b2) { return b2.depth - a.depth; });
