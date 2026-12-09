@@ -1819,7 +1819,8 @@
     }
     for (k = 0; k + 1 < starts.length; k++) {
       var e = extent(starts[k], starts[k + 1]);
-      if (Math.abs(Math.max(e[0], e[1], e[2]) - out) > 0.04 * out) continue;
+      var es = [e[0], e[1], e[2]].sort(function (x, y) { return x - y; });   // 直管：最長邊是管長，中間邊才是外徑
+      if (Math.abs(es[2] - out) > 0.04 * out && Math.abs(es[1] - out) > 0.04 * out) continue;
       if (k === 0) return null;                      // 第一塊就是外徑：順序假設不成立
       var tail = extent(starts[k], n), diag = Math.hypot(o.size[0], o.size[1], o.size[2]) / scene.scale;
       if (tail[3] < diag * 0.97) return null;
