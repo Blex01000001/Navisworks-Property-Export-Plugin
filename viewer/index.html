@@ -52,6 +52,8 @@
   #drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
           text-align: center; color: var(--muted); pointer-events: none; padding: 24px; }
   #drop.hidden { display: none; }
+  #pivotX { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; pointer-events: none; display: none;
+    background: linear-gradient(#e53935,#e53935) center/100% 2px no-repeat, linear-gradient(#e53935,#e53935) center/2px 100% no-repeat; }
   #status { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
   table { border-collapse: collapse; width: 100%; font-size: 12px; }
   td { border-top: 1px solid var(--line); padding: 3px 4px; vertical-align: top; word-break: break-word; }
@@ -100,6 +102,7 @@
 <main>
   <canvas id="cv"></canvas>
   <div id="drop">把 properties.json 拖放到這裡<br>或按左側「選擇 properties.json」</div>
+  <div id="pivotX"></div>
   <div id="status"></div>
 </main>
 
@@ -1513,14 +1516,17 @@
   }
 
   // ============================================================
-  // 4. 相機與繪圖（Canvas 2D，自寫透視投影，Z 軸向上）
+  // 4. 相機與繪圖（WebGL2，Z 軸向上）
   // ============================================================
   var cv = document.getElementById("cv");
-  var ctx = cv.getContext("2d");
+  var gl = cv.getContext("webgl2", { antialias: true });
+  if (!gl) document.getElementById("drop").innerHTML = "此瀏覽器不支援 WebGL2，無法顯示 3D。<br>請改用較新的 Chrome / Edge / Firefox。";
   var cam = { az: -0.9, el: 0.55, dist: 100, target: [0, 0, 0] };
-  var selected = null, drawn = [], dpr = 1, W = 0, H = 0, raf = 0;
+  var selected = null, dpr = 1, W = 0, H = 0, raf = 0;
   var wireOnly = false, useShade = true;
   var SEG = 24;   // 圓周分段數（圓柱、彎管、異徑管、三通共用）；選項可切換並重建面
+  var geoDirty = true, geoScene = null, geo = null;   // geo：上傳到 GPU 的幾何；faces 重建後把 geoDirty 設為 true
+  var TAN = Math.tan(25 * Math.PI / 180);             // 垂直視角的一半
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
@@ -1546,93 +1552,345 @@
 
   function requestDraw() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
 
-  function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    drawn = [];
-    if (!scene) return;
+  // ---------- 矩陣（column-major，與 WebGL 相同）----------
+  function matMul(a, b) {
+    var o = new Float32Array(16);
+    for (var c = 0; c < 4; c++) for (var r = 0; r < 4; r++) {
+      var s = 0; for (var k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+      o[c * 4 + r] = s;
+    }
+    return o;
+  }
+  function viewProj(b) {
+    var near = Math.max(0.01, Math.min(0.05, cam.dist * 0.01));
+    var far = cam.dist + scene.radius * 4 + 10, asp = W / H;
+    var V = new Float32Array([
+      b.right[0], b.up[0], -b.f[0], 0,
+      b.right[1], b.up[1], -b.f[1], 0,
+      b.right[2], b.up[2], -b.f[2], 0,
+      -dot(b.right, b.pos), -dot(b.up, b.pos), dot(b.f, b.pos), 1]);
+    var P = new Float32Array(16);
+    P[0] = 1 / (asp * TAN); P[5] = 1 / TAN; P[10] = (far + near) / (near - far); P[11] = -1; P[14] = 2 * far * near / (near - far);
+    return matMul(P, V);
+  }
 
-    var b = basis(), focal = (H / 2) / Math.tan(25 * Math.PI / 180), near = 0.05;
-    var light = norm([0.4, -0.5, 0.8]);
-    var list = [];
-    var off = [cam.target[0], cam.target[1], cam.target[2]]; // target 已是「相對場景中心」座標
+  // ---------- 著色器 ----------
+  var VS_MAIN = "#version 300 es\n" +
+    "uniform mat4 u_vp;\n" +
+    "layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_n; layout(location=2) in vec4 a_col; layout(location=3) in float a_id;\n" +
+    "out vec3 v_pos; flat out vec3 v_n; flat out vec4 v_col; flat out float v_id;\n" +
+    "void main(){ v_pos=a_pos; v_n=a_n; v_col=a_col; v_id=a_id; gl_Position=u_vp*vec4(a_pos,1.0); }";
+  // u_mode：0 = 實心面（背面剔除＋光影）、1 = 邊線（直接用頂點色）、2 = 拾取（輸出物件編號）
+  var FS_MAIN = "#version 300 es\nprecision highp float;\n" +
+    "uniform vec3 u_cam; uniform vec3 u_light; uniform int u_mode; uniform float u_shade; uniform float u_tint;\n" +
+    "in vec3 v_pos; flat in vec3 v_n; flat in vec4 v_col; flat in float v_id;\nout vec4 o;\n" +
+    "void main(){\n" +
+    "  if (u_mode == 1) { o = u_tint > 0.5 ? vec4(1.0, 0.8, 0.0, 1.0) : v_col; return; }\n" +
+    "  if (dot(v_n, u_cam - v_pos) <= 0.0) discard;\n" +
+    "  if (u_mode == 2) { float id = v_id + 1.0; o = vec4(mod(id, 256.0), mod(floor(id / 256.0), 256.0), floor(id / 65536.0), 255.0) / 255.0; return; }\n" +
+    "  float s = u_shade > 0.5 ? 0.55 + 0.45 * max(0.0, dot(normalize(v_n), u_light)) : 1.0;\n" +
+    "  vec3 c = mix(v_col.rgb * s, vec3(1.0, 0.8, 0.0), u_tint * 0.6);\n" +
+    "  o = vec4(c, v_col.a);\n}";
+  // 有寬度的線段：每段 6 個頂點（兩個三角形），在螢幕空間把端點往外推出寬度與圓頭（用方頭近似）
+  var VS_LINE = "#version 300 es\n" +
+    "uniform mat4 u_vp; uniform vec2 u_res; uniform float u_width;\n" +
+    "layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_oth; layout(location=2) in float a_side; layout(location=3) in vec4 a_col;\n" +
+    "out vec4 v_col;\n" +
+    "void main(){\n" +
+    "  v_col = a_col;\n" +
+    "  vec4 p = u_vp * vec4(a_pos, 1.0), q = u_vp * vec4(a_oth, 1.0);\n" +
+    "  if (p.w <= 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n" +
+    "  vec2 ps = p.xy / p.w * u_res * 0.5;\n" +
+    "  vec2 qs = q.w > 0.001 ? q.xy / q.w * u_res * 0.5 : ps - vec2(1.0, 0.0);\n" +
+    "  vec2 d = ps - qs; float l = length(d); d = l < 0.0001 ? vec2(1.0, 0.0) : d / l;\n" +
+    "  vec2 off = (d + vec2(-d.y, d.x) * a_side) * u_width * 0.5;\n" +
+    "  gl_Position = vec4(p.xy + off / (u_res * 0.5) * p.w, p.z, p.w);\n}";
+  var FS_LINE = "#version 300 es\nprecision highp float;\nuniform float u_tint; in vec4 v_col; out vec4 o;\n" +
+    "void main(){ o = u_tint > 0.5 ? vec4(1.0, 0.8, 0.0, 1.0) : v_col; }";
 
-    for (var i = 0; i < scene.items.length; i++) {
-      var o = scene.items[i];
-      if (!KIND_BY_ID[o.kind].on) continue;
-      var isSel = (o === selected);
-      var faces = o.faces;
-      for (var j = 0; j < faces.length; j++) {
-        var f = faces[j];
-        // 背面剔除（方塊與圓柱都是凸的）；線框模式不剔除
-        var c0 = f.pts[0];
-        var toCam = [b.pos[0] - c0[0], b.pos[1] - c0[1], b.pos[2] - c0[2]];
-        if (!f.line && !wireOnly && dot(f.n, toCam) <= 0) continue;
-        // 轉到相機座標；穿過近平面的面用 Sutherland–Hodgman 裁切（不裁會讓靠近鏡頭的大面整片消失）
-        var cp = [], anyNear = false, k;
-        for (k = 0; k < f.pts.length; k++) {
-          var p = f.pts[k];
-          var v = [p[0] - b.pos[0], p[1] - b.pos[1], p[2] - b.pos[2]];
-          var cq = [dot(v, b.right), dot(v, b.up), dot(v, b.f)];
-          if (cq[2] < near) anyNear = true;
-          cp.push(cq);
+  function compile(type, src) {
+    var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function makeProgram(vs, fs, names) {
+    var p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    var u = {}; names.forEach(function (n) { u[n] = gl.getUniformLocation(p, n); });
+    return { p: p, u: u };
+  }
+  var progMain = null, progLine = null;
+  function initGL() {
+    if (progMain || !gl) return;
+    progMain = makeProgram(VS_MAIN, FS_MAIN, ["u_vp", "u_cam", "u_light", "u_mode", "u_shade", "u_tint"]);
+    progLine = makeProgram(VS_LINE, FS_LINE, ["u_vp", "u_res", "u_width", "u_tint"]);
+  }
+
+  // ---------- 幾何：由 faces 轉成 GPU 緩衝 ----------
+  // 頂點格式（11 個 float）：主要＝位置3 法線3 顏色4 物件編號1；粗線＝位置3 對端3 側邊1 顏色4
+  var STRIDE = 11;
+
+  // 耳切法三角化（凹多邊形，例如 H 型鋼斷面的端面）；失敗時退回扇形
+  function triangulate(pts, n) {
+    var m = pts.length, out = [], i;
+    if (m < 3) return out;
+    if (m === 3) return [0, 1, 2];
+    if (m === 4) return [0, 1, 2, 0, 2, 3];
+    var ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]);
+    var u = ax >= ay && ax >= az ? 1 : (ay >= az ? 2 : 0), v = ax >= ay && ax >= az ? 2 : (ay >= az ? 0 : 1);
+    var area = 0;
+    for (i = 0; i < m; i++) { var a = pts[i], b = pts[(i + 1) % m]; area += a[u] * b[v] - b[u] * a[v]; }
+    var sg = area >= 0 ? 1 : -1;
+    var idx = []; for (i = 0; i < m; i++) idx.push(i);
+    function cr(p, q, r) { return ((q[u] - p[u]) * (r[v] - p[v]) - (q[v] - p[v]) * (r[u] - p[u])) * sg; }
+    var guard = m * m + 10;
+    while (idx.length > 3 && guard-- > 0) {
+      var cut = false;
+      for (i = 0; i < idx.length; i++) {
+        var ia = idx[(i + idx.length - 1) % idx.length], ib = idx[i], ic = idx[(i + 1) % idx.length];
+        var pa = pts[ia], pb = pts[ib], pc = pts[ic];
+        if (cr(pa, pb, pc) <= 1e-12) continue;                       // 凹角
+        var inside = false;
+        for (var k = 0; k < idx.length && !inside; k++) {
+          var ik = idx[k]; if (ik === ia || ik === ib || ik === ic) continue;
+          var pp = pts[ik];
+          if (cr(pa, pb, pp) >= 0 && cr(pb, pc, pp) >= 0 && cr(pc, pa, pp) >= 0) inside = true;
         }
-        if (anyNear) {
-          var clipped = [];
-          for (k = 0; k < cp.length; k++) {
-            var ca = cp[k], cb = cp[(k + 1) % cp.length], ina = ca[2] >= near, inb = cb[2] >= near;
-            if (ina) clipped.push(ca);
-            if (ina !== inb) {
-              var tt = (near - ca[2]) / (cb[2] - ca[2]);
-              clipped.push([ca[0] + (cb[0] - ca[0]) * tt, ca[1] + (cb[1] - ca[1]) * tt, near]);
+        if (inside) continue;
+        out.push(ia, ib, ic); idx.splice(i, 1); cut = true; break;
+      }
+      if (!cut) break;
+    }
+    if (idx.length === 3) out.push(idx[0], idx[1], idx[2]);
+    else for (i = 1; i + 1 < idx.length; i++) out.push(idx[0], idx[i], idx[i + 1]);
+    return out;
+  }
+
+  function GeoSet() { this.a = []; this.kind = {}; this.item = {}; this.buf = null; this.vao = null; this.count = 0; }
+  GeoSet.prototype.vertex = function (p, n, c, id) {
+    this.a.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], c[3], id);
+  };
+
+  function buildGeo() {
+    initGL();
+    destroyGeo();
+    var sets = { opq: new GeoSet(), trn: new GeoSet(), edgeFlat: new GeoSet(), edgeAll: new GeoSet(), line: new GeoSet() };
+    var kindFaces = {}, i, k;
+    var buckets = {};
+    scene.items.forEach(function (o, idx) { (buckets[o.kind] = buckets[o.kind] || []).push(idx); });
+    KINDS.forEach(function (kd) {
+      var list = buckets[kd.id] || [], starts = {};
+      Object.keys(sets).forEach(function (s) { starts[s] = sets[s].a.length / STRIDE; });
+      var nf = 0;
+      list.forEach(function (idx) {
+        var o = scene.items[idx], s0 = {};
+        Object.keys(sets).forEach(function (s) { s0[s] = sets[s].a.length / STRIDE; });
+        o.faces.forEach(function (f) {
+          nf++;
+          var alpha = f.alpha || (kd.id === "volume" ? 0.18 : 1);
+          var col = [kd.color[0] / 255, kd.color[1] / 255, kd.color[2] / 255, alpha];
+          var pts = f.pts;
+          if (f.line) {                                  // 線段（兩點相同時是點）
+            var P = pts[0], Q = pts[1], lc = [col[0], col[1], col[2], 1], L = sets.line;
+            var quad = [[P, Q, 1], [P, Q, -1], [Q, P, -1], [Q, P, -1], [P, Q, -1], [Q, P, 1]];
+            quad.forEach(function (v) { L.a.push(v[0][0], v[0][1], v[0][2], v[1][0], v[1][1], v[1][2], v[2], lc[0], lc[1], lc[2], lc[3]); });
+            return;
+          }
+          var set = alpha < 1 ? sets.trn : sets.opq, tri = triangulate(pts, f.n);
+          for (k = 0; k < tri.length; k++) set.vertex(pts[tri[k]], f.n, col, idx);
+          if (alpha >= 1 || kd.id === "volume") {         // 半透明殼（保溫）不畫邊線
+            var ea = sets.edgeAll, ef = sets.edgeFlat, ec = [col[0], col[1], col[2], 0.9], dk = [0, 0, 0, 0.25];
+            for (k = 0; k < pts.length; k++) {
+              var a = pts[k], b = pts[(k + 1) % pts.length];
+              ea.vertex(a, f.n, ec, idx); ea.vertex(b, f.n, ec, idx);
+              if (!f.smooth && !f.alpha) { ef.vertex(a, f.n, dk, idx); ef.vertex(b, f.n, dk, idx); }
             }
           }
-          cp = clipped;
-        }
-        if (cp.length < 2 || (cp.length < 3 && !f.line)) continue;
-        var pts = [], depth = 0;
-        for (k = 0; k < cp.length; k++) {
-          pts.push([W / 2 + cp[k][0] / cp[k][2] * focal, H / 2 - cp[k][1] / cp[k][2] * focal]);
-          depth += cp[k][2];
-        }
-        list.push({ f: f, pts: pts, depth: depth / cp.length, sel: isSel });
+        });
+        Object.keys(sets).forEach(function (s) {
+          var n = sets[s].a.length / STRIDE - s0[s];
+          if (n > 0) sets[s].item[idx] = [s0[s], n];
+        });
+      });
+      Object.keys(sets).forEach(function (s) {
+        var n = sets[s].a.length / STRIDE - starts[s];
+        if (n > 0) sets[s].kind[kd.id] = [starts[s], n];
+      });
+      kindFaces[kd.id] = nf;
+    });
+    Object.keys(sets).forEach(function (name) {
+      var S = sets[name];
+      S.count = S.a.length / STRIDE;
+      S.vao = gl.createVertexArray(); gl.bindVertexArray(S.vao);
+      S.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, S.buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(S.a), gl.STATIC_DRAW);
+      S.a = null;
+      var B = STRIDE * 4;
+      if (name === "line") {
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, B, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, B, 12);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, B, 24);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, B, 28);
+      } else {
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, B, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, B, 12);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, B, 24);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, B, 40);
       }
-    }
-    list.sort(function (a, b2) { return b2.depth - a.depth; });
+    });
+    gl.bindVertexArray(null);
+    geo = { sets: sets, kindFaces: kindFaces };
+    geoScene = scene; geoDirty = false;
+  }
+  function destroyGeo() {
+    if (!geo) return;
+    Object.keys(geo.sets).forEach(function (n) { gl.deleteBuffer(geo.sets[n].buf); gl.deleteVertexArray(geo.sets[n].vao); });
+    geo = null;
+  }
+  function ensureGeo() { if (!geo || geoScene !== scene || geoDirty) buildGeo(); }
 
-    for (var m = 0; m < list.length; m++) {
-      var e = list[m], kind = KIND_BY_ID[e.f.obj.kind], col = kind.color;
-      var shade = useShade ? 0.55 + 0.45 * Math.max(0, dot(e.f.n, light)) : 1;
-      var isVol = e.f.obj.kind === "volume";
-      ctx.beginPath();
-      ctx.moveTo(e.pts[0][0], e.pts[0][1]);
-      for (var q = 1; q < e.pts.length; q++) ctx.lineTo(e.pts[q][0], e.pts[q][1]);
-      ctx.closePath();
-      if (e.f.line) {                                  // 線段／點：只描線，點用圓頭
-        ctx.lineWidth = e.sel ? 3 : 2; ctx.lineCap = "round";
-        ctx.strokeStyle = e.sel ? "#ffcc00" : "rgb(" + Math.round(col[0] * shade) + "," + Math.round(col[1] * shade) + "," + Math.round(col[2] * shade) + ")";
-        ctx.stroke(); ctx.lineCap = "butt"; drawn.push(e); continue;
-      }
-      if (!wireOnly) {
-        ctx.fillStyle = "rgba(" + Math.round(col[0]*shade) + "," + Math.round(col[1]*shade) + "," + Math.round(col[2]*shade) + "," + (isVol ? 0.18 : (e.f.alpha || 1)) + ")";
-        ctx.fill();
-      }
-      // 曲面（圓柱側面、彎管）分段多時，黑色邊線會把細管塗黑；改用與填色相同的細線只補抗鋸齒縫隙。
-      // 方塊（平面）保留深色邊線；選取的物件一律用黃色邊線。
-      var curved = e.f.smooth && !wireOnly && !e.sel && !e.f.alpha;
-      ctx.lineWidth = e.sel ? 2 : (curved ? 0.7 : 1);
-      ctx.strokeStyle = e.sel ? "#ffcc00" : (wireOnly ? "rgba(" + col[0] + "," + col[1] + "," + col[2] + ",0.9)"
-        : (curved ? ctx.fillStyle : "rgba(0,0,0,0.25)"));
-      if (!(e.f.alpha && !e.sel)) ctx.stroke();
-      drawn.push(e);
+  // 依顯示中的類別畫出一組幾何；mode：TRIANGLES / LINES，tint 用於選取高亮
+  function drawKinds(S, mode, verts, only) {
+    gl.bindVertexArray(S.vao);
+    if (only != null) {
+      var r = S.item[only];
+      if (r) gl.drawArrays(mode, r[0], r[1]);
+      return;
     }
-    if (drag && !drag.pan && document.getElementById("pivotMark").checked) {   // 旋轉中顯示軸心（畫面中心）
-      ctx.strokeStyle = "#e53935"; ctx.lineWidth = 2; ctx.beginPath();
-      ctx.moveTo(W / 2 - 10, H / 2); ctx.lineTo(W / 2 + 10, H / 2);
-      ctx.moveTo(W / 2, H / 2 - 10); ctx.lineTo(W / 2, H / 2 + 10); ctx.stroke();
+    // 連續的顯示類別合併成一次繪製
+    var runStart = -1, runEnd = -1;
+    KINDS.forEach(function (kd) {
+      var r = kd.on ? S.kind[kd.id] : null;
+      if (r && runStart >= 0 && r[0] === runEnd) { runEnd = r[0] + r[1]; return; }
+      if (runStart >= 0) gl.drawArrays(mode, runStart, runEnd - runStart);
+      if (r) { runStart = r[0]; runEnd = r[0] + r[1]; } else runStart = -1;
+    });
+    if (runStart >= 0) gl.drawArrays(mode, runStart, runEnd - runStart);
+  }
+
+  function bgColor() {
+    var m = /(\d+)[^\d]+(\d+)[^\d]+(\d+)/.exec(getComputedStyle(cv.parentNode).backgroundColor || "");
+    return m ? [m[1] / 255, m[2] / 255, m[3] / 255] : [0.93, 0.94, 0.96];
+  }
+
+  function setMain(vp, b, mode, tint) {
+    gl.useProgram(progMain.p);
+    gl.uniformMatrix4fv(progMain.u.u_vp, false, vp);
+    gl.uniform3f(progMain.u.u_cam, b.pos[0], b.pos[1], b.pos[2]);
+    var L = norm([0.4, -0.5, 0.8]);
+    gl.uniform3f(progMain.u.u_light, L[0], L[1], L[2]);
+    gl.uniform1i(progMain.u.u_mode, mode);
+    gl.uniform1f(progMain.u.u_shade, useShade ? 1 : 0);
+    gl.uniform1f(progMain.u.u_tint, tint ? 1 : 0);
+  }
+  function selIndex() { return selected ? scene.items.indexOf(selected) : -1; }
+
+  function draw() {
+    if (!gl) return;
+    if (!scene) { var bc0 = bgColor(); gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(bc0[0], bc0[1], bc0[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); return; }
+    ensureGeo();
+    var S = geo.sets, b = basis(), vp = viewProj(b), si = selIndex();
+    var bc = bgColor();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(bc[0], bc[1], bc[2], 1); gl.clearDepth(1);
+    gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    if (!wireOnly) {
+      // 1) 不透明實心面（略為後推，讓邊線不被面蓋住）
+      gl.disable(gl.BLEND);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+      setMain(vp, b, 0, false);
+      drawKinds(S.opq, gl.TRIANGLES);
+      if (si >= 0 && S.opq.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progMain.u.u_tint, 1); drawKinds(S.opq, gl.TRIANGLES, null, si); }
+      gl.disable(gl.POLYGON_OFFSET_FILL);
     }
+    // 2) 線段（GenericElement 等，有寬度）
+    gl.useProgram(progLine.p);
+    gl.uniformMatrix4fv(progLine.u.u_vp, false, vp);
+    gl.uniform2f(progLine.u.u_res, cv.width, cv.height);
+    gl.uniform1f(progLine.u.u_width, 2 * dpr);
+    gl.uniform1f(progLine.u.u_tint, 0);
+    drawKinds(S.line, gl.TRIANGLES);
+    if (si >= 0 && S.line.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progLine.u.u_tint, 1); gl.uniform1f(progLine.u.u_width, 3 * dpr); drawKinds(S.line, gl.TRIANGLES, null, si); }
+
+    gl.enable(gl.BLEND);
+    if (!wireOnly) {
+      // 3) 半透明面（保溫殼、維修空間）：不寫深度
+      gl.depthMask(false);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+      setMain(vp, b, 0, false);
+      drawKinds(S.trn, gl.TRIANGLES);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.depthMask(true);
+      // 4) 平面（方塊、斷面）的細邊線
+      setMain(vp, b, 1, false);
+      drawKinds(S.edgeFlat, gl.LINES);
+    } else {
+      setMain(vp, b, 1, false);
+      drawKinds(S.edgeAll, gl.LINES);
+    }
+    // 5) 選取物件的黃色邊線
+    if (si >= 0 && S.edgeAll.item[si] && KIND_BY_ID[selected.kind].on) {
+      gl.disable(gl.BLEND);
+      setMain(vp, b, 1, true);
+      drawKinds(S.edgeAll, gl.LINES, null, si);
+    }
+    var nf = 0; KINDS.forEach(function (kd) { if (kd.on) nf += geo.kindFaces[kd.id] || 0; });
     document.getElementById("status").textContent =
-      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　繪製面數 " + list.length;
+      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　面數 " + nf;
+  }
+
+  // ---------- 拾取：把物件編號畫到離屏緩衝，再讀回點擊處的像素 ----------
+  var pickFB = null;
+  function ensurePickFB() {
+    if (pickFB && pickFB.w === cv.width && pickFB.h === cv.height) return;
+    if (pickFB) { gl.deleteFramebuffer(pickFB.fb); gl.deleteTexture(pickFB.tex); gl.deleteRenderbuffer(pickFB.rb); }
+    var fb = gl.createFramebuffer(), tex = gl.createTexture(), rb = gl.createRenderbuffer();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cv.width, cv.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, cv.width, cv.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    pickFB = { fb: fb, tex: tex, rb: rb, w: cv.width, h: cv.height };
+  }
+  function pickId(x, y) {
+    ensureGeo(); ensurePickFB();
+    var S = geo.sets, b = basis(), vp = viewProj(b);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pickFB.fb);
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    setMain(vp, b, 2, false);
+    drawKinds(S.opq, gl.TRIANGLES);
+    drawKinds(S.trn, gl.TRIANGLES);
+    var px = new Uint8Array(4);
+    gl.readPixels(Math.floor(x * dpr), Math.floor(cv.height - 1 - y * dpr), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    var id = px[0] + px[1] * 256 + px[2] * 65536 - 1;
+    return id >= 0 ? scene.items[id] : null;
+  }
+  function project(p, vp) {
+    var cx = vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12], cy = vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13];
+    var cw = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+    if (cw <= 0.001) return null;
+    return [(cx / cw * 0.5 + 0.5) * W, (0.5 - cy / cw * 0.5) * H];
+  }
+  function pickLine(x, y) {   // 線段很細，id 緩衝不易點中，另外用螢幕距離判斷
+    var vp = viewProj(basis()), hit = null, best = 1e9;
+    scene.items.forEach(function (o) {
+      if (!KIND_BY_ID[o.kind].on || !o.faces[0] || !o.faces[0].line) return;
+      var a = project(o.faces[0].pts[0], vp), c = project(o.faces[0].pts[1], vp);
+      if (a && c && nearSeg(x, y, a, c, 5)) { var d = Math.hypot((a[0] + c[0]) / 2 - x, (a[1] + c[1]) / 2 - y); if (d < best) { best = d; hit = o; } }
+    });
+    return hit;
   }
 
   // 自動縮放到整個物件：依目前畫布大小與視角，讓「顯示中」的所有物件外框頂點都落在畫面內（留 8% 邊）。
@@ -1690,6 +1948,7 @@
   cv.addEventListener("pointerdown", function (e) {
     cv.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1, moved: false };
+    if (!drag.pan && document.getElementById("pivotMark").checked) document.getElementById("pivotX").style.display = "block";   // 旋轉中顯示軸心（畫面中心）
   });
   cv.addEventListener("pointermove", function (e) {
     if (!drag) return;
@@ -1697,7 +1956,7 @@
     drag.x = e.clientX; drag.y = e.clientY;
     if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 4) drag.moved = true;
     if (drag.pan) {
-      var b = basis(), s = cam.dist / ((H / 2) / Math.tan(25 * Math.PI / 180));
+      var b = basis(), s = cam.dist / ((H / 2) / TAN);
       for (var i = 0; i < 3; i++) cam.target[i] += (-dx * b.right[i] + dy * b.up[i]) * s;
     } else {
       cam.az -= dx * 0.008;
@@ -1708,6 +1967,7 @@
   cv.addEventListener("pointerup", function (e) {
     if (drag && !drag.moved) pick(e.clientX, e.clientY, false);
     drag = null;
+    document.getElementById("pivotX").style.display = "none";
   });
   cv.addEventListener("wheel", function (e) {
     e.preventDefault();
@@ -1729,21 +1989,9 @@
     var ex = a[0] + t * dx - x, ey = a[1] + t * dy - y;
     return ex * ex + ey * ey <= tol * tol;
   }
-  function inPoly(x, y, pts) {
-    var inside = false;
-    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-      var xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
-      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
-    }
-    return inside;
-  }
-
   function pick(cx, cy, quiet) {
     var r = cv.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, hit = null;
-    for (var i = drawn.length - 1; i >= 0; i--) {   // drawn 由遠到近，從近的開始找
-      var dp = drawn[i];
-      if (dp.f.line ? nearSeg(x, y, dp.pts[0], dp.pts[1], 5) : inPoly(x, y, dp.pts)) { hit = dp.f.obj; break; }
-    }
+    if (gl && scene) hit = pickId(x, y) || pickLine(x, y);
     if (!quiet || hit) {
       selected = hit; showInfo(hit);
       if (hit && document.getElementById("pivot").value === "follow") setPivot(hit);
@@ -1915,7 +2163,7 @@
     if (fb) fb.addEventListener("click", function () {
       o.flip = !o.flip;
       var np = o.prim.type === "prismF" ? fitSteel(o, scene.items.filter(function (q) { return q.kind === "structure"; }), [], o.flip) : fitStructure(o, o.flip);
-      if (np) { o.prim = np; o.faces = makeFaces(o, scene.center); }
+      if (np) { o.prim = np; o.faces = makeFaces(o, scene.center); geoDirty = true; }
       requestDraw();
     });
   }
@@ -1939,11 +2187,11 @@
   document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
   document.getElementById("shade").addEventListener("change", function (e) { useShade = e.target.checked; requestDraw(); });
   document.getElementById("insul").addEventListener("change", function () {
-    if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); requestDraw(); }
+    if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; requestDraw(); }
   });
   document.getElementById("seg").addEventListener("change", function (e) {
     SEG = parseInt(e.target.value, 10);
-    if (scene) scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); });
+    if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; }
     requestDraw();
   });
   document.getElementById("reset").addEventListener("click", fitView);
