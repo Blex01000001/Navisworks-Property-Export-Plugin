@@ -12,20 +12,33 @@ namespace NavisPropertyExport
 {
     internal static class Exporter
     {
-        public const string JsonFileName = "properties.json";
-        public const string CsvFileName = "summary.csv";
+        // 輸出檔名＝使用者輸入的名稱 + 固定後綴，檢視器靠相同前綴自動配對屬性檔與網格檔
+        public static string PropertiesFileName(string baseName) { return baseName + ".properties.json"; }
+        public static string SummaryFileName(string baseName) { return baseName + ".summary.csv"; }
+        public static string MeshIndexFileName(string baseName) { return baseName + ".meshes.json"; }
+        public static string MeshBinFileName(string baseName) { return baseName + ".meshes.bin"; }
+
+        /// <summary>從儲存視窗回傳的檔名取出前綴：去掉 .json 與多餘的 .properties 後綴；空白時用 export。</summary>
+        public static string BaseNameFrom(string fileName)
+        {
+            string name = System.IO.Path.GetFileName(fileName);
+            if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - 5);
+            if (name.EndsWith(".properties", StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - 11);
+            name = name.Trim();
+            return name.Length == 0 ? "export" : name;
+        }
 
         public static ExportResult Export(IList<ModelItem> items, ExportContext ctx, ProgressForm progress)
         {
             Stopwatch clock = Stopwatch.StartNew();
             ExportResult result = new ExportResult();
-            result.JsonPath = System.IO.Path.Combine(ctx.Directory, JsonFileName);
-            result.CsvPath = System.IO.Path.Combine(ctx.Directory, CsvFileName);
+            result.JsonPath = System.IO.Path.Combine(ctx.Directory, PropertiesFileName(ctx.BaseName));
+            result.CsvPath = System.IO.Path.Combine(ctx.Directory, SummaryFileName(ctx.BaseName));
             result.ScannedCount = items.Count;
 
             string jsonTmp = result.JsonPath + ".tmp";
             string csvTmp = result.CsvPath + ".tmp";
-            MeshWriter meshes = ctx.ExportMeshes ? new MeshWriter(ctx.Directory) : null;
+            MeshWriter meshes = ctx.ExportMeshes ? new MeshWriter(ctx.Directory, ctx.BaseName) : null;
 
             ItemReader reader = new ItemReader();
             ReadOptions readOptions = new ReadOptions();
@@ -52,6 +65,11 @@ namespace NavisPropertyExport
                     j.Property("onlySp3dNodes", ctx.OnlySp3dNodes);
                     j.Property("skipBuiltInCategories", ctx.SkipBuiltInCategories);
                     j.Property("meshesExported", ctx.ExportMeshes);
+                    if (ctx.ExportMeshes)
+                    {
+                        j.Property("meshIndexFile", MeshIndexFileName(ctx.BaseName));
+                        j.Property("meshBinFile", MeshBinFileName(ctx.BaseName));
+                    }
                     j.EndObject();
 
                     j.Name("items");
