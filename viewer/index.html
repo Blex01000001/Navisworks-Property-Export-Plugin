@@ -35,6 +35,7 @@
   aside.right { border-width: 0 0 0 1px; }
   h1 { font-size: 16px; margin: 0 0 4px; }
   h2 { font-size: 12px; margin: 18px 0 6px; color: var(--muted); letter-spacing: .04em; }
+  input[type=number] { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; width: 72px; }
   p.hint { color: var(--muted); margin: 4px 0 12px; font-size: 12px; }
   button, .btn {
     font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
@@ -1715,7 +1716,7 @@
           nf++;
           var alpha = f.alpha || (kd.id === "volume" ? 0.18 : 1);
           var col = [kd.color[0] / 255, kd.color[1] / 255, kd.color[2] / 255, alpha];
-          var pts = f.pts;
+          var pts = o.edit ? editPts(o, f.pts) : f.pts;
           if (f.line) {                                  // 線段（兩點相同時是點）
             var P = pts[0], Q = pts[1], lc = [col[0], col[1], col[2], 1], L = sets.line;
             var quad = [[P, Q, 1], [P, Q, -1], [Q, P, -1], [Q, P, -1], [P, Q, -1], [Q, P, 1]];
@@ -1831,6 +1832,127 @@
     return null;
   }
 
+  // ------------------------------------------------------------
+  // 閥門調整（初步）：對單一閥門做軸向縮放（面對面／寬／高／管徑）與相對位移。
+  //   座標框：流向軸 f（面對面）、閥桿軸 st（高）、其餘一軸 t（寬）；沿 f、t 以外框中心縮放，
+  //   沿 st 以「管中心線」（閥桿反側）為基準縮放，所以本體仍坐在管中心線上。位移是世界座標、相對原位。
+  // ------------------------------------------------------------
+  function valveFrame(o, f) {
+    var fv = null;
+    if (f == null) {
+      if (o.prim && o.prim.type === "composite" && o.prim.label === "valve") f = o.prim.flowAxis;
+      else { fv = flowAxisVotes(o, scene.items); f = fv.f; }
+      if (f < 0) {                                  // 沒有相鄰零件：最長邊當閥桿，其餘兩軸中較短者當流向
+        var big = 0; for (var k = 1; k < 3; k++) if (o.size[k] > o.size[big]) big = k;
+        var r1 = (big + 1) % 3, r2 = (big + 2) % 3;
+        f = o.size[r1] <= o.size[r2] ? r1 : r2;
+      }
+    }
+    var a1 = (f + 1) % 3, a2 = (f + 2) % 3, st = o.size[a1] >= o.size[a2] ? a1 : a2, t = st === a1 ? a2 : a1, sgn = 1;
+    if (o.prim && o.prim.type === "composite" && o.prim.label === "valve" && o.prim.flowAxis === f) sgn = o.prim.stemSign;
+    else if (o.mesh) {                              // 網格：頂點質心靠近哪一側，管中心線就在那一側
+      var m = o.mesh, org = meshData.origin, sum = 0, n = m.vcount;
+      for (var i = 0; i < n; i++) sum += (m.pos[i * 3 + st] + org[st]) * scene.scale;
+      var W = o.size[t], mean = sum / n, cLo = o.bmin[st] + W / 2, cHi = o.bmax[st] - W / 2;
+      sgn = Math.abs(mean - cLo) <= Math.abs(mean - cHi) ? 1 : -1;
+    }
+    return { f: f, st: st, t: t, sgn: sgn };
+  }
+  function getEdit(o) {
+    if (!o.edit) o.edit = { vf: valveFrame(o), sF: 1, sW: 1, sH: 1, d: [0, 0, 0] };
+    return o.edit;
+  }
+  function editAnchor(o, vf) {                      // 閥桿軸上的縮放基準：管中心線
+    var W = o.size[vf.t], S = o.size[vf.st];
+    if (S <= W * 1.15) return o.center[vf.st];
+    return vf.sgn > 0 ? o.bmin[vf.st] + W / 2 : o.bmax[vf.st] - W / 2;
+  }
+  function editIsId(e) { return e.sF === 1 && e.sW === 1 && e.sH === 1 && !e.d[0] && !e.d[1] && !e.d[2]; }
+  // 傳回 (世界座標 x,y,z, out) → out；沒有調整就回 null
+  function editXf(o) {
+    var e = o.edit;
+    if (!e || editIsId(e)) return null;
+    var v = e.vf, cf = o.center[v.f], ct = o.center[v.t], as = editAnchor(o, v), d = e.d;
+    return function (p, out) {
+      var q = [p[0], p[1], p[2]];
+      q[v.f] = cf + (p[v.f] - cf) * e.sF;
+      q[v.t] = ct + (p[v.t] - ct) * e.sW;
+      q[v.st] = as + (p[v.st] - as) * e.sH;
+      out[0] = q[0] + d[0]; out[1] = q[1] + d[1]; out[2] = q[2] + d[2];
+    };
+  }
+  function editPts(o, pts) {
+    var xf = editXf(o);
+    if (!xf) return pts;
+    var c = scene.center, w = [0, 0, 0], r = [0, 0, 0];
+    return pts.map(function (p) {
+      w[0] = p[0] + c[0]; w[1] = p[1] + c[1]; w[2] = p[2] + c[2];
+      xf(w, r); return [r[0] - c[0], r[1] - c[1], r[2] - c[2]];
+    });
+  }
+  function meshVertex(o, k, xf, out) {              // 網格頂點 k → 場景座標（已減去場景中心），套用調整
+    var m = o.mesh, org = meshData.origin, sc = scene.scale, c = scene.center, w = out;
+    w[0] = (m.pos[k * 3] + org[0]) * sc; w[1] = (m.pos[k * 3 + 1] + org[1]) * sc; w[2] = (m.pos[k * 3 + 2] + org[2]) * sc;
+    if (xf) xf(w, w);
+    w[0] -= c[0]; w[1] -= c[1]; w[2] -= c[2];
+  }
+  // 調整後立即更新：網格只改這個物件在頂點緩衝區的那一段；擬合形狀則整組重建
+  function applyEdit(o) {
+    var M = geo && geo.mesh;
+    if (useMeshes && o.mesh && M && o.mesh.vbase != null && geoScene === scene && !geoDirty) {
+      var xf = editXf(o), v = [0, 0, 0], m = o.mesh, f32 = M.f32;
+      for (var k = 0; k < m.vcount; k++) {
+        meshVertex(o, k, xf, v);
+        var q = (m.vbase + k) * 5; f32[q] = v[0]; f32[q + 1] = v[1]; f32[q + 2] = v[2];
+      }
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, m.vbase * 20, new Uint8Array(M.buf, m.vbase * 20, m.vcount * 20));
+    } else geoDirty = true;
+    requestDraw();
+  }
+  var AX = ["X", "Y", "Z"];
+  function editPanel(o) {
+    var e = getEdit(o), v = e.vf;
+    function ax(id, cur) { return "<select id='" + id + "'>" + [0, 1, 2].map(function (i) { return "<option value='" + i + "'" + (i === cur ? " selected" : "") + ">" + AX[i] + "</option>"; }).join("") + "</select>"; }
+    function num(id, label, val, step) { return "<tr><td>" + label + "</td><td><input type='number' id='" + id + "' value='" + fmt(val, 1) + "' step='" + step + "'> mm</td></tr>"; }
+    var h = "<h2>調整（初步）</h2><table>";
+    h += "<tr><td>流向軸 / 閥桿</td><td>流向 " + ax("edF", v.f) + " 閥桿軸 " + AX[v.st] + " 朝 <select id='edSgn'><option value='1'" + (v.sgn > 0 ? " selected" : "") + ">＋</option><option value='-1'" + (v.sgn < 0 ? " selected" : "") + ">−</option></select></td></tr>";
+    h += num("edFtf", "面對面（沿流向）", o.size[v.f] * e.sF * 1000, 1);
+    h += num("edW", "寬", o.size[v.t] * e.sW * 1000, 1);
+    h += num("edH", "高（閥桿方向）", o.size[v.st] * e.sH * 1000, 1);
+    h += num("edDia", "管徑（寬、高同比例）", editDia0(o) * e.sW * 1000, 1);
+    h += "<tr><td>移動 ΔX / ΔY / ΔZ</td><td><input type='number' id='edDx' value='" + fmt(e.d[0] * 1000, 1) + "' step='10'> <input type='number' id='edDy' value='" + fmt(e.d[1] * 1000, 1) + "' step='10'> <input type='number' id='edDz' value='" + fmt(e.d[2] * 1000, 1) + "' step='10'> mm</td></tr>";
+    h += "<tr><td></td><td><button id='edReset'>重設為原尺寸、原位置</button></td></tr></table>";
+    h += "<p class='hint'>尺寸為外框（含保溫）；管徑以 NPD 外徑為基準，改它會讓寬與高同比例縮放。縮放以外框中心（沿閥桿方向則以管中心線）為基準，相鄰管件不會跟著動。</p>";
+    return h;
+  }
+  function editDia0(o) { var n = parseNpd(o.sp.NPD), od = n ? npsToOdM(n.mainIn) : null; return od || o.size[getEdit(o).vf.t]; }
+  function wireEdit(o) {
+    var e = getEdit(o), v = e.vf, $ = function (id) { return document.getElementById(id); };
+    function val(id) { var x = parseFloat($(id).value); return isFinite(x) ? x : null; }
+    function bind(id, fn) { $(id).addEventListener("input", function () { var x = val(id); if (x != null) { fn(x); applyEdit(o); } }); }
+    function sync() {
+      $("edFtf").value = fmt(o.size[v.f] * e.sF * 1000, 1); $("edW").value = fmt(o.size[v.t] * e.sW * 1000, 1);
+      $("edH").value = fmt(o.size[v.st] * e.sH * 1000, 1); $("edDia").value = fmt(editDia0(o) * e.sW * 1000, 1);
+    }
+    bind("edFtf", function (x) { if (x > 0) e.sF = x / 1000 / o.size[v.f]; });
+    bind("edW", function (x) { if (x > 0) e.sW = x / 1000 / o.size[v.t]; });
+    bind("edH", function (x) { if (x > 0) e.sH = x / 1000 / o.size[v.st]; });
+    $("edDia").addEventListener("input", function () {
+      var x = val("edDia"); if (x == null || x <= 0) return;
+      e.sW = e.sH = x / 1000 / editDia0(o);
+      $("edW").value = fmt(o.size[v.t] * e.sW * 1000, 1); $("edH").value = fmt(o.size[v.st] * e.sH * 1000, 1); applyEdit(o);
+    });
+    [["edDx", 0], ["edDy", 1], ["edDz", 2]].forEach(function (a) { bind(a[0], function (x) { e.d[a[1]] = x / 1000; }); });
+    $("edF").addEventListener("change", function () {   // 換流向軸：重算座標框，保留位移，縮放歸 1
+      var nv = valveFrame(o, parseInt($("edF").value, 10)), d = e.d;
+      o.edit = { vf: nv, sF: 1, sW: 1, sH: 1, d: d }; applyEdit(o); showInfo(o);
+    });
+    $("edSgn").addEventListener("change", function () { v.sgn = parseInt($("edSgn").value, 10); e.sF = e.sW = e.sH = 1; applyEdit(o); showInfo(o); });
+    $("edReset").addEventListener("click", function () { o.edit = null; applyEdit(o); showInfo(o); });
+  }
+
   // 真實網格：每個有網格的物件換成世界座標（公尺、減去場景中心）後依類別排序，合成一個頂點緩衝＋兩組索引緩衝：
   // opq＝一般三角形、shell＝保溫殼（半透明；「顯示保溫層」取消時不建）
   function buildMeshGeo(buckets, kindFaces) {
@@ -1843,7 +1965,7 @@
       });
     });
     if (!order.length) return null;
-    var buf = new ArrayBuffer(tv * 20), f32 = new Float32Array(buf), u8 = new Uint8Array(buf);
+    var buf = new ArrayBuffer(tv * 20), f32 = new Float32Array(buf), u8 = new Uint8Array(buf), vpos = [0, 0, 0];
     var vc = 0, c = scene.center, sc = scene.scale, org = meshData.origin;
     var nOpq = 0, nShell = 0, masks = {};
     order.forEach(function (idx) {
@@ -1858,11 +1980,12 @@
     function enter(part, o) { if (part.curKind !== o.kind) { closeKind(part); part.curKind = o.kind; part.kStart = part.n; } }
     order.forEach(function (idx) {
       var o = scene.items[idx], m = o.mesh, kd = KIND_BY_ID[o.kind], base = vc, k, mask = masks[idx];
+      m.vbase = base;
+      var xf = editXf(o);
       for (k = 0; k < m.vcount; k++) {
         var q = (vc + k) * 5;
-        f32[q] = (m.pos[k * 3] + org[0]) * sc - c[0];
-        f32[q + 1] = (m.pos[k * 3 + 1] + org[1]) * sc - c[1];
-        f32[q + 2] = (m.pos[k * 3 + 2] + org[2]) * sc - c[2];
+        meshVertex(o, k, xf, vpos);
+        f32[q] = vpos[0]; f32[q + 1] = vpos[1]; f32[q + 2] = vpos[2];
         f32[q + 4] = idx;
         u8[q * 4 + 12] = kd.color[0]; u8[q * 4 + 13] = kd.color[1]; u8[q * 4 + 14] = kd.color[2]; u8[q * 4 + 15] = 255;
       }
@@ -1884,7 +2007,7 @@
       var part = P[nm];
       Object.keys(part.kind).forEach(function (kk) { part.kind[kk] = [part.kind[kk][0] * 3, part.kind[kk][1] * 3]; });
     });
-    var M = { opq: P.opq, shell: P.shell };
+    var M = { opq: P.opq, shell: P.shell, buf: buf, f32: f32 };
     M.vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
     ["opq", "shell"].forEach(function (nm) {
       var part = P[nm];
@@ -2282,6 +2405,7 @@
         : (o.prim.type === "composite" ? valveParams(o) : { type: "box", sizeM: o.size })))),
       path: o.src.path
     };
+    if (o.edit && editXf(o)) p.edit = { flowAxis: AX[o.edit.vf.f], stemAxis: AX[o.edit.vf.st], scaleFlow: o.edit.sF, scaleWidth: o.edit.sW, scaleHeight: o.edit.sH, moveM: o.edit.d };
     return p;
   }
 
@@ -2390,12 +2514,13 @@
     if (p.pipeRun) h += "<tr><td>PipeRun</td><td>" + esc(p.pipeRun) + "</td></tr>";
     h += "<tr><td>外框中心 (m)</td><td>" + o.center.map(function (v) { return fmt(v, 2); }).join(", ") + "</td></tr>";
     h += "<tr><td>路徑</td><td>" + esc((o.src.path || []).slice(-4).join(" / ")) + "</td></tr>";
-    h += "</table><h2>SP3D 屬性</h2><table>";
+    h += "</table>" + (o.kind === "valve" ? editPanel(o) : "") + "<h2>SP3D 屬性</h2><table>";
     Object.keys(o.sp).forEach(function (key) {
       if (o.sp[key] !== "" && o.sp[key] != null) h += "<tr><td>" + esc(key) + "</td><td>" + esc(o.sp[key]) + "</td></tr>";
     });
     h += "</table>";
     el.innerHTML = h;
+    if (o.kind === "valve") wireEdit(o);
     var fb = document.getElementById("flipBtn");
     if (fb) fb.addEventListener("click", function () {
       o.flip = !o.flip;
