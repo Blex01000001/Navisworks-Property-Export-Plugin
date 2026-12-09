@@ -66,6 +66,9 @@ namespace NavisPropertyExport
     internal sealed class ExportContext
     {
         public string Directory;
+
+        /// <summary>輸出檔名的前綴（使用者在儲存視窗輸入的名稱）；各檔為 前綴.properties.json、前綴.summary.csv、前綴.meshes.json、前綴.meshes.bin。</summary>
+        public string BaseName;
         public string SourceFile;
         public string ModelUnits;
         public bool IncludeDescendants;

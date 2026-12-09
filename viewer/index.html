@@ -74,7 +74,7 @@
   <label class="btn primary" for="file">選擇檔案（可多選）</label>
   <button id="pickDir" style="display:none" title="自動讀取資料夾內的 properties.json、meshes.json、meshes.bin">選擇資料夾</button>
   <input id="file" type="file" accept=".json,.bin,application/json" multiple hidden>
-  <p class="hint"><b>要看真實形狀</b>：同時選 properties.json、meshes.json、meshes.bin 三個檔（可一起拖放），或用「選擇資料夾」。只選 properties.json 時是用外框與屬性推測的形狀，管件可能對不齊。</p>
+  <p class="hint"><b>要看真實形狀</b>：同時選 <code>名稱.properties.json</code>、<code>名稱.meshes.json</code>、<code>名稱.meshes.bin</code> 三個檔（可一起拖放），或用「選擇資料夾」／直接拖放資料夾（會自動配對最新的一組）。只選屬性檔時是用外框與屬性推測的形狀，管件可能對不齊。</p>
   <h2>統計</h2>
   <div id="stats" class="hint">尚未載入</div>
   <div id="meshStat" class="hint"></div>
@@ -107,7 +107,7 @@
 
 <main>
   <canvas id="cv"></canvas>
-  <div id="drop">把 properties.json、meshes.json、meshes.bin 一起拖放到這裡<br>或按左側「選擇檔案」／「選擇資料夾」<br><small>只給 properties.json 也能看，但形狀是推測的，管件可能對不齊</small></div>
+  <div id="drop">把匯出的資料夾（或 .properties.json、.meshes.json、.meshes.bin 三個檔）拖放到這裡<br>或按左側「選擇檔案」／「選擇資料夾」<br><small>只給屬性檔也能看，但形狀是推測的，管件可能對不齊</small></div>
   <div id="pivotX"></div>
   <div id="status"></div>
 </main>
@@ -2447,25 +2447,56 @@
     requestAnimationFrame(function () { requestAnimationFrame(function () { if (scene) fitView(); }); });   // 版面穩定後再縮放一次
   }
 
-  // 檔案載入：properties.json（必要）＋ meshes.json、meshes.bin（選用，三個可一起選或拖放，順序不拘）
+  // 檔案載入：屬性檔（必要）＋ 網格索引與網格二進位（選用）。
+  // 匯出的檔名是「前綴.properties.json」「前綴.meshes.json」「前綴.meshes.bin」（舊版為 properties.json／meshes.json／meshes.bin）；
+  // 一次選多個檔、選資料夾或拖放資料夾時，依相同前綴自動配對；若有多組，載入最新的一組。
+  // 瀏覽器不允許只憑一個檔案去讀同資料夾的其他檔案，所以只選屬性檔時無法自動找到網格（會提示要選的檔名）。
+  var lastPropsName = "", lastMeshHint = "";
+  function prefixOf(name) { return name.replace(/\.(properties|meshes|summary)\.(json|csv|bin)$/i, "").replace(/\.(json|bin|csv)$/i, ""); }
+  function isMeshIdx(n) { return /(^|\.)meshes\.json$/i.test(n); }
+  function isMeshBin(n) { return /\.bin$/i.test(n); }
+  function newest(arr) { return arr.slice().sort(function (a, b) { return b.lastModified - a.lastModified; })[0] || null; }
+  function pickMatch(arr, pre, props) {
+    if (!arr.length) return null;
+    var same = arr.filter(function (f) { return prefixOf(f.name) === pre; });
+    if (same.length) return newest(same);
+    var oldStyle = arr.filter(function (f) { return /^meshes\.(json|bin)$/i.test(f.name); });
+    if (oldStyle.length) return newest(oldStyle);
+    if (arr.length === 1 || !props || !/\.properties\.json$/i.test(props.name)) return newest(arr);   // 使用者自己改過檔名的情況
+    return null;
+  }
+
   function handleFiles(list) {
-    var files = Array.prototype.slice.call(list);
-    Promise.all(files.map(function (f) {
-      if (/\.bin$/i.test(f.name)) return f.arrayBuffer().then(function (b) { return { bin: b, name: f.name }; });
-      return f.text().then(function (t) { return { text: t, name: f.name }; });
-    })).then(function (rs) {
-      var props = null, idx = null, bin = null;
-      rs.forEach(function (r) {
-        if (r.bin) { bin = r.bin; return; }
-        var d; try { d = JSON.parse(r.text); } catch (err) { alert(r.name + " 不是有效的 JSON：" + err.message); return; }
-        if (d && d.format === "navis-mesh-v1") idx = d; else props = r;
-      });
-      if ((idx && !bin) || (bin && !idx)) alert("網格需要 meshes.json 與 meshes.bin 一起選。");
-      var mesh = idx && bin ? { index: idx, buf: bin } : null;
-      if (props) { meshData = null; loadText(props.text, props.name, mesh); }
-      else if (mesh && scene) { attachMeshes(mesh); geoDirty = true; showMeshStat(); requestDraw(); }
-      else if (mesh) alert("請同時選取 properties.json。");
+    var files = Array.prototype.slice.call(list).filter(function (f) { return /\.(json|bin)$/i.test(f.name); });
+    var props = newest(files.filter(function (f) { return !isMeshIdx(f.name) && !isMeshBin(f.name); }));
+    var pre = props ? prefixOf(props.name) : (scene ? prefixOf(lastPropsName) : "");
+    var idxF = pickMatch(files.filter(function (f) { return isMeshIdx(f.name); }), pre, props);
+    var binF = pickMatch(files.filter(function (f) { return isMeshBin(f.name); }), pre, props);
+    if (!props && !idxF && !binF) { alert("找不到可用的檔案（需要 .properties.json，網格另需 .meshes.json 與 .meshes.bin）。"); return; }
+    if ((idxF && !binF) || (binF && !idxF)) alert("網格需要 .meshes.json 與 .meshes.bin 一起選（前綴相同）。");
+    var mesh = null;
+    var readMesh = idxF && binF ? Promise.all([idxF.text(), binF.arrayBuffer()]).then(function (r) {
+      var d; try { d = JSON.parse(r[0]); } catch (err) { alert(idxF.name + " 不是有效的 JSON：" + err.message); return; }
+      if (!d || d.format !== "navis-mesh-v1") { alert(idxF.name + " 不是網格索引檔。"); return; }
+      mesh = { index: d, buf: r[1] };
+    }) : Promise.resolve();
+    readMesh.then(function () {
+      if (props) return props.text().then(function (t) { meshData = null; lastPropsName = props.name; loadText(t, props.name, mesh); });
+      if (mesh && scene) { attachMeshes(mesh); geoDirty = true; showMeshStat(); requestDraw(); }
+      else if (mesh) alert("請同時選取屬性檔（.properties.json）。");
     });
+  }
+
+  // 資料夾：收集 json／bin 檔後交給 handleFiles 依前綴配對
+  function loadDir(dir) {
+    var files = [];
+    return (async function () {
+      for await (var ent of dir.entries()) {
+        if (ent[1].kind === "file" && /\.(json|bin)$/i.test(ent[0])) files.push(await ent[1].getFile());
+      }
+      if (!files.some(function (f) { return !isMeshIdx(f.name) && !isMeshBin(f.name) && /\.json$/i.test(f.name); })) { alert("這個資料夾裡找不到屬性檔（.properties.json）。"); return; }
+      handleFiles(files);
+    })();
   }
 
   // 把 meshes.bin 的每段資料掛到對應物件（以 properties.json 的 index 對應）
@@ -2483,8 +2514,12 @@
   }
   function showMeshStat() {
     var el = document.getElementById("meshStat");
+    var pre = prefixOf(lastPropsName || ""), meta = scene && scene.meta;
+    var old = /^properties\.json$/i.test(lastPropsName || "");   // 舊版固定檔名
+    var idxName = meta && meta.meshIndexFile ? meta.meshIndexFile : (old || !pre ? "meshes.json" : pre + ".meshes.json");
+    var binName = meta && meta.meshBinFile ? meta.meshBinFile : (old || !pre ? "meshes.bin" : pre + ".meshes.bin");
     el.textContent = meshData ? "真實網格：" + meshData.count + " 個物件、" + meshData.tris + " 個三角形" + (meshData.bad ? "（" + meshData.bad + " 筆對不上而略過）" : "")
-      : (scene ? "⚠ 未載入網格：目前是推測的形狀，管件可能對不齊。請連同 meshes.json、meshes.bin 一起載入。" : "");
+      : (scene ? "⚠ 未載入網格：目前是推測的形狀，管件可能對不齊。" + (meta && meta.meshesExported === false ? "（這次匯出沒有勾選網格）" : "請連同 " + idxName + "、" + binName + " 一起選取，或用「選擇資料夾」。") : "");
     el.style.color = meshData || !scene ? "" : "#d97706";
   }
   // 選資料夾：Chrome／Edge 的 File System Access API，一次讀入固定檔名的三個檔案（資料仍只在本機瀏覽器內）
@@ -2492,23 +2527,17 @@
     var pd = document.getElementById("pickDir");
     pd.style.display = "";
     pd.addEventListener("click", function () {
-      window.showDirectoryPicker().then(function (dir) {
-        var names = ["properties.json", "meshes.json", "meshes.bin"];
-        return Promise.all(names.map(function (n) {
-          return dir.getFileHandle(n).then(function (h) { return h.getFile(); }, function () { return null; });
-        }));
-      }).then(function (fs) {
-        var files = fs.filter(function (f) { return f; });
-        if (!files.length || !fs[0]) { alert("這個資料夾裡找不到 properties.json。"); return; }
-        handleFiles(files);
-      }, function () { /* 使用者取消 */ });
+      window.showDirectoryPicker().then(function (dir) { return loadDir(dir); }, function () { /* 使用者取消 */ });
     });
   }
   document.getElementById("file").addEventListener("change", function (e) { if (e.target.files.length) handleFiles(e.target.files); e.target.value = ""; });
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
   window.addEventListener("drop", function (e) {
     e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    var files = Array.prototype.slice.call(e.dataTransfer.files || []), items = e.dataTransfer.items;
+    var hp = items && items.length && items[0].getAsFileSystemHandle ? items[0].getAsFileSystemHandle() : null;   // 拖放的若是資料夾
+    if (hp) hp.then(function (h) { if (h && h.kind === "directory") loadDir(h); else if (files.length) handleFiles(files); }, function () { if (files.length) handleFiles(files); });
+    else if (files.length) handleFiles(files);
   });
   window.addEventListener("resize", resize);
   buildKindList();

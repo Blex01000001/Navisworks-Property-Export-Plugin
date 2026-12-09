@@ -53,15 +53,15 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 3. 選擇範圍：「只匯出選取的物件」或「包含所有子物件」，以及兩個篩選選項（預設都勾選）：
    - **只匯出有 SP3D 屬性的節點**：略過沒有 `SP3D` 類別的節點（例如 Smart 3D 物件底下的純幾何葉節點）。
    - **略過材料、幾何旗標、TimeLiner 類別**：不輸出 `LcOaExMaterial`、`LcOpGeometryProperty`、`LcOdpTimeLinerProperty`；`LcOaNode`（名稱、類型、來源檔案、圖層）和 `SP3D` 會保留。
-   - **同時匯出網格**（預設關閉）：另外輸出 `meshes.bin` 與 `meshes.json`（真實三角網格，供網頁檢視器使用）。需要重新編譯（`build.bat` 會多參考兩個 ComApi DLL）；檔案較大、較慢。
+   - **同時匯出網格**（預設關閉）：另外輸出 `名稱.meshes.bin` 與 `名稱.meshes.json`（真實三角網格，供網頁檢視器使用）。需要重新編譯（`build.bat` 會多參考兩個 ComApi DLL）；檔案較大、較慢。
 4. 展開後超過 5000 個物件會先詢問是否繼續。
-5. 在「另存新檔」視窗選資料夾。**檔名固定**為 `properties.json` 與 `summary.csv`（勾選網格時另有 `meshes.bin`、`meshes.json`），放在所選資料夾；已存在會詢問是否覆蓋。
+5. 在「另存新檔」視窗選資料夾並**輸入名稱**（預設為模型檔名，不需副檔名）。輸出檔名 = 名稱 + 固定後綴：`名稱.properties.json`、`名稱.summary.csv`（勾選網格時另有 `名稱.meshes.json`、`名稱.meshes.bin`），放在所選資料夾；任何一個已存在會列出並詢問是否覆蓋。輸入 `abc.json` 或 `abc.properties.json` 都會取 `abc` 當名稱。
 6. 匯出中可按「取消」；取消或失敗不會留下殘缺檔案。
 7. 完成後顯示物件數、屬性類別數、耗時與檔案位置。
 
 ## 輸出格式
 
-**properties.json**（UTF-8，不含 BOM）
+**名稱.properties.json**（UTF-8，不含 BOM；`meta` 在勾選網格時多 `meshIndexFile`、`meshBinFile` 記錄對應的網格檔名）
 ```
 {
   "meta": { "exportedAt", "sourceFile", "modelUnits", "includeDescendants", "scannedCount", "onlySp3dNodes", "skipBuiltInCategories" },
@@ -79,13 +79,13 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 - `value` 是原始型別的值（數字、布林、字串、座標物件或 null）；`DoubleLength` 為模型單位的原始數字，單位見 `meta.modelUnits`。
 - 某欄位讀取失敗時，該處會多一個 `"error"` 欄位，其餘繼續匯出。
 
-**meshes.json / meshes.bin**（只在勾選「同時匯出網格」時產生）
+**名稱.meshes.json / 名稱.meshes.bin**（只在勾選「同時匯出網格」時產生）
 
 - `meshes.json`：`{ format, binFile, modelUnits, origin:{x,y,z}, itemCount, items:[ {i, o, v, t} ] }`。`i` = 對應 `properties.json` 的 `index`；`o` = 該物件在 `meshes.bin` 的位元組位置；`v` = 頂點數；`t` = 三角形數；超過單物件上限（20 萬三角形）時多 `truncated: true`。
 - `meshes.bin`（小端序）：每個物件一段，依序為 `v*3` 個 float32（世界座標減去 `origin`，單位同 `modelUnits`）與 `t*3` 個 uint32 索引（該物件內的頂點編號）。相同座標的頂點已合併。
 - 物件本身沒有幾何時（例如 Geometry Group 節點），會合併其子孫幾何節點的網格；沒有任何幾何的物件不會出現在 `items`。
 
-**summary.csv**（UTF-8 含 BOM，Excel 可直接開啟）
+**名稱.summary.csv**（UTF-8 含 BOM，Excel 可直接開啟）
 
 欄位：類別名稱、類別內部名稱、屬性名稱、屬性內部名稱、出現次數、範例值1~3。
 以「類別內部名稱 + 屬性內部名稱」分組（被略過的類別不計入）；範例值為前 3 個不重複且非空的顯示字串。
@@ -112,10 +112,10 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 ## 6. 網頁檢視器：粗略重建（`viewer/index.html`）
 
 單一 HTML 檔，**離線**，不載入任何外部資源（無 CDN、無網路請求），資料只留在瀏覽器分頁內。
-用 Chrome／Edge 直接雙擊開啟，按「選擇 properties.json」或把檔案拖進去。
+用 Chrome／Edge 直接雙擊開啟，按「選擇檔案」或「選擇資料夾」，或把檔案／資料夾拖進去。
 需要 WebGL2（Chrome／Edge／Firefox 近年版本皆可）。載入後會自動縮放到整個模型。
 
-**真實網格（選用）**：匯出時若勾了「同時匯出網格」，載入時把 `properties.json`、`meshes.json`、`meshes.bin` 三個檔案**一起選取或一起拖放**（順序不拘）。有網格的物件改畫真實形狀，沒有網格的仍用下面推測的形狀；左側「使用真實網格」可切換比較。網格是平面著色、雙面顯示；保溫殼等半透明效果只存在於推測形狀。
+**真實網格（選用）**：匯出時若勾了「同時匯出網格」，載入時把 `名稱.properties.json`、`名稱.meshes.json`、`名稱.meshes.bin` 三個檔案**一起選取或一起拖放**（順序不拘），或直接選／拖放**整個資料夾**：同一資料夾有多組匯出時，依相同名稱前綴配對，載入修改時間最新的一組。瀏覽器的安全限制讓網頁無法只憑一個檔案去讀同資料夾的其他檔案，所以只選屬性檔時不會自動找網格，左側會提示該一起選的檔名。舊版固定檔名（`properties.json`、`meshes.json`、`meshes.bin`）仍可載入。有網格的物件改畫真實形狀，沒有網格的仍用下面推測的形狀；左側「使用真實網格」可切換比較。網格是平面著色、雙面顯示；保溫殼等半透明效果只存在於推測形狀。
 
 - 直管用屬性 `Length` + 管徑（NPD 換算外徑；有保溫時含保溫）畫成圓柱，**包含斜管**：由外框邊長解出方向，再用「兩端要接上同一 Pipeline 的相鄰管件」判斷正負號。- 彎頭（`Direction Change`，90°／45°）畫成沿圓弧掃掠的彎管：兩端都接直管時，用兩個直管端點與管軸方向直接算出彎曲半徑；只有一端接直管時，用 ShortCode 的角度，再搜尋彎曲平面與半徑讓彎管外框吻合彎頭外框。
 - 三通（Tee）：用外框 + NPD + 相鄰直管端點，求出主管軸向與支管方向，畫成主管圓柱加支管圓柱（變徑三通的支管用 NPD 的第二個尺寸）。

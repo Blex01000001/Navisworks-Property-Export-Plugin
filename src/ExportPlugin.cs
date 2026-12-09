@@ -13,7 +13,7 @@ namespace NavisPropertyExport
     // 若與公司內其他外掛衝突，請改掉 "NPEX"。
     [Plugin("NavisPropertyExport", "NPEX",
         DisplayName = "匯出屬性",
-        ToolTip = "把選取物件的所有屬性匯出成 properties.json 與 summary.csv")]
+        ToolTip = "把選取物件的所有屬性匯出成 .properties.json 與 .summary.csv")]
     // 【不確定】AddInLocation.AddIn：按鈕出現在 Add-ins 頁籤（通常在 External Tools 下拉選單內）。
     [AddInPlugin(AddInLocation.AddIn)]
     public class ExportPropertiesPlugin : AddInPlugin
@@ -99,24 +99,32 @@ namespace NavisPropertyExport
             }
 
             // 4) 選輸出位置：檔名固定，只取資料夾
-            string dir = PickDirectory();
-            if (dir == null) return 0;
+            string dir, baseName;
+            if (!PickTarget(doc.FileName, exportMeshes, out dir, out baseName)) return 0;
 
             // 檔名固定，所以在這裡統一確認是否覆蓋（SaveFileDialog 只會檢查使用者輸入的檔名）
-            if (System.IO.File.Exists(System.IO.Path.Combine(dir, Exporter.JsonFileName))
-                || System.IO.File.Exists(System.IO.Path.Combine(dir, Exporter.CsvFileName))
-                || (exportMeshes && (System.IO.File.Exists(System.IO.Path.Combine(dir, MeshWriter.BinFileName))
-                    || System.IO.File.Exists(System.IO.Path.Combine(dir, MeshWriter.IndexFileName)))))
+            List<string> names = new List<string>();
+            names.Add(Exporter.PropertiesFileName(baseName));
+            names.Add(Exporter.SummaryFileName(baseName));
+            if (exportMeshes)
+            {
+                names.Add(Exporter.MeshIndexFileName(baseName));
+                names.Add(Exporter.MeshBinFileName(baseName));
+            }
+            List<string> existing = new List<string>();
+            foreach (string n in names)
+                if (System.IO.File.Exists(System.IO.Path.Combine(dir, n))) existing.Add(n);
+            if (existing.Count > 0)
             {
                 WinForms.DialogResult ow = WinForms.MessageBox.Show(
-                    "該資料夾已有要輸出的檔案（" + Exporter.JsonFileName + "、" + Exporter.CsvFileName
-                    + (exportMeshes ? "、" + MeshWriter.BinFileName + "、" + MeshWriter.IndexFileName : "") + "），是否覆蓋？",
+                    "該資料夾已有以下檔案，是否覆蓋？\n\n" + string.Join("\n", existing.ToArray()),
                     Title, WinForms.MessageBoxButtons.YesNo, WinForms.MessageBoxIcon.Warning);
                 if (ow != WinForms.DialogResult.Yes) return 0;
             }
 
             ExportContext ctx = new ExportContext();
             ctx.Directory = dir;
+            ctx.BaseName = baseName;
             ctx.IncludeDescendants = includeDescendants;
             ctx.OnlySp3dNodes = onlySp3d;
             ctx.SkipBuiltInCategories = skipBuiltIn;
@@ -159,29 +167,40 @@ namespace NavisPropertyExport
             }
             if (result.ErrorCount > 0)
             {
-                msg += "\n\n注意：有 " + result.ErrorCount + " 個欄位讀取失敗，詳見 properties.json 內的 \"error\" 欄位。";
+                msg += "\n\n注意：有 " + result.ErrorCount + " 個欄位讀取失敗，詳見屬性檔（.properties.json）內的 \"error\" 欄位。";
             }
             WinForms.MessageBox.Show(msg, Title, WinForms.MessageBoxButtons.OK, WinForms.MessageBoxIcon.Information);
             return 0;
         }
 
-        private static string PickDirectory()
+        /// <summary>儲存視窗：使用者輸入的名稱當作檔名前綴，各輸出檔依固定後綴命名。</summary>
+        private static bool PickTarget(string modelFile, bool withMeshes, out string dir, out string baseName)
         {
+            dir = null; baseName = null;
             using (WinForms.SaveFileDialog dlg = new WinForms.SaveFileDialog())
             {
-                dlg.Title = "選擇輸出位置（檔名固定為 " + Exporter.JsonFileName + " 與 " + Exporter.CsvFileName + "，會放在所選資料夾）";
-                dlg.Filter = "JSON (*.json)|*.json";
-                dlg.FileName = Exporter.JsonFileName;
-                dlg.OverwritePrompt = false;   // 覆蓋確認由 Run() 統一處理
-                dlg.AddExtension = true;
+                dlg.Title = "輸入輸出名稱（會產生 名稱" + ".properties.json、名稱.summary.csv" + (withMeshes ? "、名稱.meshes.json、名稱.meshes.bin" : "") + "）";
+                dlg.Filter = "輸出名稱（不需副檔名）|*.json";
+                dlg.AddExtension = false;          // 顯示的就是輸入的名稱，不自動補副檔名
+                dlg.OverwritePrompt = false;       // 覆蓋確認由 Run() 統一處理（檔名由前綴決定）
+                string suggest = "export";
+                try
+                {
+                    string m = System.IO.Path.GetFileNameWithoutExtension(modelFile);
+                    if (!string.IsNullOrEmpty(m)) suggest = m;
+                }
+                catch (Exception) { }
+                dlg.FileName = suggest;
                 if (_lastDirectory != null && System.IO.Directory.Exists(_lastDirectory)) dlg.InitialDirectory = _lastDirectory;
 
-                if (dlg.ShowDialog() != WinForms.DialogResult.OK) return null;
+                if (dlg.ShowDialog() != WinForms.DialogResult.OK) return false;
 
-                string dir = System.IO.Path.GetDirectoryName(dlg.FileName);
-                if (string.IsNullOrEmpty(dir)) return null;
-                _lastDirectory = dir;
-                return dir;
+                string d = System.IO.Path.GetDirectoryName(dlg.FileName);
+                if (string.IsNullOrEmpty(d)) return false;
+                _lastDirectory = d;
+                dir = d;
+                baseName = Exporter.BaseNameFrom(dlg.FileName);
+                return true;
             }
         }
 

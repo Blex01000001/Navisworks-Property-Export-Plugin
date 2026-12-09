@@ -90,8 +90,6 @@ namespace NavisPropertyExport
     /// </summary>
     internal sealed class MeshWriter : IDisposable
     {
-        public const string BinFileName = "meshes.bin";
-        public const string IndexFileName = "meshes.json";
 
         private sealed class Entry
         {
@@ -115,10 +113,10 @@ namespace NavisPropertyExport
         public string BinPath { get { return _binPath; } }
         public string JsonPath { get { return _jsonPath; } }
 
-        public MeshWriter(string dir)
+        public MeshWriter(string dir, string baseName)
         {
-            _binPath = System.IO.Path.Combine(dir, BinFileName);
-            _jsonPath = System.IO.Path.Combine(dir, IndexFileName);
+            _binPath = System.IO.Path.Combine(dir, Exporter.MeshBinFileName(baseName));
+            _jsonPath = System.IO.Path.Combine(dir, Exporter.MeshIndexFileName(baseName));
             _binTmp = _binPath + ".tmp";
             _jsonTmp = _jsonPath + ".tmp";
             _fs = new System.IO.FileStream(_binTmp, System.IO.FileMode.Create, System.IO.FileAccess.Write);
@@ -218,7 +216,7 @@ namespace NavisPropertyExport
                 JsonWriter j = new JsonWriter(sw);
                 j.BeginObject(false);
                 j.Property("format", "navis-mesh-v1");
-                j.Property("binFile", BinFileName);
+                j.Property("binFile", System.IO.Path.GetFileName(_binPath));
                 j.Property("modelUnits", ctx.ModelUnits);
                 j.Name("origin");
                 j.WritePoint(_origin != null ? _origin : new double[] { 0, 0, 0 });
