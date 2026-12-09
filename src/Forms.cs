@@ -13,6 +13,7 @@ namespace NavisPropertyExport
         private readonly RadioButton _withDescendants;
         private readonly CheckBox _onlySp3d;
         private readonly CheckBox _skipBuiltIn;
+        private readonly CheckBox _exportMeshes;
 
         public OptionsForm(int selectedCount)
         {
@@ -22,7 +23,7 @@ namespace NavisPropertyExport
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(380, 210);
+            ClientSize = new Size(380, 262);
 
             Label info = new Label();
             info.Text = "目前選取 " + selectedCount + " 個物件。請選擇匯出範圍：";
@@ -53,16 +54,28 @@ namespace NavisPropertyExport
             _skipBuiltIn.SetBounds(16, 130, 350, 22);
             Controls.Add(_skipBuiltIn);
 
+            _exportMeshes = new CheckBox();
+            _exportMeshes.Text = "同時匯出網格（meshes.bin，檔案較大、較慢）";
+            _exportMeshes.Checked = false;
+            _exportMeshes.SetBounds(16, 162, 350, 22);
+            Controls.Add(_exportMeshes);
+
+            Label meshNote = new Label();
+            meshNote.Text = "網頁檢視器可用真實形狀取代推測的形狀。只處理有幾何的選取物件。";
+            meshNote.AutoSize = false;
+            meshNote.SetBounds(36, 186, 330, 32);
+            Controls.Add(meshNote);
+
             Button ok = new Button();
             ok.Text = "下一步";
             ok.DialogResult = DialogResult.OK;
-            ok.SetBounds(196, 170, 80, 28);
+            ok.SetBounds(196, 222, 80, 28);
             Controls.Add(ok);
 
             Button cancel = new Button();
             cancel.Text = "取消";
             cancel.DialogResult = DialogResult.Cancel;
-            cancel.SetBounds(286, 170, 80, 28);
+            cancel.SetBounds(286, 222, 80, 28);
             Controls.Add(cancel);
 
             AcceptButton = ok;
@@ -72,6 +85,7 @@ namespace NavisPropertyExport
         public bool IncludeDescendants { get { return _withDescendants.Checked; } }
         public bool OnlySp3dNodes { get { return _onlySp3d.Checked; } }
         public bool SkipBuiltInCategories { get { return _skipBuiltIn.Checked; } }
+        public bool ExportMeshes { get { return _exportMeshes.Checked; } }
     }
 
     /// <summary>

@@ -49,8 +49,9 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 3. 選擇範圍：「只匯出選取的物件」或「包含所有子物件」，以及兩個篩選選項（預設都勾選）：
    - **只匯出有 SP3D 屬性的節點**：略過沒有 `SP3D` 類別的節點（例如 Smart 3D 物件底下的純幾何葉節點）。
    - **略過材料、幾何旗標、TimeLiner 類別**：不輸出 `LcOaExMaterial`、`LcOpGeometryProperty`、`LcOdpTimeLinerProperty`；`LcOaNode`（名稱、類型、來源檔案、圖層）和 `SP3D` 會保留。
+   - **同時匯出網格**（預設關閉）：另外輸出 `meshes.bin` 與 `meshes.json`（真實三角網格，供網頁檢視器使用）。需要重新編譯（`build.bat` 會多參考兩個 ComApi DLL）；檔案較大、較慢。
 4. 展開後超過 5000 個物件會先詢問是否繼續。
-5. 在「另存新檔」視窗選資料夾。**檔名固定**為 `properties.json` 與 `summary.csv`，放在所選資料夾；已存在會詢問是否覆蓋。
+5. 在「另存新檔」視窗選資料夾。**檔名固定**為 `properties.json` 與 `summary.csv`（勾選網格時另有 `meshes.bin`、`meshes.json`），放在所選資料夾；已存在會詢問是否覆蓋。
 6. 匯出中可按「取消」；取消或失敗不會留下殘缺檔案。
 7. 完成後顯示物件數、屬性類別數、耗時與檔案位置。
 
@@ -73,6 +74,12 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 ```
 - `value` 是原始型別的值（數字、布林、字串、座標物件或 null）；`DoubleLength` 為模型單位的原始數字，單位見 `meta.modelUnits`。
 - 某欄位讀取失敗時，該處會多一個 `"error"` 欄位，其餘繼續匯出。
+
+**meshes.json / meshes.bin**（只在勾選「同時匯出網格」時產生）
+
+- `meshes.json`：`{ format, binFile, modelUnits, origin:{x,y,z}, itemCount, items:[ {i, o, v, t} ] }`。`i` = 對應 `properties.json` 的 `index`；`o` = 該物件在 `meshes.bin` 的位元組位置；`v` = 頂點數；`t` = 三角形數；超過單物件上限（20 萬三角形）時多 `truncated: true`。
+- `meshes.bin`（小端序）：每個物件一段，依序為 `v*3` 個 float32（世界座標減去 `origin`，單位同 `modelUnits`）與 `t*3` 個 uint32 索引（該物件內的頂點編號）。相同座標的頂點已合併。
+- 物件本身沒有幾何時（例如 Geometry Group 節點），會合併其子孫幾何節點的網格；沒有任何幾何的物件不會出現在 `items`。
 
 **summary.csv**（UTF-8 含 BOM，Excel 可直接開啟）
 

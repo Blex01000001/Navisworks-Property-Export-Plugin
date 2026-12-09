@@ -25,6 +25,14 @@ if not exist "%NAVIS_DIR%\Autodesk.Navisworks.Api.dll" (
   echo         Edit NAVIS_DIR at the top of build.bat.
   exit /b 1
 )
+if not exist "%NAVIS_DIR%\Autodesk.Navisworks.ComApi.dll" (
+  echo [ERROR] Autodesk.Navisworks.ComApi.dll not found in: %NAVIS_DIR%
+  exit /b 1
+)
+if not exist "%NAVIS_DIR%\Autodesk.Navisworks.Interop.ComApi.dll" (
+  echo [ERROR] Autodesk.Navisworks.Interop.ComApi.dll not found in: %NAVIS_DIR%
+  exit /b 1
+)
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
 
 rem /codepage:65001 : source files are UTF-8 (they contain Chinese UI text)
@@ -32,7 +40,7 @@ rem /lib            : lets csc find Navisworks' own dependent DLLs
 "%CSC%" /nologo /target:library /platform:x64 /optimize+ /debug:pdbonly /langversion:5 /codepage:65001 /warn:4 ^
   /out:"%OUT_DIR%\%ASM_NAME%.dll" ^
   /lib:"%NAVIS_DIR%" ^
-  /reference:Autodesk.Navisworks.Api.dll ^
+  /reference:Autodesk.Navisworks.Api.dll /reference:Autodesk.Navisworks.ComApi.dll /reference:Autodesk.Navisworks.Interop.ComApi.dll ^
   /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll ^
   "%~dp0src\*.cs"
 if errorlevel 1 (

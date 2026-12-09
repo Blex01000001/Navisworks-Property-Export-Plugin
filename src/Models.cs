@@ -75,6 +75,9 @@ namespace NavisPropertyExport
 
         /// <summary>略過材料、幾何旗標、TimeLiner 這三個 Navisworks 內建類別。</summary>
         public bool SkipBuiltInCategories;
+
+        /// <summary>同時匯出三角網格（meshes.bin / meshes.json）。</summary>
+        public bool ExportMeshes;
     }
 
     internal sealed class ReadOptions
@@ -96,5 +99,12 @@ namespace NavisPropertyExport
         public double ElapsedSeconds;
         public string JsonPath;
         public string CsvPath;
+
+        /// <summary>網格匯出結果（未啟用時為 0 / null）。</summary>
+        public int MeshItemCount;
+        public int MeshFailedCount;
+        public long MeshTriangleCount;
+        public string MeshBinPath;
+        public string MeshJsonPath;
     }
 }

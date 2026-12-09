@@ -1635,11 +1635,50 @@
       "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　繪製面數 " + list.length;
   }
 
+  // 自動縮放到整個物件：依目前畫布大小與視角，讓「顯示中」的所有物件外框頂點都落在畫面內（留 8% 邊）。
+  // 匯入檔案後與按「重設視角」時都會呼叫。
   function fitView() {
     if (!scene) return;
-    cam.target = [0, 0, 0];
-    cam.dist = scene.radius * 2.6;
+    resize();   // 畫布大小可能在隱藏提示層之後才確定，先重新量測
     cam.az = -0.9; cam.el = 0.55;
+
+    // 顯示中的物件外框（座標相對場景中心）
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], c = scene.center;
+    scene.items.forEach(function (o) {
+      if (!KIND_BY_ID[o.kind].on || !o.bmin || !o.bmax) return;
+      for (var k = 0; k < 3; k++) {
+        lo[k] = Math.min(lo[k], o.bmin[k] - c[k]);
+        hi[k] = Math.max(hi[k], o.bmax[k] - c[k]);
+      }
+    });
+    if (lo[0] === Infinity) { lo = [-scene.radius, -scene.radius, -scene.radius]; hi = [scene.radius, scene.radius, scene.radius]; }
+    var t = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+    cam.target = t.slice();
+    cam.dist = 1;
+    var b = basis(), focal = (H / 2) / Math.tan(25 * Math.PI / 180), margin = 0.92;
+    // 用每個物件自己的外框頂點（比整體外框的 8 個頂點貼合，不會多留一圈空白）
+    var corners = [];
+    scene.items.forEach(function (o) {
+      if (!KIND_BY_ID[o.kind].on || !o.bmin || !o.bmax) return;
+      for (var i = 0; i < 8; i++) corners.push([(i & 1 ? o.bmax[0] : o.bmin[0]) - c[0], (i & 2 ? o.bmax[1] : o.bmin[1]) - c[1], (i & 4 ? o.bmax[2] : o.bmin[2]) - c[2]]);
+    });
+    if (!corners.length) for (var i = 0; i < 8; i++) corners.push([(i & 1 ? hi[0] : lo[0]), (i & 2 ? hi[1] : lo[1]), (i & 4 ? hi[2] : lo[2])]);
+    // 先把目標點移到「外框在畫面上的中心」，物件才不會偏向一側
+    var ux0 = Infinity, ux1 = -Infinity, uy0 = Infinity, uy1 = -Infinity;
+    corners.forEach(function (q) {
+      var p = [q[0] - t[0], q[1] - t[1], q[2] - t[2]], x = dot(p, b.right), y = dot(p, b.up);
+      ux0 = Math.min(ux0, x); ux1 = Math.max(ux1, x); uy0 = Math.min(uy0, y); uy1 = Math.max(uy1, y);
+    });
+    var mx = (ux0 + ux1) / 2, my = (uy0 + uy1) / 2;
+    t = [t[0] + b.right[0] * mx + b.up[0] * my, t[1] + b.right[1] * mx + b.up[1] * my, t[2] + b.right[2] * mx + b.up[2] * my];
+    cam.target = t.slice();
+    var need = 0.01;
+    corners.forEach(function (q) {
+      var p = [q[0] - t[0], q[1] - t[1], q[2] - t[2]];
+      var x = Math.abs(dot(p, b.right)), y = Math.abs(dot(p, b.up)), z = dot(p, b.f);   // z：沿視線方向（遠為正）
+      need = Math.max(need, x * focal / (W / 2 * margin) + z, y * focal / (H / 2 * margin) + z);
+    });
+    cam.dist = need;
     requestDraw();
   }
 

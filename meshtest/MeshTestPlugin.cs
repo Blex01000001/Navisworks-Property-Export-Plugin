@@ -102,7 +102,9 @@ namespace NavisMeshTest
             {
                 Com.InwOaPath path = ComBridge.ComApiBridge.ToInwOaPath(item);
                 step = "Fragments";
-                Com.InwOaFragmentColl frags = path.Fragments();
+                // 這份 interop 的集合型別名稱不固定，不直接寫型別名稱，改用 IEnumerable 列舉
+                List<object> frags = new List<object>();
+                foreach (object fragObj in (System.Collections.IEnumerable)path.Fragments()) frags.Add(fragObj);
                 report.AppendLine("Fragment 數：" + frags.Count);
 
                 TriangleCollector all = new TriangleCollector();
