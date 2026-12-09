@@ -7,6 +7,10 @@
 - 完全沒有網路連線程式碼，專案資料不會離開電腦。
 - 只用 .NET Framework 內建組件與 Navisworks 的 `Autodesk.Navisworks.Api.dll`；C# 5 語法，可用 Windows 內建 `csc.exe` 編譯。
 
+## 0. 更新（已用 git clone 的電腦）
+
+雙擊 `update.bat`：從 GitHub 的 main 更新（只做 fast-forward，不會覆蓋本機修改），完成後自動用預設瀏覽器開啟 `viewer/index.html`。若這次更新動到外掛原始碼（`src`、`build.bat`、`bundle`），會提示你先關閉 Navisworks 再執行 `build.bat install`；只用檢視器則不需要。
+
 ## 1. 編譯
 
 1. 用記事本開啟 `build.bat`，確認開頭兩個變數：
