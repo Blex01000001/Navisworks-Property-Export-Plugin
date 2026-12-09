@@ -1768,26 +1768,61 @@
     geo = { sets: sets, kindFaces: kindFaces, mesh: meshGeo };
     geoScene = scene; geoDirty = false;
   }
-  // 真實網格：每個有網格的物件換成世界座標（公尺、減去場景中心）後依類別排序，合成一個頂點緩衝＋一個索引緩衝
+  // 保溫殼辨識：網格裡內管與保溫外殼是彼此分離的連通區塊；有保溫的物件若有 ≥2 個區塊，
+  // 外框對角線最大且接近物件外框的區塊視為保溫殼，其三角形標記在 m.shellMask（1＝保溫殼）。找不到就不標記。
+  function findShell(o) {
+    var m = o.mesh;
+    if (m.shellDone) return m.shellMask;
+    m.shellDone = true; m.shellMask = null;
+    var par = new Int32Array(m.vcount), i, ix = m.idx;
+    for (i = 0; i < par.length; i++) par[i] = i;
+    function f(a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }
+    for (i = 0; i + 2 < ix.length; i += 3) { var ra = f(ix[i]), rb = f(ix[i + 1]), rc = f(ix[i + 2]); par[rb] = ra; par[f(rc)] = f(ra); }
+    var box = {};
+    for (i = 0; i < m.vcount; i++) {
+      var r = f(i), bx = box[r];
+      if (!bx) bx = box[r] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+      for (var k = 0; k < 3; k++) { var v = m.pos[i * 3 + k]; if (v < bx[k]) bx[k] = v; if (v > bx[k + 3]) bx[k + 3] = v; }
+    }
+    var roots = Object.keys(box);
+    if (roots.length < 2) return null;
+    var best = null, bd = -1;
+    roots.forEach(function (r) { var q = box[r], d = Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]); if (d > bd) { bd = d; best = +r; } });
+    var diag = Math.hypot(o.size[0], o.size[1], o.size[2]) / scene.scale;
+    if (bd < diag * 0.9) return null;
+    var mask = new Uint8Array(ix.length / 3);
+    for (i = 0; i < mask.length; i++) mask[i] = f(ix[i * 3]) === best ? 1 : 0;
+    m.shellMask = mask;
+    return mask;
+  }
+
+  // 真實網格：每個有網格的物件換成世界座標（公尺、減去場景中心）後依類別排序，合成一個頂點緩衝＋兩組索引緩衝：
+  // opq＝一般三角形、shell＝保溫殼（半透明；「顯示保溫層」取消時不建）
   function buildMeshGeo(buckets, kindFaces) {
     if (!useMeshes) return null;
-    var order = [], tv = 0, ti = 0;
+    var order = [], tv = 0, showIns = document.getElementById("insul").checked;
     KINDS.forEach(function (kd) {
       (buckets[kd.id] || []).forEach(function (idx) {
         var o = scene.items[idx];
-        if (o.mesh) { order.push(idx); tv += o.mesh.vcount; ti += o.mesh.idx.length; }
+        if (o.mesh) { order.push(idx); tv += o.mesh.vcount; }
       });
     });
     if (!order.length) return null;
-    var buf = new ArrayBuffer(tv * 20), f32 = new Float32Array(buf), u8 = new Uint8Array(buf), idxArr = new Uint32Array(ti);
-    var vc = 0, ic = 0, c = scene.center, sc = scene.scale, org = meshData.origin;
-    var M = { kind: {}, item: {}, tri: ti / 3 };
-    var curKind = null, kStart = 0;
-    function closeKind() { if (curKind) M.kind[curKind] = [kStart, ic - kStart]; }
+    var buf = new ArrayBuffer(tv * 20), f32 = new Float32Array(buf), u8 = new Uint8Array(buf);
+    var vc = 0, c = scene.center, sc = scene.scale, org = meshData.origin;
+    var nOpq = 0, nShell = 0, masks = {};
     order.forEach(function (idx) {
-      var o = scene.items[idx], m = o.mesh, kd = KIND_BY_ID[o.kind];
-      if (curKind !== o.kind) { closeKind(); curKind = o.kind; kStart = ic; }
-      var base = vc, i0 = ic, k;
+      var o = scene.items[idx], m = o.mesh, nt = m.idx.length / 3, mask = insOf(o.sp) > 0 ? findShell(o) : null;
+      masks[idx] = mask;
+      var ns = 0; if (mask) for (var t = 0; t < nt; t++) ns += mask[t];
+      if (mask && !showIns) { nOpq += nt - ns; } else { nOpq += nt - ns; nShell += ns; }
+    });
+    var P = { opq: { arr: new Uint32Array(nOpq * 3), n: 0, kind: {}, item: {}, curKind: null, kStart: 0 },
+              shell: { arr: new Uint32Array(nShell * 3), n: 0, kind: {}, item: {}, curKind: null, kStart: 0 } };
+    function closeKind(part) { if (part.curKind) part.kind[part.curKind] = [part.kStart, part.n - part.kStart]; }
+    function enter(part, o) { if (part.curKind !== o.kind) { closeKind(part); part.curKind = o.kind; part.kStart = part.n; } }
+    order.forEach(function (idx) {
+      var o = scene.items[idx], m = o.mesh, kd = KIND_BY_ID[o.kind], base = vc, k, mask = masks[idx];
       for (k = 0; k < m.vcount; k++) {
         var q = (vc + k) * 5;
         f32[q] = (m.pos[k * 3] + org[0]) * sc - c[0];
@@ -1796,50 +1831,66 @@
         f32[q + 4] = idx;
         u8[q * 4 + 12] = kd.color[0]; u8[q * 4 + 13] = kd.color[1]; u8[q * 4 + 14] = kd.color[2]; u8[q * 4 + 15] = 255;
       }
-      for (k = 0; k < m.idx.length; k++) idxArr[ic + k] = base + m.idx[k];
-      vc += m.vcount; ic += m.idx.length;
-      M.item[idx] = [i0, ic - i0];
-      kindFaces[o.kind] = (kindFaces[o.kind] || 0) + m.idx.length / 3;
+      vc += m.vcount;
+      enter(P.opq, o); enter(P.shell, o);
+      var o0 = P.opq.n, s0 = P.shell.n, nt = m.idx.length / 3;
+      for (var t = 0; t < nt; t++) {
+        var part = mask && mask[t] ? (showIns ? P.shell : null) : P.opq;
+        if (!part) continue;
+        part.arr[part.n * 3] = base + m.idx[t * 3]; part.arr[part.n * 3 + 1] = base + m.idx[t * 3 + 1]; part.arr[part.n * 3 + 2] = base + m.idx[t * 3 + 2];
+        part.n++;
+      }
+      if (P.opq.n > o0) P.opq.item[idx] = [o0 * 3, (P.opq.n - o0) * 3];
+      if (P.shell.n > s0) P.shell.item[idx] = [s0 * 3, (P.shell.n - s0) * 3];
+      kindFaces[o.kind] = (kindFaces[o.kind] || 0) + nt;
     });
-    closeKind();
-    M.idxArr = idxArr;
+    closeKind(P.opq); closeKind(P.shell);
+    ["opq", "shell"].forEach(function (nm) {   // kind／item 範圍改成以索引個數（×3）計
+      var part = P[nm];
+      Object.keys(part.kind).forEach(function (kk) { part.kind[kk] = [part.kind[kk][0] * 3, part.kind[kk][1] * 3]; });
+    });
+    var M = { opq: P.opq, shell: P.shell };
     M.vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
-    M.vao = gl.createVertexArray(); gl.bindVertexArray(M.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
-    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 20, 12);
-    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
-    M.ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxArr, gl.STATIC_DRAW);
+    ["opq", "shell"].forEach(function (nm) {
+      var part = P[nm];
+      part.vao = gl.createVertexArray(); gl.bindVertexArray(part.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 20, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
+      part.ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, part.arr, gl.STATIC_DRAW);
+    });
     gl.bindVertexArray(null);
     return M;
   }
   // 線框用索引（每個三角形 3 條邊），第一次切到線框時才建
-  function ensureMeshWire(M) {
-    if (M.wvao) return;
-    var src = M.idxArr, w = new Uint32Array(src.length * 2), n = src.length / 3;
+  function ensureMeshWire(part, vbo) {
+    if (part.wvao) return;
+    var src = part.arr, w = new Uint32Array(src.length * 2), n = src.length / 3;
     for (var t = 0; t < n; t++) {
       var a = src[t * 3], b = src[t * 3 + 1], c = src[t * 3 + 2], q = t * 6;
       w[q] = a; w[q + 1] = b; w[q + 2] = b; w[q + 3] = c; w[q + 4] = c; w[q + 5] = a;
     }
-    M.wvao = gl.createVertexArray(); gl.bindVertexArray(M.wvao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo);
+    part.wvao = gl.createVertexArray(); gl.bindVertexArray(part.wvao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 20, 12);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
-    M.wibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.wibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, w, gl.STATIC_DRAW);
+    part.wibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.wibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, w, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
   }
-  // 畫網格的顯示中類別；volume 類（半透明）與其他類別分兩趟；only＝只畫某物件
-  function drawMesh(M, mode, wire, volumeOnly, only) {
-    gl.bindVertexArray(wire ? M.wvao : M.vao);
+  // 畫網格的一組索引（part）：只畫顯示中的類別；volumeOnly 選擇 volume 類（半透明）或其他類別；only＝只畫某物件
+  function drawMesh(M, part, mode, wire, volumeOnly, only) {
+    if (wire) ensureMeshWire(part, M.vbo);
+    gl.bindVertexArray(wire ? part.wvao : part.vao);
     var mul = wire ? 2 : 1;
     if (only != null) {
-      var r = M.item[only];
+      var r = part.item[only];
       if (r) gl.drawElements(mode, r[1] * mul, gl.UNSIGNED_INT, r[0] * mul * 4);
       return;
     }
     KINDS.forEach(function (kd) {
-      var r = kd.on && (kd.id === "volume") === !!volumeOnly ? M.kind[kd.id] : null;
+      var r = kd.on && (kd.id === "volume") === !!volumeOnly ? part.kind[kd.id] : null;
       if (r) gl.drawElements(mode, r[1] * mul, gl.UNSIGNED_INT, r[0] * mul * 4);
     });
   }
@@ -1859,8 +1910,12 @@
     if (!geo) return;
     var M = geo.mesh;
     if (M) {
-      gl.deleteBuffer(M.vbo); gl.deleteBuffer(M.ibo); gl.deleteVertexArray(M.vao);
-      if (M.wvao) { gl.deleteBuffer(M.wibo); gl.deleteVertexArray(M.wvao); }
+      gl.deleteBuffer(M.vbo);
+      ["opq", "shell"].forEach(function (nm) {
+        var part = M[nm];
+        gl.deleteBuffer(part.ibo); gl.deleteVertexArray(part.vao);
+        if (part.wvao) { gl.deleteBuffer(part.wibo); gl.deleteVertexArray(part.wvao); }
+      });
     }
     Object.keys(geo.sets).forEach(function (n) { gl.deleteBuffer(geo.sets[n].buf); gl.deleteVertexArray(geo.sets[n].vao); });
     geo = null;
@@ -1927,8 +1982,8 @@
       var MG = geo.mesh;
       if (MG) {
         setMesh(vp, b, 0, false, 1);
-        drawMesh(MG, gl.TRIANGLES, false, false);
-        if (si >= 0 && MG.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progMesh.u.u_tint, 1); drawMesh(MG, gl.TRIANGLES, false, false, si); }
+        drawMesh(MG, MG.opq, gl.TRIANGLES, false, false);
+        if (si >= 0 && MG.opq.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progMesh.u.u_tint, 1); drawMesh(MG, MG.opq, gl.TRIANGLES, false, false, si); }
       }
       gl.disable(gl.POLYGON_OFFSET_FILL);
     }
@@ -1948,7 +2003,10 @@
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
       setMain(vp, b, 0, false);
       drawKinds(S.trn, gl.TRIANGLES);
-      if (geo.mesh) { setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, gl.TRIANGLES, false, true); }
+      if (geo.mesh) {
+        setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, geo.mesh.opq, gl.TRIANGLES, false, true);
+        setMesh(vp, b, 0, false, 0.28); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false);   // 保溫殼
+      }
       gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.depthMask(true);
       // 4) 平面（方塊、斷面）的細邊線
@@ -1957,7 +2015,7 @@
     } else {
       setMain(vp, b, 1, false);
       drawKinds(S.edgeAll, gl.LINES);
-      if (geo.mesh) { ensureMeshWire(geo.mesh); setMesh(vp, b, 1, false, 1); drawMesh(geo.mesh, gl.LINES, true, false); drawMesh(geo.mesh, gl.LINES, true, true); }
+      if (geo.mesh) { setMesh(vp, b, 1, false, 1); drawMesh(geo.mesh, geo.mesh.opq, gl.LINES, true, false); drawMesh(geo.mesh, geo.mesh.opq, gl.LINES, true, true); }
     }
     // 5) 選取物件的黃色邊線
     if (si >= 0 && S.edgeAll.item[si] && KIND_BY_ID[selected.kind].on) {
@@ -1995,7 +2053,10 @@
     setMain(vp, b, 2, false);
     drawKinds(S.opq, gl.TRIANGLES);
     drawKinds(S.trn, gl.TRIANGLES);
-    if (geo.mesh) { setMesh(vp, b, 2, false, 1); drawMesh(geo.mesh, gl.TRIANGLES, false, false); drawMesh(geo.mesh, gl.TRIANGLES, false, true); }
+    if (geo.mesh) {
+      setMesh(vp, b, 2, false, 1);
+      [geo.mesh.opq, geo.mesh.shell].forEach(function (pt) { drawMesh(geo.mesh, pt, gl.TRIANGLES, false, false); drawMesh(geo.mesh, pt, gl.TRIANGLES, false, true); });
+    }
     var px = new Uint8Array(4);
     gl.readPixels(Math.floor(x * dpr), Math.floor(cv.height - 1 - y * dpr), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
