@@ -67,12 +67,14 @@ namespace NavisPropertyExport
             bool includeDescendants;
             bool onlySp3d;
             bool skipBuiltIn;
+            bool exportMeshes;
             using (OptionsForm opt = new OptionsForm(selected.Count))
             {
                 if (opt.ShowDialog() != WinForms.DialogResult.OK) return 0;
                 includeDescendants = opt.IncludeDescendants;
                 onlySp3d = opt.OnlySp3dNodes;
                 skipBuiltIn = opt.SkipBuiltInCategories;
+                exportMeshes = opt.ExportMeshes;
             }
 
             // 2) 展開並去重
@@ -102,10 +104,13 @@ namespace NavisPropertyExport
 
             // 檔名固定，所以在這裡統一確認是否覆蓋（SaveFileDialog 只會檢查使用者輸入的檔名）
             if (System.IO.File.Exists(System.IO.Path.Combine(dir, Exporter.JsonFileName))
-                || System.IO.File.Exists(System.IO.Path.Combine(dir, Exporter.CsvFileName)))
+                || System.IO.File.Exists(System.IO.Path.Combine(dir, Exporter.CsvFileName))
+                || (exportMeshes && (System.IO.File.Exists(System.IO.Path.Combine(dir, MeshWriter.BinFileName))
+                    || System.IO.File.Exists(System.IO.Path.Combine(dir, MeshWriter.IndexFileName)))))
             {
                 WinForms.DialogResult ow = WinForms.MessageBox.Show(
-                    "該資料夾已有 " + Exporter.JsonFileName + " 或 " + Exporter.CsvFileName + "，是否覆蓋？",
+                    "該資料夾已有要輸出的檔案（" + Exporter.JsonFileName + "、" + Exporter.CsvFileName
+                    + (exportMeshes ? "、" + MeshWriter.BinFileName + "、" + MeshWriter.IndexFileName : "") + "），是否覆蓋？",
                     Title, WinForms.MessageBoxButtons.YesNo, WinForms.MessageBoxIcon.Warning);
                 if (ow != WinForms.DialogResult.Yes) return 0;
             }
@@ -115,6 +120,7 @@ namespace NavisPropertyExport
             ctx.IncludeDescendants = includeDescendants;
             ctx.OnlySp3dNodes = onlySp3d;
             ctx.SkipBuiltInCategories = skipBuiltIn;
+            ctx.ExportMeshes = exportMeshes;
             ctx.SourceFile = doc.FileName;
             ctx.ModelUnits = doc.Units.ToString();   // 【不確定】Document.Units 為 Units 列舉
 
@@ -145,6 +151,12 @@ namespace NavisPropertyExport
                 + "屬性類別數：" + result.CategoryCount + "\n"
                 + "耗時：" + result.ElapsedSeconds.ToString("0.0") + " 秒\n\n"
                 + "檔案位置：\n" + result.JsonPath + "\n" + result.CsvPath;
+            if (exportMeshes)
+            {
+                msg += "\n\n網格：" + result.MeshItemCount + " 個物件、" + result.MeshTriangleCount + " 個三角形\n"
+                    + result.MeshBinPath + "\n" + result.MeshJsonPath;
+                if (result.MeshFailedCount > 0) msg += "\n（有 " + result.MeshFailedCount + " 個物件取網格失敗，已略過）";
+            }
             if (result.ErrorCount > 0)
             {
                 msg += "\n\n注意：有 " + result.ErrorCount + " 個欄位讀取失敗，詳見 properties.json 內的 \"error\" 欄位。";

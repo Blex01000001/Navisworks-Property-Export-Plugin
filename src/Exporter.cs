@@ -25,6 +25,7 @@ namespace NavisPropertyExport
 
             string jsonTmp = result.JsonPath + ".tmp";
             string csvTmp = result.CsvPath + ".tmp";
+            MeshWriter meshes = ctx.ExportMeshes ? new MeshWriter(ctx.Directory) : null;
 
             ItemReader reader = new ItemReader();
             ReadOptions readOptions = new ReadOptions();
@@ -50,6 +51,7 @@ namespace NavisPropertyExport
                     j.Property("scannedCount", items.Count);
                     j.Property("onlySp3dNodes", ctx.OnlySp3dNodes);
                     j.Property("skipBuiltInCategories", ctx.SkipBuiltInCategories);
+                    j.Property("meshesExported", ctx.ExportMeshes);
                     j.EndObject();
 
                     j.Name("items");
@@ -66,6 +68,8 @@ namespace NavisPropertyExport
                         {
                             ItemJson.Write(j, rec);
                             summary.Add(rec);
+                            // 網格以「實際寫出的 index」為鍵；只有 SP3D 節點但幾何在子節點時，連同子孫幾何一起取
+                            if (meshes != null) meshes.AddItem(rec.Index, items[i], !ctx.IncludeDescendants || ctx.OnlySp3dNodes);
                             written++;
                         }
 
@@ -101,14 +105,28 @@ namespace NavisPropertyExport
                     // 兩個暫存檔都成功後才覆蓋正式檔
                     Replace(jsonTmp, result.JsonPath);
                     Replace(csvTmp, result.CsvPath);
+                    if (meshes != null)
+                    {
+                        progress.SetMessage("寫入 meshes.json…");
+                        meshes.Finish(ctx);
+                    }
                 }
             }
             finally
             {
+                if (meshes != null) meshes.Dispose();
                 TryDelete(jsonTmp);
                 TryDelete(csvTmp);
             }
 
+            if (meshes != null && !result.Cancelled)
+            {
+                result.MeshItemCount = meshes.MeshItemCount;
+                result.MeshFailedCount = meshes.FailedCount;
+                result.MeshTriangleCount = meshes.TotalTriangles;
+                result.MeshBinPath = meshes.BinPath;
+                result.MeshJsonPath = meshes.JsonPath;
+            }
             result.ItemCount = written;
             result.CategoryCount = summary.CategoryCount;
             result.ErrorCount = reader.ErrorCount;
