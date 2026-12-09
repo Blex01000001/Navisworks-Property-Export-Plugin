@@ -71,9 +71,10 @@
 <aside>
   <h1>屬性粗略重建檢視器</h1>
   <p class="hint">載入 Navisworks 外掛匯出的 properties.json，用外框與屬性畫出粗略 3D 模型。離線執行，資料不會離開這個瀏覽器分頁。</p>
-  <label class="btn primary" for="file">選擇 properties.json</label>
+  <label class="btn primary" for="file">選擇檔案（可多選）</label>
+  <button id="pickDir" style="display:none" title="自動讀取資料夾內的 properties.json、meshes.json、meshes.bin">選擇資料夾</button>
   <input id="file" type="file" accept=".json,.bin,application/json" multiple hidden>
-  <p class="hint">要用真實網格時，同時選 properties.json、meshes.json、meshes.bin（可一起拖放）。</p>
+  <p class="hint"><b>要看真實形狀</b>：同時選 properties.json、meshes.json、meshes.bin 三個檔（可一起拖放），或用「選擇資料夾」。只選 properties.json 時是用外框與屬性推測的形狀，管件可能對不齊。</p>
   <h2>統計</h2>
   <div id="stats" class="hint">尚未載入</div>
   <div id="meshStat" class="hint"></div>
@@ -106,7 +107,7 @@
 
 <main>
   <canvas id="cv"></canvas>
-  <div id="drop">把 properties.json 拖放到這裡<br>或按左側「選擇 properties.json」</div>
+  <div id="drop">把 properties.json、meshes.json、meshes.bin 一起拖放到這裡<br>或按左側「選擇檔案」／「選擇資料夾」<br><small>只給 properties.json 也能看，但形狀是推測的，管件可能對不齊</small></div>
   <div id="pivotX"></div>
   <div id="status"></div>
 </main>
@@ -2482,7 +2483,26 @@
   }
   function showMeshStat() {
     var el = document.getElementById("meshStat");
-    el.textContent = meshData ? "真實網格：" + meshData.count + " 個物件、" + meshData.tris + " 個三角形" + (meshData.bad ? "（" + meshData.bad + " 筆對不上而略過）" : "") : "";
+    el.textContent = meshData ? "真實網格：" + meshData.count + " 個物件、" + meshData.tris + " 個三角形" + (meshData.bad ? "（" + meshData.bad + " 筆對不上而略過）" : "")
+      : (scene ? "⚠ 未載入網格：目前是推測的形狀，管件可能對不齊。請連同 meshes.json、meshes.bin 一起載入。" : "");
+    el.style.color = meshData || !scene ? "" : "#d97706";
+  }
+  // 選資料夾：Chrome／Edge 的 File System Access API，一次讀入固定檔名的三個檔案（資料仍只在本機瀏覽器內）
+  if (window.showDirectoryPicker) {
+    var pd = document.getElementById("pickDir");
+    pd.style.display = "";
+    pd.addEventListener("click", function () {
+      window.showDirectoryPicker().then(function (dir) {
+        var names = ["properties.json", "meshes.json", "meshes.bin"];
+        return Promise.all(names.map(function (n) {
+          return dir.getFileHandle(n).then(function (h) { return h.getFile(); }, function () { return null; });
+        }));
+      }).then(function (fs) {
+        var files = fs.filter(function (f) { return f; });
+        if (!files.length || !fs[0]) { alert("這個資料夾裡找不到 properties.json。"); return; }
+        handleFiles(files);
+      }, function () { /* 使用者取消 */ });
+    });
   }
   document.getElementById("file").addEventListener("change", function (e) { if (e.target.files.length) handleFiles(e.target.files); e.target.value = ""; });
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
