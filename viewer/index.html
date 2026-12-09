@@ -96,6 +96,7 @@
   <button id="pivotCenter" disabled>軸心回場景中心</button></div>
   <div class="row"><label><input type="checkbox" id="pivotMark" checked> 顯示軸心十字（拖曳時）</label></div>
   <div class="row"><button id="reset" disabled>重設視角</button>
+  <button id="fitAll" style="display:none" title="含座標異常遠的離群物件">全部顯示</button>
   <button id="export" disabled>匯出重建參數</button></div>
 </aside>
 
@@ -1843,7 +1844,7 @@
     }
     var nf = 0; KINDS.forEach(function (kd) { if (kd.on) nf += geo.kindFaces[kd.id] || 0; });
     document.getElementById("status").textContent =
-      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　面數 " + nf;
+      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　面數 " + nf + (fitOutliers ? "　（視野外離群物件 " + fitOutliers + " 個，可按「全部顯示」）" : "");
   }
 
   // ---------- 拾取：把物件編號畫到離屏緩衝，再讀回點擊處的像素 ----------
@@ -1893,34 +1894,48 @@
     return hit;
   }
 
-  // 自動縮放到整個物件：依目前畫布大小與視角，讓「顯示中」的所有物件外框頂點都落在畫面內（留 8% 邊）。
+  // 自動縮放到整個模型：依目前畫布大小與視角，讓顯示中物件的外框頂點都落在畫面內（留 8% 邊）。
+  // 為避免少數離群物件（座標異常遠的零件）讓主體縮成一點，預設只取「主體」：
+  // 各軸中心座標 2%～98% 分位範圍外擴 50% 之內的物件；離群物件數會顯示在狀態列，按「全部顯示」可含離群物件。
   // 匯入檔案後與按「重設視角」時都會呼叫。
-  function fitView() {
+  function fitView(all) {
     if (!scene) return;
     resize();   // 畫布大小可能在隱藏提示層之後才確定，先重新量測
     cam.az = -0.9; cam.el = 0.55;
-
-    // 顯示中的物件外框（座標相對場景中心）
-    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], c = scene.center;
+    var c = scene.center, items = [], k;
     scene.items.forEach(function (o) {
       if (!KIND_BY_ID[o.kind].on || !o.bmin || !o.bmax) return;
-      for (var k = 0; k < 3; k++) {
-        lo[k] = Math.min(lo[k], o.bmin[k] - c[k]);
-        hi[k] = Math.max(hi[k], o.bmax[k] - c[k]);
-      }
+      for (k = 0; k < 3; k++) if (!isFinite(o.bmin[k]) || !isFinite(o.bmax[k])) return;
+      items.push(o);
     });
-    if (lo[0] === Infinity) { lo = [-scene.radius, -scene.radius, -scene.radius]; hi = [scene.radius, scene.radius, scene.radius]; }
+    if (!items.length) items = scene.items.filter(function (o) { return o.bmin && o.bmax; });
+    var outliers = 0;
+    if (items.length >= 20 && all !== true) {
+      var keep = [true, true, true], rng = [];
+      for (k = 0; k < 3; k++) {
+        var v = items.map(function (o) { return (o.bmin[k] + o.bmax[k]) / 2; }).sort(function (x, y) { return x - y; });
+        var q0 = v[Math.floor(v.length * 0.02)], q1 = v[Math.min(v.length - 1, Math.floor(v.length * 0.98))], ext = (q1 - q0) * 0.5 + 1;
+        rng.push([q0 - ext, q1 + ext]);
+      }
+      var core = items.filter(function (o) {
+        for (var a = 0; a < 3; a++) { var m = (o.bmin[a] + o.bmax[a]) / 2; if (m < rng[a][0] || m > rng[a][1]) return false; }
+        return true;
+      });
+      if (core.length >= items.length * 0.5) { outliers = items.length - core.length; items = core; }
+    }
+    fitOutliers = outliers;
+    // 每個物件自己的外框頂點（比整體外框貼合，不會多留一圈空白）
+    var corners = [];
+    items.forEach(function (o) {
+      for (var i = 0; i < 8; i++) corners.push([(i & 1 ? o.bmax[0] : o.bmin[0]) - c[0], (i & 2 ? o.bmax[1] : o.bmin[1]) - c[1], (i & 4 ? o.bmax[2] : o.bmin[2]) - c[2]]);
+    });
+    if (!corners.length) for (var i = 0; i < 8; i++) corners.push([(i & 1 ? 1 : -1) * scene.radius, (i & 2 ? 1 : -1) * scene.radius, (i & 4 ? 1 : -1) * scene.radius]);
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    corners.forEach(function (q) { for (var a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], q[a]); hi[a] = Math.max(hi[a], q[a]); } });
     var t = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
     cam.target = t.slice();
     cam.dist = 1;
-    var b = basis(), focal = (H / 2) / Math.tan(25 * Math.PI / 180), margin = 0.92;
-    // 用每個物件自己的外框頂點（比整體外框的 8 個頂點貼合，不會多留一圈空白）
-    var corners = [];
-    scene.items.forEach(function (o) {
-      if (!KIND_BY_ID[o.kind].on || !o.bmin || !o.bmax) return;
-      for (var i = 0; i < 8; i++) corners.push([(i & 1 ? o.bmax[0] : o.bmin[0]) - c[0], (i & 2 ? o.bmax[1] : o.bmin[1]) - c[1], (i & 4 ? o.bmax[2] : o.bmin[2]) - c[2]]);
-    });
-    if (!corners.length) for (var i = 0; i < 8; i++) corners.push([(i & 1 ? hi[0] : lo[0]), (i & 2 ? hi[1] : lo[1]), (i & 4 ? hi[2] : lo[2])]);
+    var b = basis(), focal = (H / 2) / TAN, margin = 0.92;
     // 先把目標點移到「外框在畫面上的中心」，物件才不會偏向一側
     var ux0 = Infinity, ux1 = -Infinity, uy0 = Infinity, uy1 = -Infinity;
     corners.forEach(function (q) {
@@ -1937,8 +1952,10 @@
       need = Math.max(need, x * focal / (W / 2 * margin) + z, y * focal / (H / 2 * margin) + z);
     });
     cam.dist = need;
+    document.getElementById("fitAll").style.display = outliers ? "" : "none";
     requestDraw();
   }
+  var fitOutliers = 0;
 
   // ============================================================
   // 5. 互動：旋轉 / 平移 / 縮放 / 點選 / 聚焦
@@ -2194,7 +2211,8 @@
     if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; }
     requestDraw();
   });
-  document.getElementById("reset").addEventListener("click", fitView);
+  document.getElementById("reset").addEventListener("click", function () { fitView(); });
+  document.getElementById("fitAll").addEventListener("click", function () { fitView(true); });
   document.getElementById("pivotCenter").disabled = false;
 
   // 匯出「重建參數」：每個物件一筆，單位全部轉成公尺／公斤，之後可直接餵給網頁畫布
@@ -2237,6 +2255,7 @@
       esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
     buildKindList();
     fitView();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { if (scene) fitView(); }); });   // 版面穩定後再縮放一次
   }
 
   function readFile(f) {
