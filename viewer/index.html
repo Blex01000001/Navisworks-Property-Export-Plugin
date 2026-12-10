@@ -191,6 +191,7 @@
     { id: "pipe",      label: "直管",     color: [74, 163, 223], on: true },
     { id: "fitting",   label: "管件",     color: [240, 164, 58], on: true },
     { id: "valve",     label: "閥門",     color: [224, 83, 61],  on: true },
+    { id: "cvalve",    label: "控制閥／安全閥", color: [226, 92, 164], on: true },
     { id: "equipment", label: "設備",     color: [92, 184, 92],  on: true },
     { id: "structure", label: "結構／附屬", color: [150, 150, 165], on: true },
     { id: "generic",   label: "輔助線／點（GenericElement）", color: [235, 150, 60], on: true },
@@ -227,6 +228,13 @@
     return "";
   }
 
+  // 控制閥、安全閥等儀表閥：ShortCode 是空的，只能靠名稱位號（LV-、FV-、PSV-…，字母以 V 結尾）或描述含 Valve 判斷
+  function isControlValve(sp) {
+    if (!("ShortCode" in sp) || sp.ShortCode) return false;
+    return /valve/i.test(sp.Description || "") || /^[A-Z]{1,3}V-?\d/.test(sp.Name || "");
+  }
+  function isValveKind(k) { return k === "valve" || k === "cvalve"; }
+
   function classify(sp, part) {
     if (!sp) return "other";
     if ("Volume Type" in sp) return "volume";
@@ -236,6 +244,7 @@
     if ("Section Name" in sp) return "structure";
     if ("ShortCode" in sp) {
       if (part === "Piping") return "pipe";
+      if (part === "" && isControlValve(sp)) return "cvalve";
       if (/valve/i.test(part) || /relief valve/i.test(sp.Description || "")) return "valve";
       return "fitting";
     }
@@ -1244,7 +1253,7 @@
     // 直管第二輪：用 Length + 管徑 重新擬合（含斜管）。相鄰物件 = 同 Pipeline 的直管／管件／閥門
     var byLine = {}, all = [];
     items.forEach(function (o) {
-      if (o.kind === "pipe" || o.kind === "fitting" || o.kind === "valve") {
+      if (o.kind === "pipe" || o.kind === "fitting" || isValveKind(o.kind)) {
         all.push(o);
         var key = o.sp.Pipeline || "";
         (byLine[key] = byLine[key] || []).push(o);
@@ -1299,7 +1308,7 @@
       if (fit) { o.prim = fit; cnt.tee[0]++; }
     });
     items.forEach(function (o) {                       // 5) 閥門
-      if (o.kind !== "valve") return;
+      if (!isValveKind(o.kind)) return;
       cnt.valve[1]++;
       var fit = fitValve(o, all);
       if (fit) { o.prim = fit; cnt.valve[0]++; }
@@ -1385,7 +1394,7 @@
 
   function makeFaces(o, c) {
     var faces = [];
-    o.ins = (o.kind === "fitting" || o.kind === "valve") ? insOf(o.sp) : 0;
+    o.ins = (o.kind === "fitting" || isValveKind(o.kind)) ? insOf(o.sp) : 0;
     var lo = [o.bmin[0] - c[0], o.bmin[1] - c[1], o.bmin[2] - c[2]];
     var hi = [o.bmax[0] - c[0], o.bmax[1] - c[1], o.bmax[2] - c[2]];
     if (o.prim.type === "cylinder") {
@@ -2514,13 +2523,13 @@
     if (p.pipeRun) h += "<tr><td>PipeRun</td><td>" + esc(p.pipeRun) + "</td></tr>";
     h += "<tr><td>外框中心 (m)</td><td>" + o.center.map(function (v) { return fmt(v, 2); }).join(", ") + "</td></tr>";
     h += "<tr><td>路徑</td><td>" + esc((o.src.path || []).slice(-4).join(" / ")) + "</td></tr>";
-    h += "</table>" + (o.kind === "valve" ? editPanel(o) : "") + "<h2>SP3D 屬性</h2><table>";
+    h += "</table>" + (isValveKind(o.kind) ? editPanel(o) : "") + "<h2>SP3D 屬性</h2><table>";
     Object.keys(o.sp).forEach(function (key) {
       if (o.sp[key] !== "" && o.sp[key] != null) h += "<tr><td>" + esc(key) + "</td><td>" + esc(o.sp[key]) + "</td></tr>";
     });
     h += "</table>";
     el.innerHTML = h;
-    if (o.kind === "valve") wireEdit(o);
+    if (isValveKind(o.kind)) wireEdit(o);
     var fb = document.getElementById("flipBtn");
     if (fb) fb.addEventListener("click", function () {
       o.flip = !o.flip;
