@@ -191,7 +191,8 @@
     { id: "pipe",      label: "直管",     color: [74, 163, 223], on: true },
     { id: "fitting",   label: "管件",     color: [240, 164, 58], on: true },
     { id: "valve",     label: "閥門",     color: [224, 83, 61],  on: true },
-    { id: "cvalve",    label: "控制閥／安全閥", color: [226, 92, 164], on: true },
+    { id: "cvalve",    label: "控制閥",   color: [226, 92, 164], on: true },
+    { id: "svalve",    label: "安全閥",   color: [232, 184, 48], on: true },
     { id: "instrument", label: "儀表",   color: [168, 214, 60], on: true },
     { id: "equipment", label: "設備",     color: [92, 184, 92],  on: true },
     { id: "structure", label: "結構／附屬", color: [150, 150, 165], on: true },
@@ -240,7 +241,12 @@
     if (!("ShortCode" in sp) || sp.ShortCode) return false;
     return /^CTCI(Transmitter|Gauge|Cylinder|LGPart)/i.test(sp.Description || "") || /^[FPTLAMWDQ][A-Z]{0,2}[EITGSCYZ]-\d/.test(sp.Name || "");
   }
-  function isValveKind(k) { return k === "valve" || k === "cvalve"; }
+  // 安全閥（PSV／PRV／TSV 位號，或描述含 Relief／Safety）：優先於控制閥判斷
+  function isSafetyValve(sp) {
+    if (!("ShortCode" in sp) || sp.ShortCode) return false;
+    return /^(PSV|PRV|TSV|PSE)-?\d/.test(sp.Name || "") || /relief|safety/i.test(sp.Description || "");
+  }
+  function isValveKind(k) { return k === "valve" || k === "cvalve" || k === "svalve"; }
 
   function classify(sp, part) {
     if (!sp) return "other";
@@ -251,6 +257,7 @@
     if ("Section Name" in sp) return "structure";
     if ("ShortCode" in sp) {
       if (part === "Piping") return "pipe";
+      if (part === "" && isSafetyValve(sp)) return "svalve";
       if (part === "" && isControlValve(sp)) return "cvalve";
       if (part === "" && isInstrument(sp)) return "instrument";
       if (/valve/i.test(part) || /relief valve/i.test(sp.Description || "")) return "valve";
