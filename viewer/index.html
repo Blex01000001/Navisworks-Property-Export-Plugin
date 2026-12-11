@@ -36,6 +36,8 @@
   h1 { font-size: 16px; margin: 0 0 4px; }
   h2 { font-size: 12px; margin: 18px 0 6px; color: var(--muted); letter-spacing: .04em; }
   input[type=number] { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; width: 72px; }
+  h2.edh { display: flex; align-items: center; } h2.edh button, tr.part button { margin-left: auto; padding: 1px 8px; font-size: 12px; font-weight: 400; letter-spacing: 0; }
+  tr.part .pr { display: flex; align-items: center; gap: 6px; }
   tr.part { cursor: pointer; } tr.part:hover td { background: rgba(37,99,235,.10); } tr.part.sel td { background: rgba(255,204,0,.22); font-weight: 600; }
   #axl span { position: absolute; font: 700 13px/1 sans-serif; pointer-events: none; text-shadow: 0 0 3px #000, 0 0 3px #000; }
   p.hint { color: var(--muted); margin: 4px 0 12px; font-size: 12px; }
@@ -105,7 +107,7 @@
   <details class="sec" id="secStats"><summary><h2>統計</h2></summary>
   <div id="stats" class="hint">尚未載入</div>
   </details>
-  <details class="sec" open><summary><h2>顯示</h2></summary>
+  <details class="sec" id="secShow"><summary><h2>顯示</h2></summary>
   <div id="kinds"></div>
   <div class="row"><label><input type="checkbox" id="wire"> 只畫線框</label></div>
   <div class="row"><label><input type="checkbox" id="useMesh" checked> 使用真實網格（有載入時）</label></div>
@@ -1698,7 +1700,7 @@
     "  vec3 n = normalize(cross(dFdx(v_pos), dFdy(v_pos)));\n" +
     "  if (dot(n, u_cam - v_pos) < 0.0) n = -n;\n" +
     "  float s = u_shade > 0.5 ? 0.55 + 0.45 * max(0.0, dot(n, u_light)) : 1.0;\n" +
-    "  vec3 c = mix(v_col.rgb * s, vec3(1.0, 0.8, 0.0), u_tint * 0.6);\n" +
+    "  vec3 c = u_tint > 1.5 ? mix(v_col.rgb * s, vec3(0.1, 0.85, 1.0) * s, 0.75) : mix(v_col.rgb * s, vec3(1.0, 0.8, 0.0), u_tint * 0.6);\n" +   // u_tint 2：滑過部件（青色）
     "  o = vec4(c, u_alpha);\n}";
   var progMain = null, progLine = null, progMesh = null;
   function initGL() {
@@ -2054,7 +2056,7 @@
     } else geoDirty = true;
     requestDraw();
   }
-  var AX = ["X", "Y", "Z"], selPart = -1, panelObj = null;
+  var AX = ["X", "Y", "Z"], selPart = -1, hovPart = -1, panelObj = null;   // hovPart：滑鼠停在部件清單哪一列
   function editTotalOrigin(o) {                     // 物件原點（SP3D Location，沒有就用外框中心）加整體位移
     var e = o.edit, v = e ? e.vf : null, base = null;
     if (v) base = v.origin; else { var loc = parseLocation(o.sp.Location); base = loc || o.center; }
@@ -2065,11 +2067,11 @@
   function editPanel(o) {
     var e = getEdit(o), v = e.vf, P = o.mesh ? meshParts(o) : null;
     function num(id, label, val, step, unit) { return "<tr><td>" + label + "</td><td><input type='number' id='" + id + "' value='" + fmt(val, 1) + "' step='" + step + "'> " + unit + "</td></tr>"; }
-    var h = "<h2>調整（初步）<span class='help' tabindex='0'>?<span class='tip'>Face to Face 只動本體，閥桿與致動器不變形；座標軸畫在物件原點（紅 X、綠 Y、藍 Z）。相鄰管件不會跟著動。調整只存在畫面，不會寫回檔案。</span></span></h2><table>";
+    var h = "<h2 class='edh'>調整（初步）<span class='help' tabindex='0'>?<span class='tip'>Face to Face 只動本體，閥桿與致動器不變形；座標軸畫在物件原點（紅 X、綠 Y、藍 Z）。相鄰管件不會跟著動。調整只存在畫面，不會寫回檔案。</span></span><button id='edReset' title='清除這個物件的所有調整'>全部重設</button></h2><table>";
     h += num("edFtf", "Face to Face", v.F0 * e.sF * 1000, 1, "mm");
     if (e.nps0 != null) h += num("edDia", "管徑", e.nps, 0.5, "吋（\"）");
     h += "<tr><td>整體移動 ΔX / ΔY / ΔZ</td><td><input type='number' id='edDx' value='" + fmt(e.d[0] * 1000, 1) + "' step='10'> <input type='number' id='edDy' value='" + fmt(e.d[1] * 1000, 1) + "' step='10'> <input type='number' id='edDz' value='" + fmt(e.d[2] * 1000, 1) + "' step='10'> mm</td></tr>";
-    h += "<tr><td></td><td><button id='edReset'>全部重設</button></td></tr></table>";
+    h += "</table>";
     if (P) {
       var mask = findShell(o);
       h += "<h2>部件（共 " + P.list.length + " 個，點選可單獨調整）</h2><table class='parts'>";
@@ -2078,7 +2080,7 @@
         var shell = mask && mask[p.t0], dims = p.kind === "cyl" ? "Ø" + fmt(p.diam * s[(p.axis + 1) % 3] * 1000, 0) + " × " + fmt(sz[p.axis] * 1000, 0)
           : sz.map(function (x) { return fmt(x * 1000, 0); }).join(" × ");
         var name = (shell ? "保溫殼" : (p.kind === "cyl" ? "圓柱" : "方塊"));
-        h += "<tr class='part" + (p.id === selPart ? " sel" : "") + "' data-pid='" + p.id + "'><td colspan='2'>" + (p.id + 1) + ". " + name + "　" + dims + " mm" + (partIsId(ps) ? "" : " ✎") + "</td></tr>";
+        h += "<tr class='part" + (p.id === selPart ? " sel" : "") + "' data-pid='" + p.id + "'><td colspan='2'><div class='pr'><span>" + (p.id + 1) + ". " + name + "　" + dims + " mm" + (partIsId(ps) ? "" : " ✎") + "</span>" + (p.id === selPart ? "<button id='epReset' title='清除這個部件的調整'>重設此部件</button>" : "") + "</div></td></tr>";
         if (p.id === selPart) {
           ps = partEdit(e, p.id);
           if (p.kind === "cyl") {
@@ -2090,7 +2092,6 @@
             h += num("epZ", "高（Z）", p.size[2] * ps.s[2] * 1000, 1, "mm");
           }
           h += "<tr><td>移動 ΔX / ΔY / ΔZ</td><td><input type='number' id='epDx' value='" + fmt(ps.d[0] * 1000, 1) + "' step='10'> <input type='number' id='epDy' value='" + fmt(ps.d[1] * 1000, 1) + "' step='10'> <input type='number' id='epDz' value='" + fmt(ps.d[2] * 1000, 1) + "' step='10'> mm</td></tr>";
-          h += "<tr><td></td><td><button id='epReset'>重設此部件</button></td></tr>";
         }
       });
       h += "</table>";
@@ -2110,6 +2111,11 @@
       var id = parseInt(this.getAttribute("data-pid"), 10);
       selPart = selPart === id ? -1 : id; showInfo(o); requestDraw();
     });
+    hovPart = -1;   // 面板重畫後舊的列已不存在
+    for (i = 0; i < rows.length; i++) {
+      rows[i].addEventListener("mouseenter", function () { hovPart = parseInt(this.getAttribute("data-pid"), 10); requestDraw(); });
+      rows[i].addEventListener("mouseleave", function () { hovPart = -1; requestDraw(); });
+    }
     if (selPart >= 0) {
       var p = meshParts(o).list[selPart], ps = partEdit(e, selPart);
       if (p.kind === "cyl") {
@@ -2122,7 +2128,7 @@
         bind("epZ", function (x) { if (x > 0) ps.s[2] = x / 1000 / p.size[2]; });
       }
       [["epDx", 0], ["epDy", 1], ["epDz", 2]].forEach(function (a2) { bind(a2[0], function (x) { ps.d[a2[1]] = x / 1000; }); });
-      $("epReset").addEventListener("click", function () { delete e.parts[selPart]; applyEdit(o); showInfo(o); });
+      $("epReset").addEventListener("click", function (ev) { ev.stopPropagation(); delete e.parts[selPart]; applyEdit(o); showInfo(o); });
     }
   }
 
@@ -2233,7 +2239,7 @@
     gl.uniform3f(progMesh.u.u_light, L[0], L[1], L[2]);
     gl.uniform1i(progMesh.u.u_mode, mode);
     gl.uniform1f(progMesh.u.u_shade, useShade ? 1 : 0);
-    gl.uniform1f(progMesh.u.u_tint, tint ? 1 : 0);
+    gl.uniform1f(progMesh.u.u_tint, tint === 2 ? 2 : (tint ? 1 : 0));
     gl.uniform1f(progMesh.u.u_alpha, alpha);
   }
 
@@ -2248,7 +2254,7 @@
         if (part.wvao) { gl.deleteBuffer(part.wibo); gl.deleteVertexArray(part.wvao); }
       });
     }
-    if (geo.hl) { gl.deleteBuffer(geo.hl.ibo); gl.deleteVertexArray(geo.hl.vao); }
+    ["hl", "hlHov"].forEach(function (k) { if (geo[k]) { gl.deleteBuffer(geo[k].ibo); gl.deleteVertexArray(geo[k].vao); } });
     Object.keys(geo.sets).forEach(function (n) { gl.deleteBuffer(geo.sets[n].buf); gl.deleteVertexArray(geo.sets[n].vao); });
     geo = null;
   }
@@ -2290,25 +2296,28 @@
   }
   function selIndex() { return selected ? scene.items.indexOf(selected) : -1; }
 
-  // 選取零件的高亮：只畫該零件的三角形（獨立的索引緩衝，與主緩衝共用頂點）
-  function drawPartHL(vp, b) {
+  // 部件高亮：只畫該部件的三角形（獨立的索引緩衝，與主緩衝共用頂點）。
+  // slot "hl" 是點選的部件（黃）；"hlHov" 是滑鼠停在清單上的部件（青），關閉深度測試畫在最上層，被本體擋住也看得到
+  function drawPartHL(vp, b, part, slot, onTop) {
     var o = selected;
-    if (selPart < 0 || !o || !o.mesh || o.mesh.vbase == null || !KIND_BY_ID[o.kind].on || !geo.mesh) return;
-    var key = selIndex() + ":" + selPart;
-    if (!geo.hl || geo.hl.key !== key) {
-      if (geo.hl) { gl.deleteBuffer(geo.hl.ibo); gl.deleteVertexArray(geo.hl.vao); }
+    if (part < 0 || !o || !o.mesh || o.mesh.vbase == null || !KIND_BY_ID[o.kind].on || !geo.mesh) return;
+    var key = selIndex() + ":" + part, c = geo[slot];
+    if (!c || c.key !== key) {
+      if (c) { gl.deleteBuffer(c.ibo); gl.deleteVertexArray(c.vao); }
       var P = meshParts(o), ix = o.mesh.idx, nt = ix.length / 3, arr = [], t;
-      for (t = 0; t < nt; t++) if (P.tpart[t] === selPart) arr.push(o.mesh.vbase + ix[t * 3], o.mesh.vbase + ix[t * 3 + 1], o.mesh.vbase + ix[t * 3 + 2]);
+      for (t = 0; t < nt; t++) if (P.tpart[t] === part) arr.push(o.mesh.vbase + ix[t * 3], o.mesh.vbase + ix[t * 3 + 1], o.mesh.vbase + ix[t * 3 + 2]);
       var vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, geo.mesh.vbo);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 20, 12);
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
       var ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(arr), gl.STATIC_DRAW);
-      geo.hl = { key: key, vao: vao, ibo: ibo, n: arr.length };
+      c = geo[slot] = { key: key, vao: vao, ibo: ibo, n: arr.length };
     }
-    setMesh(vp, b, 0, true, 1);
-    gl.bindVertexArray(geo.hl.vao); gl.drawElements(gl.TRIANGLES, geo.hl.n, gl.UNSIGNED_INT, 0);
+    setMesh(vp, b, 0, onTop ? 2 : true, 1);
+    if (onTop) gl.disable(gl.DEPTH_TEST);
+    gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0);
+    if (onTop) gl.enable(gl.DEPTH_TEST);
   }
   // 物件原點的座標軸（X 紅、Y 綠、Z 藍），畫在最上層；標籤用 HTML 疊在畫面上
   var gizmo = null, axLabels = null;
@@ -2379,7 +2388,7 @@
         drawMesh(MG, MG.opq, gl.TRIANGLES, false, false);
         if (si >= 0 && selPart < 0 && MG.opq.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progMesh.u.u_tint, 1); drawMesh(MG, MG.opq, gl.TRIANGLES, false, false, si); }
       }
-      if (MG) drawPartHL(vp, b);
+      if (MG) { drawPartHL(vp, b, selPart, "hl", false); if (hovPart !== selPart) drawPartHL(vp, b, hovPart, "hlHov", true); }
       gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     // 2) 線段（GenericElement 等，有寬度）
