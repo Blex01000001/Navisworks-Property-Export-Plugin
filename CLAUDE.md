@@ -19,7 +19,7 @@ Navisworks Manage 2023 外掛「匯出屬性」＋離線網頁檢視器。用於
 ## 匯出格式
 - `properties.json`：`meta`（含 `meshIndexFile/meshBinFile/meshesExported`）、`items[]`（path、displayName、boundingBox、categories…）。
 - `meshes.json`：`{format:"navis-mesh-v1", binFile, modelUnits, origin{x,y,z}, itemCount, items:[{i,o,v,t}]}`；`meshes.bin` 每物件：v×3 float32（相對 origin）＋ t×3 uint32 區域索引，小端序。物件內頂點依座標去重，三角形依 fragment 順序附加。單位公尺。
-- 檢視器載入：選 `properties.json` 即可自動找同名前綴的網格檔；也可拖放資料夾或「選擇資料夾」。
+- 檢視器載入：選 `properties.json` 即可自動找同名前綴的網格檔；也可拖放資料夾或「匯入資料夾」。檢視器名稱「Navisworks Model Review/Revise」。
 
 ## 檢視器架構（viewer/index.html）
 - 類別 `KINDS`：pipe 直管、fitting 管件、valve 閥門、cvalve 控制閥、svalve 安全閥、equipment、instrument 儀表、structure、generic、support、logical、port、volume、other。`classify()`：ShortCode 空時，安全閥（名稱 PSV/PRV/TSV/PSE＋數字，或描述含 Relief/Safety）→ 控制閥（描述含 Valve，或名稱位號以 V 結尾如 LV-）→ 儀表（描述 CTCITransmitter/Gauge/Cylinder/LGPart 或 ISA 位號）。`isValveKind()` 涵蓋 valve／cvalve／svalve。

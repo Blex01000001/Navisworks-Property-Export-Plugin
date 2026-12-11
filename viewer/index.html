@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>屬性粗略重建檢視器</title>
+<title>Navisworks Model Review/Revise</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231f2937'/%3E%3Cpath d='M32 10 52 21v22L32 54 12 43V21z' fill='%232563eb'/%3E%3Cpath d='M32 10 52 21 32 32 12 21z' fill='%2393c5fd'/%3E%3Cpath d='M32 32v22L12 43V21z' fill='%231d4ed8'/%3E%3Cpath d='M32 32 52 21v22L32 54z' fill='%233b82f6'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3C/svg%3E">
 <!--
   離線單檔：不載入任何外部資源（無 CDN、無字型、無網路請求）。
-  資料只在瀏覽器記憶體內處理，用「選擇檔案」或拖放載入 properties.json。
+  資料只在瀏覽器記憶體內處理，用「匯入檔案」或拖放載入 properties.json。
 -->
 <style>
   :root {
@@ -92,26 +92,34 @@
     body.navCollapsed { grid-template-columns: 1fr; }
     aside, aside.right { border-width: 1px 0; }
   }
+  /* 標題列：圖示＋名稱 */
+  .navHead h1 { display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 1.25; }
+  .appIcon { width: 26px; height: 26px; flex: none; }
+  .fileRow { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-top: 8px; }
+  .fileRow .btn, .fileRow button { padding: 5px 9px; white-space: nowrap; }
+  /* 畫面上方的懸浮切換按鈕 */
+  #viewBar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 5;
+             padding: 4px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line);
+             box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  #viewBar label.tbtn { font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); user-select: none; white-space: nowrap; }
+  #viewBar label.tbtn:hover { border-color: var(--accent); }
+  #viewBar label.tbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #viewBar input { display: none; }
 </style>
 </head>
 <body>
 
 <aside class="left">
-  <div class="navHead"><h1>屬性粗略重建檢視器<span class="help" tabindex="0">?<span class="tip">載入 Navisworks 外掛匯出的 properties.json，用外框與屬性畫出粗略 3D 模型。離線執行，資料不會離開這個瀏覽器分頁。</span></span></h1>
+  <div class="navHead"><h1><svg class="appIcon" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#1f2937"/><path d="M32 10 52 21v22L32 54 12 43V21z" fill="#2563eb"/><path d="M32 10 52 21 32 32 12 21z" fill="#93c5fd"/><path d="M32 32v22L12 43V21z" fill="#1d4ed8"/><path d="M32 32 52 21v22L32 54z" fill="#3b82f6"/><circle cx="32" cy="32" r="5" fill="#fbbf24"/></svg><span>Navisworks Model Review/Revise</span><span class="help" tabindex="0">?<span class="tip">載入 Navisworks 外掛匯出的 properties.json，用外框與屬性畫出粗略 3D 模型。離線執行，資料不會離開這個瀏覽器分頁。</span></span></h1>
     <button id="navToggle" title="收合側欄" aria-label="收合側欄" aria-expanded="true">«</button></div>
-  <label class="btn primary" for="file">選擇檔案（可多選）</label>
-  <button id="pickDir" style="display:none" title="自動讀取資料夾內的 properties.json、meshes.json、meshes.bin">選擇資料夾</button>
+  <div class="fileRow"><label class="btn primary" for="file" title="可多選：properties.json、meshes.json、meshes.bin">匯入檔案</label>
+  <button id="pickDir" style="display:none" title="自動讀取資料夾內的 properties.json、meshes.json、meshes.bin">匯入資料夾</button>
   <input id="file" type="file" accept=".json,.bin,application/json" multiple hidden>
-  <span class="help" tabindex="0">?<span class="tip"><b>要看真實形狀</b>：同時選 <code>名稱.properties.json</code>、<code>名稱.meshes.json</code>、<code>名稱.meshes.bin</code> 三個檔（可一起拖放），或用「選擇資料夾」／直接拖放資料夾（會自動配對最新的一組）。只選屬性檔時是用外框與屬性推測的形狀，管件可能對不齊。</span></span>
+  <span class="help" tabindex="0">?<span class="tip"><b>要看真實形狀</b>：同時選 <code>名稱.properties.json</code>、<code>名稱.meshes.json</code>、<code>名稱.meshes.bin</code> 三個檔（可一起拖放），或用「匯入資料夾」／直接拖放資料夾（會自動配對最新的一組）。只選屬性檔時是用外框與屬性推測的形狀，管件可能對不齊。</span></span></div>
   <div id="meshStat" class="hint"></div>
-  <details class="sec" id="secStats"><summary><h2>統計</h2></summary>
-  <div id="stats" class="hint">尚未載入</div>
-  </details>
   <details class="sec" id="secShow"><summary><h2>顯示</h2></summary>
   <div id="kinds"></div>
-  <div class="row"><label><input type="checkbox" id="wire"> 只畫線框</label></div>
   <div class="row"><label><input type="checkbox" id="useMesh" checked> 使用真實網格（有載入時）</label></div>
-  <div class="row"><label><input type="checkbox" id="insul" checked> 顯示保溫層（半透明）</label></div>
   <div class="row"><label><input type="checkbox" id="shade" checked> 光影</label></div>
   <div class="row"><label for="insA">保溫不透明度 <span id="insAv">0.28</span></label>
     <input type="range" id="insA" min="0.05" max="1" step="0.01" value="0.28"></div>
@@ -145,9 +153,13 @@
 
 <main>
   <canvas id="cv"></canvas>
-  <div id="drop"><div>把匯出的資料夾（或 .properties.json、.meshes.json、.meshes.bin 三個檔）拖放到這裡<br>或按左側「選擇檔案」／「選擇資料夾」<br><small>只給屬性檔也能看，但形狀是推測的，管件可能對不齊</small></div></div>
+  <div id="drop"><div>把匯出的資料夾（或 .properties.json、.meshes.json、.meshes.bin 三個檔）拖放到這裡<br>或按左側「匯入檔案」／「匯入資料夾」<br><small>只給屬性檔也能看，但形狀是推測的，管件可能對不齊</small></div></div>
   <div id="pivotX"></div>
   <div id="status"></div>
+  <div id="viewBar">
+    <label class="tbtn" title="只畫線框（切換）"><input type="checkbox" id="wire">只畫線框</label>
+    <label class="tbtn on" title="顯示半透明保溫層（切換）"><input type="checkbox" id="insul" checked>顯示保溫層</label>
+  </div>
 </main>
 <div id="tip" role="tooltip"></div>
 
@@ -2898,6 +2910,10 @@
   }
 
   document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
+  ["wire", "insul"].forEach(function (id) {          // 懸浮切換按鈕：按下時亮起
+    var cb = document.getElementById(id);
+    cb.addEventListener("change", function () { cb.parentNode.classList.toggle("on", cb.checked); });
+  });
   document.getElementById("shade").addEventListener("change", function (e) { useShade = e.target.checked; requestDraw(); });
   document.getElementById("useMesh").addEventListener("change", function (e) { useMeshes = e.target.checked; geoDirty = true; requestDraw(); });
   document.getElementById("insul").addEventListener("change", function () {
@@ -2997,17 +3013,6 @@
     document.getElementById("drop").classList.add("hidden");
     document.getElementById("reset").disabled = false;
     document.getElementById("export").disabled = false;
-    var counts = {}; scene.items.forEach(function (o) { counts[o.kind] = (counts[o.kind] || 0) + 1; });
-    var cyl = scene.items.filter(function (o) { return o.prim.type !== "box"; }).length;
-    var f = scene.pipeStat.fit;
-    document.getElementById("stats").innerHTML =
-      esc(name) + "<br>物件 " + scene.items.length + "（已擬合 " + cyl + "、外框方塊 " + (scene.items.length - cyl) + "）" +
-      "<br>直管 " + scene.pipeStat.pipes + "：斜管 " + scene.pipeStat.diagonal + "（符號不確定 " + scene.pipeStat.ambiguous + "）、擬合失敗 " + scene.pipeStat.failed +
-      "<br>管件擬合（成功／總數）：彎頭 " + f.elbow[0] + "/" + f.elbow[1] + "、三通 " + f.tee[0] + "/" + f.tee[1] +
-      "、異徑管 " + f.reducer[0] + "/" + f.reducer[1] + "（大小端判出 " + f.reducerKnown + "）、閥門 " + f.valve[0] + "/" + f.valve[1] +
-      "、法蘭／聯結器等 " + f.solid[0] + "/" + f.solid[1] + "、管支撐 " + f.support[0] + "/" + f.support[1] + "、設備（方塊中） " + f.equip[0] + "/" + f.equip[1] + "、結構型鋼 " + f.steel[0] + "/" + f.steel[1] + "、欄杆／樓梯／爬梯 " + f.struct[0] + "/" + f.struct[1] + "、GenericElement 線／點 " + f.generic[0] + "/" + f.generic[1] +
-      "<br>單位：" +
-      esc(scene.meta && scene.meta.modelUnits) + (scene.skippedNoBox ? "<br>無外框略過 " + scene.skippedNoBox : "");
     buildKindList();
     fitView();
     requestAnimationFrame(function () { requestAnimationFrame(function () { if (scene) fitView(); }); });   // 版面穩定後再縮放一次
@@ -3084,9 +3089,9 @@
     var old = /^properties\.json$/i.test(lastPropsName || "");   // 舊版固定檔名
     var idxName = meta && meta.meshIndexFile ? meta.meshIndexFile : (old || !pre ? "meshes.json" : pre + ".meshes.json");
     var binName = meta && meta.meshBinFile ? meta.meshBinFile : (old || !pre ? "meshes.bin" : pre + ".meshes.bin");
-    el.textContent = meshData ? "真實網格：" + meshData.count + " 個物件、" + meshData.tris + " 個三角形" + (meshData.bad ? "（" + meshData.bad + " 筆對不上而略過）" : "")
-      : (scene ? "⚠ 未載入網格：目前是推測的形狀，管件可能對不齊。" + (meta && meta.meshesExported === false ? "（這次匯出沒有勾選網格）" : "請連同 " + idxName + "、" + binName + " 一起選取，或用「選擇資料夾」。") : "");
-    el.style.color = meshData || !scene ? "" : "#d97706";
+    el.textContent = meshData ? (meshData.bad ? "⚠ 網格有 " + meshData.bad + " 筆對不上屬性檔而略過" : "")   // 正常載入時不顯示數量，只留警告
+      : (scene ? "⚠ 未載入網格：目前是推測的形狀，管件可能對不齊。" + (meta && meta.meshesExported === false ? "（這次匯出沒有勾選網格）" : "請連同 " + idxName + "、" + binName + " 一起選取，或用「匯入資料夾」。") : "");
+    el.style.color = (meshData && !meshData.bad) || !scene ? "" : "#d97706";
   }
   // 選資料夾：Chrome／Edge 的 File System Access API，一次讀入固定檔名的三個檔案（資料仍只在本機瀏覽器內）
   if (window.showDirectoryPicker) {
