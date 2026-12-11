@@ -27,7 +27,8 @@ Navisworks Manage 2023 外掛「匯出屬性」＋離線網頁檢視器。用於
 - 保溫半透明（`findShell`，結果存 `m.shellMask`；Insulation Thickness 為 0 一律不透明）依序嘗試：離中心線距離（`shellByRadius`，直的或 90° 彎頭殼，逐三角形判斷，本體保持不透明）→ 連通區塊（最大區塊 ≥0.9 倍外框對角線）→ 三角形順序（內管先、保溫後，區塊最大／中間邊 ≈ 外徑＋2×保溫厚度 ±4%，彎頭、長直管）→ 零件比對（`shellByParts`，閥門＋致動器）。已知辨識不出：Sweepolet、Coupling、Blind Flange、1 吋彎頭／部分小閥。「保溫不透明度」滑桿（`insAlpha`，存 localStorage）。
 - 截面（`clip`／`clipPlanes()`，存 localStorage `clipPlanes`）：近／遠截面 自動或固定距離（公尺），仿 Navisworks 剔除設定；滾輪縮放 `zoomBy` 拉近到 `zoomMinDist()` 後改成軸心往前走，可穿過物件；W/A/S/D 平移（`panKeys`／`panStep`，輸入框內不作用）。
 - 自動置中（`fitView`，離群值裁切、`#fitAll` 全部顯示）、圓周分段、線框、光影、類別開關。
-- **閥門調整面板**（`valveFrame/editXf/editPanel/wireEdit/applyEdit`）：Face to Face、管徑（吋，截面保持圓形）、整體位移；Face to Face 只動「本體零件」，閥桿／手輪／致動器剛性不動；網格拆成連通「部件」（`meshParts`），可單獨改尺寸（圓柱＝高＋直徑、方塊＝X/Y/Z）與位移，選取部件高亮；流向軸由相鄰零件投票、再用網格本體圓柱軸向判斷，管中心線取 SP3D `Location`。調整只存在畫面。選取物件時在原點畫 XYZ 座標軸（紅綠藍）。更新方式：網格只用 `bufferSubData` 改該物件的頂點區段，擬合形狀則重建。
+- **閥門調整面板**（`valveFrame/editXf/editPanel/wireEdit/applyEdit`）：Face to Face、管徑（吋，截面保持圓形）、整體位移；Face to Face 只動「本體零件」，閥桿／手輪／致動器剛性不動；網格拆成連通「部件」（`meshParts`），可單獨改尺寸（圓柱＝高＋直徑、方塊＝X/Y/Z）與位移，選取部件高亮；流向軸由相鄰零件投票、再用網格本體圓柱軸向判斷，管中心線取 SP3D `Location`。調整只存在畫面。選取物件時在原點畫 XYZ 座標軸（紅綠藍）。
+- **管件調整**（`pipeEditable/pipeSkel/teeSkel/elbowFromBox/pipeXf/pipeEditPanel`）：直管、彎頭、法蘭、盲法蘭、三通可改管徑（變徑三通另有支管徑）與位移；`o.edit.pipe=true`。依中心線（直線／圓弧／主管＋支管）徑向變換，管壁乘外徑比、保溫與法蘭外緣平移半徑差。更新方式：網格只用 `bufferSubData` 改該物件的頂點區段，擬合形狀則重建。
 
 ## 測試方式（容器內）
 - 外掛語法檢查：mono `mcs` ＋自寫 stub（無法執行 Navisworks）。
