@@ -24,7 +24,7 @@ Navisworks Manage 2023 外掛「匯出屬性」＋離線網頁檢視器。用於
 ## 檢視器架構（viewer/index.html）
 - 類別 `KINDS`：pipe 直管、fitting 管件、valve 閥門、cvalve 控制閥、svalve 安全閥、equipment、instrument 儀表、structure、generic、support、logical、port、volume、other。`classify()`：ShortCode 空時，安全閥（名稱 PSV/PRV/TSV/PSE＋數字，或描述含 Relief/Safety）→ 控制閥（描述含 Valve，或名稱位號以 V 結尾如 LV-）→ 儀表（描述 CTCITransmitter/Gauge/Cylinder/LGPart 或 ISA 位號）。`isValveKind()` 涵蓋 valve／cvalve／svalve。
 - 無網格時用外框＋屬性擬合（圓柱、彎頭、三通、異徑管、閥門複合體、支撐型鋼…）；有網格時畫真實三角形（`buildMeshGeo`，opq／shell 兩組索引緩衝、id 緩衝拾取、螢幕導數法線、雙面）。顏色來自類別（匯出沒有材質色）。
-- 保溫半透明（`findShell`，結果存 `m.shellMask`）依序嘗試：連通區塊（最大區塊 ≥0.9 倍外框對角線）→ 三角形順序（內管先、保溫後，區塊最大／中間邊 ≈ 外徑＋2×保溫厚度 ±4%，彎頭、長直管）→ 零件比對（`shellByParts`，閥門＋致動器）。已知辨識不出：Sweepolet、Coupling、Blind Flange、1 吋彎頭／部分小閥。「保溫不透明度」滑桿（`insAlpha`，存 localStorage）。
+- 保溫半透明（`findShell`，結果存 `m.shellMask`；Insulation Thickness 為 0 一律不透明）依序嘗試：離中心線距離（`shellByRadius`，直的或 90° 彎頭殼，逐三角形判斷，本體保持不透明）→ 連通區塊（最大區塊 ≥0.9 倍外框對角線）→ 三角形順序（內管先、保溫後，區塊最大／中間邊 ≈ 外徑＋2×保溫厚度 ±4%，彎頭、長直管）→ 零件比對（`shellByParts`，閥門＋致動器）。已知辨識不出：Sweepolet、Coupling、Blind Flange、1 吋彎頭／部分小閥。「保溫不透明度」滑桿（`insAlpha`，存 localStorage）。
 - 自動置中（`fitView`，離群值裁切、`#fitAll` 全部顯示）、圓周分段、線框、光影、類別開關。
 - **閥門調整面板**（`valveFrame/editXf/editPanel/wireEdit/applyEdit`）：Face to Face、管徑（吋，截面保持圓形）、整體位移；Face to Face 只動「本體零件」，閥桿／手輪／致動器剛性不動；網格拆成連通「部件」（`meshParts`），可單獨改尺寸（圓柱＝高＋直徑、方塊＝X/Y/Z）與位移，選取部件高亮；流向軸由相鄰零件投票、再用網格本體圓柱軸向判斷，管中心線取 SP3D `Location`。調整只存在畫面。選取物件時在原點畫 XYZ 座標軸（紅綠藍）。更新方式：網格只用 `bufferSubData` 改該物件的頂點區段，擬合形狀則重建。
 

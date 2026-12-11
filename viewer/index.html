@@ -53,7 +53,7 @@
   .row .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
   .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; border: 1px solid rgba(0,0,0,.25); }
   label { cursor: pointer; }
-  main { position: relative; background: var(--canvas); min-width: 0; }
+  main { position: relative; background: var(--canvas); min-width: 0; overflow: hidden; }
   canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   #drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
           text-align: center; color: var(--muted); pointer-events: none; padding: 24px; }
@@ -1835,8 +1835,58 @@
     var m = o.mesh;
     if (m.shellDone) return m.shellMask;
     m.shellDone = true;
-    m.shellMask = shellByComponents(o) || shellByOrder(o) || shellByParts(o);
+    m.shellMask = insOf(o.sp) > 0 ? (shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
     return m.shellMask;
+  }
+  // 0) 離管中心的距離：保溫殼外表面在半徑 ≈ 殼半徑處，內管／閥體／法蘭都在「殼半徑 − 保溫厚度」以內。
+  //    匯出時頂點依座標去重，保溫的內表面與管外表面會合併、端面環把內外連成一塊，所以不能只看連通區塊。
+  //    取最大的零件當保溫殼：截面兩邊相等 → 直的（軸向＝第三軸）；一邊 ≈ 殼外徑、另兩邊相等 → 90° 彎頭（圓環，中心在彎曲面四角之一）。
+  //    三角形三點都在殼內、且至少一點離中心線 ≥ 殼半徑 − 0.5×保溫厚度 → 保溫殼；其餘（含閥桿、致動器等殼外零件）不透明。
+  function shellByRadius(o) {
+    var m = o.mesh, ins = insOf(o.sp), P = meshParts(o), org = meshData.origin, sc = scene.scale, k, i;
+    if (!(ins > 0) || !P.list.length) return null;
+    var near = function (a, b, tol) { return Math.abs(a - b) <= tol * Math.max(a, b); };
+    var rad = null, Rs = 0, big = null, s, lo, hi;   // rad(v)：頂點到中心線的距離（公尺）
+    // 由大到小試每個零件（閥門的閥桿、致動器可能比保溫殼大）；第一個形狀符合圓柱殼或彎頭殼的零件當保溫殼
+    var order = P.list.slice().sort(function (x, y) { return Math.hypot(y.size[0], y.size[1], y.size[2]) - Math.hypot(x.size[0], x.size[1], x.size[2]); });
+    for (var pi = 0; pi < order.length && !rad; pi++) {
+    big = order[pi]; s = big.size; lo = big.lo; hi = big.hi;
+    {                                                // 先試 90° 彎頭（彎頭的彎曲面兩邊也相等，會被誤當成直的）：法線軸 n 的邊 = 殼外徑 D，另兩邊相等 = R + D/2
+      for (k = 0; k < 3 && !rad; k++) {
+        var b1 = (k + 1) % 3, b2 = (k + 2) % 3, D = s[k];
+        if (!near(s[b1], s[b2], 0.03) || s[b1] <= D * 0.75 || D < 2.2 * ins) continue;
+        var R = (s[b1] + s[b2]) / 2 - D / 2, zc = (lo[k] + hi[k]) / 2, best = null;
+        [[lo[b1], lo[b2]], [lo[b1], hi[b2]], [hi[b1], lo[b2]], [hi[b1], hi[b2]]].forEach(function (cn) {
+          var f = (function (n, b1, b2, R, zc) { return function (v) { return Math.hypot(Math.hypot(v[b1] - cn[0], v[b2] - cn[1]) - R, v[n] - zc); }; })(k, b1, b2, R, zc);   // 綁定目前的軸（迴圈變數之後會變）
+          var mx = 0;
+          for (i = 0; i < m.vcount; i++) if (P.vpart[i] === big.id) mx = Math.max(mx, f(vtx(i)));
+          if (!best || mx < best.mx) best = { mx: mx, f: f };
+        });
+        if (best && best.mx <= D / 2 * 1.05) { rad = best.f; Rs = D / 2; }
+      }
+    }
+    for (k = 0; k < 3 && !rad; k++) {                // 再試直的：另兩軸相等
+      var a1 = (k + 1) % 3, a2 = (k + 2) % 3;
+      if (!near(s[a1], s[a2], 0.03) || s[a1] < 2.2 * ins) continue;
+      var c1 = (lo[a1] + hi[a1]) / 2, c2 = (lo[a2] + hi[a2]) / 2;
+      Rs = (s[a1] + s[a2]) / 4;
+      rad = (function (a1, a2, c1, c2) { return function (v) { return Math.hypot(v[a1] - c1, v[a2] - c2); }; })(a1, a2, c1, c2);
+    }
+    }
+    if (!rad) return null;
+    function vtx(i) { return [(m.pos[i * 3] + org[0]) * sc, (m.pos[i * 3 + 1] + org[1]) * sc, (m.pos[i * 3 + 2] + org[2]) * sc]; }
+    var r = new Float32Array(m.vcount), inBox = new Uint8Array(m.vcount), pad = 0.02 * Rs;
+    for (i = 0; i < m.vcount; i++) {
+      var v = vtx(i); r[i] = rad(v);
+      inBox[i] = v[0] >= lo[0] - pad && v[0] <= hi[0] + pad && v[1] >= lo[1] - pad && v[1] <= hi[1] + pad && v[2] >= lo[2] - pad && v[2] <= hi[2] + pad ? 1 : 0;
+    }
+    var thr = Rs - 0.5 * ins, lim = Rs * 1.03, ix = m.idx, n = ix.length / 3, mask = new Uint8Array(n), hit = 0;
+    for (var t = 0; t < n; t++) {
+      var A = ix[t * 3], B = ix[t * 3 + 1], C = ix[t * 3 + 2];
+      if (!inBox[A] || !inBox[B] || !inBox[C] || r[A] > lim || r[B] > lim || r[C] > lim) continue;
+      if (Math.max(r[A], r[B], r[C]) >= thr) { mask[t] = 1; hit++; }
+    }
+    return hit && hit < n ? mask : null;
   }
   function shellByComponents(o) {
     var m = o.mesh;
@@ -1856,6 +1906,14 @@
     roots.forEach(function (r) { var q = box[r], d = Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]); if (d > bd) { bd = d; best = +r; } });
     var diag = Math.hypot(o.size[0], o.size[1], o.size[2]) / scene.scale;
     if (bd < diag * 0.9) return null;
+    // 最大的區塊不一定是保溫殼（例如閥體、Check Valve 本體比保溫大）：至少一個方向要 ≈ 外徑＋2×保溫厚度
+    // （直管、閥門兩個方向符合；彎頭只有垂直彎曲面的那個方向符合）
+    var npd = parseNpd(o.sp.NPD), od = npd ? npsToOdM(npd.mainIn) : null;
+    if (od) {
+      var out = (od + 2 * insOf(o.sp)) / scene.scale, q = box[best], fit = false;
+      for (k = 0; k < 3; k++) if (Math.abs(q[k + 3] - q[k] - out) <= 0.06 * out) fit = true;
+      if (!fit) return null;
+    }
     var mask = new Uint8Array(ix.length / 3);
     for (i = 0; i < mask.length; i++) mask[i] = f(ix[i * 3]) === best ? 1 : 0;
     return mask;
@@ -2352,12 +2410,27 @@
     gl.drawArrays(gl.TRIANGLES, 0, 18);
     gl.enable(gl.DEPTH_TEST); gl.bindVertexArray(null);
     axLabels.style.display = "";
+    // 標籤放在軸端點；端點跑出畫面時沿軸線退回畫面邊緣內，不讓標籤撐出捲軸
+    var cwid = cv.clientWidth, chgt = cv.clientHeight, M = 14;
+    function scr(T) {
+      var cx = vp[0] * T[0] + vp[4] * T[1] + vp[8] * T[2] + vp[12], cy = vp[1] * T[0] + vp[5] * T[1] + vp[9] * T[2] + vp[13], cw = vp[3] * T[0] + vp[7] * T[1] + vp[11] * T[2] + vp[15];
+      return cw <= 0.001 ? null : [(cx / cw + 1) / 2 * cwid, (1 - cy / cw) / 2 * chgt];
+    }
+    var so = scr(P);
     for (i = 0; i < 3; i++) {
-      var T = tips[i], cx = vp[0] * T[0] + vp[4] * T[1] + vp[8] * T[2] + vp[12], cy = vp[1] * T[0] + vp[5] * T[1] + vp[9] * T[2] + vp[13], cw = vp[3] * T[0] + vp[7] * T[1] + vp[11] * T[2] + vp[15];
-      if (cw <= 0.001) { sp[i].style.display = "none"; continue; }
+      var st = scr(tips[i]);
+      if (!st) { sp[i].style.display = "none"; continue; }
+      var x = st[0], y = st[1];
+      if (so && (x < M || x > cwid - M || y < M || y > chgt - M)) {
+        var dx = x - so[0], dy = y - so[1], t = 1;
+        if (dx < 0) t = Math.min(t, (M - so[0]) / dx); if (dx > 0) t = Math.min(t, (cwid - M - so[0]) / dx);
+        if (dy < 0) t = Math.min(t, (M - so[1]) / dy); if (dy > 0) t = Math.min(t, (chgt - M - so[1]) / dy);
+        if (t > 0) { x = so[0] + dx * t; y = so[1] + dy * t; }
+      }
+      x = Math.min(Math.max(x, 2), cwid - M); y = Math.min(Math.max(y, M), chgt - 2);
       sp[i].style.display = "";
-      sp[i].style.left = ((cx / cw + 1) / 2 * cv.clientWidth + 4) + "px";
-      sp[i].style.top = ((1 - cy / cw) / 2 * cv.clientHeight - 14) + "px";
+      sp[i].style.left = (x + 4) + "px";
+      sp[i].style.top = (y - 14) + "px";
     }
   }
 
