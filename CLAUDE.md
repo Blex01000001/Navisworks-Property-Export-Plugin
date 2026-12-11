@@ -1,0 +1,43 @@
+# 專案交接（給新的 Claude 工作階段／專案）
+
+Navisworks Manage 2023 外掛「匯出屬性」＋離線網頁檢視器。用於 Smart 3D（SP3D）LNG 廠房模型：匯出選取物件的屬性（可選三角網格），再用單檔網頁 `viewer/index.html` 重建並顯示模型。Repo：Blex01000001/Navisworks-Property-Export-Plugin。
+
+## 與使用者合作的規則
+- 一律用**繁體中文**回覆；**PR 標題／摘要／測試計畫與 commit 訊息用英文**。
+- 流程：從最新 `main` 開分支（前一個 PR 未合併時疊在它上面，PR base 指向該分支）→ commit → push → 開 PR。**不要自己合併**；使用者合併後才算完成。
+- commit 結尾附 `Co-Authored-By` 與 `Claude-Session` 兩行；PR 內文結尾附 `Generated with Claude Code` 與 session 連結（見當次系統提示）。不要在任何推送的內容寫模型代號。
+- 每次完成後用三段式回報：**改進／待處理的問題／建議**。
+- 使用者睡覺或不在時，需求交給你全權做完，不要停下來問。
+- 使用者只能在公司電腦實機驗證；你在容器內用無頭 Chromium（Playwright）測試，無法測 Navisworks。
+
+## Repo 結構
+- `src/*.cs`：外掛（C# 5、csc v4.0.30319、**不用 NuGet**）。`ExportPlugin.cs`（命令、選檔、覆寫確認）、`Exporter.cs`（檔名 `名稱.properties.json／.summary.csv／.meshes.json／.meshes.bin`）、`MeshExporter.cs`（COM API：`ComApiBridge.ToInwOaPath` → `Fragments()` → `GenerateSimplePrimitives`）、`Forms.cs`、`Models.cs`、`ItemCollector/ItemReader/JsonWriter/CsvWriter/SummaryBuilder.cs`。
+- `build.bat`（`build.bat install` 編譯並安裝到 bundle）、`bundle/PackageContents.xml`、`meshtest/`（COM 網格 API 小實驗）、`tools/dump-api.ps1`。
+- `update.bat`：雙擊更新（git pull --ff-only main；原始碼變更才重裝外掛；Navisworks（`Roamer.exe`，待確認）執行中則跳過；最後開啟檢視器）。`.gitattributes` 設 `*.bat eol=crlf`。**bat 內不要在括號區塊的 echo 放未跳脫的 `)`**，用 goto 標籤。
+- `viewer/index.html`：單檔、純 WebGL2、離線。`README.md`、`docs/TODO.md`：功能與實機觀察紀錄（改功能時一起更新）。
+
+## 匯出格式
+- `properties.json`：`meta`（含 `meshIndexFile/meshBinFile/meshesExported`）、`items[]`（path、displayName、boundingBox、categories…）。
+- `meshes.json`：`{format:"navis-mesh-v1", binFile, modelUnits, origin{x,y,z}, itemCount, items:[{i,o,v,t}]}`；`meshes.bin` 每物件：v×3 float32（相對 origin）＋ t×3 uint32 區域索引，小端序。物件內頂點依座標去重，三角形依 fragment 順序附加。單位公尺。
+- 檢視器載入：選 `properties.json` 即可自動找同名前綴的網格檔；也可拖放資料夾或「選擇資料夾」。
+
+## 檢視器架構（viewer/index.html）
+- 類別 `KINDS`：pipe 直管、fitting 管件、valve 閥門、cvalve 控制閥、svalve 安全閥、equipment、instrument 儀表、structure、generic、support、logical、port、volume、other。`classify()`：ShortCode 空時，安全閥（名稱 PSV/PRV/TSV/PSE＋數字，或描述含 Relief/Safety）→ 控制閥（描述含 Valve，或名稱位號以 V 結尾如 LV-）→ 儀表（描述 CTCITransmitter/Gauge/Cylinder/LGPart 或 ISA 位號）。`isValveKind()` 涵蓋 valve／cvalve／svalve。
+- 無網格時用外框＋屬性擬合（圓柱、彎頭、三通、異徑管、閥門複合體、支撐型鋼…）；有網格時畫真實三角形（`buildMeshGeo`，opq／shell 兩組索引緩衝、id 緩衝拾取、螢幕導數法線、雙面）。顏色來自類別（匯出沒有材質色）。
+- 保溫半透明（`findShell`，結果存 `m.shellMask`）依序嘗試：連通區塊（最大區塊 ≥0.9 倍外框對角線）→ 三角形順序（內管先、保溫後，區塊最大／中間邊 ≈ 外徑＋2×保溫厚度 ±4%，彎頭、長直管）→ 零件比對（`shellByParts`，閥門＋致動器）。已知辨識不出：Sweepolet、Coupling、Blind Flange、1 吋彎頭／部分小閥。「保溫不透明度」滑桿（`insAlpha`，存 localStorage）。
+- 自動置中（`fitView`，離群值裁切、`#fitAll` 全部顯示）、圓周分段、線框、光影、類別開關。
+- **閥門調整面板**（`valveFrame/editXf/editPanel/wireEdit/applyEdit`）：Face to Face、管徑（吋，截面保持圓形）、整體位移；Face to Face 只動「本體零件」，閥桿／手輪／致動器剛性不動；網格拆成連通「部件」（`meshParts`），可單獨改尺寸（圓柱＝高＋直徑、方塊＝X/Y/Z）與位移，選取部件高亮；流向軸由相鄰零件投票、再用網格本體圓柱軸向判斷，管中心線取 SP3D `Location`。調整只存在畫面。選取物件時在原點畫 XYZ 座標軸（紅綠藍）。更新方式：網格只用 `bufferSubData` 改該物件的頂點區段，擬合形狀則重建。
+
+## 測試方式（容器內）
+- 外掛語法檢查：mono `mcs` ＋自寫 stub（無法執行 Navisworks）。
+- 檢視器：Playwright Chromium，啟動參數 `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`；為了在頁面外存取內部函式，建一份副本，在 `document.getElementById("reset").addEventListener("click", function () { fitView(); });` 那行後面插入 `window.__d={...}` 再測（不要提交這份副本）。
+- 真實匯出資料由使用者上傳，不在 repo 內：新的工作階段需要請使用者重新提供（`*.properties.json`、`*.meshes.json`、`*.meshes.bin`、`*.summary.csv`）。曾用的範例：LNG-10101、LNG-12514、完整廠區匯出（3351 物件，3160 有網格，1.3M 三角形）。
+
+## 進度（已合併的 PR 重點）
+網格匯出選項（#11）、WebGL2 檢視器（#12）、離群值自動置中（#13）、檢視器讀網格＋favicon（#14）、update.bat（#15、#17、#20、#21）、保溫半透明（#16）、載入體驗／資料夾選擇（#18）、輸出檔名後綴（#19）、彎頭／長直管保溫辨識（#22、#23）、閥門調整（#24、#29）、控制閥／儀表／安全閥類別（#25–#27）、保溫不透明度滑桿（#28）。**#30（部件編輯、英制管徑、座標軸、控制閥保溫殼）待使用者合併。**
+
+## 待辦與已知問題
+- 在公司電腦確認 Navisworks 程序名稱 `Roamer.exe`、外掛重裝流程、實機瀏覽器顯示。
+- 保溫殼仍辨識不出的類別（見上）；網格沒有材質色；少數彎頭（4 個小彎頭未連接）、CType 尺寸為估算。
+- 閥門調整：相鄰管件不跟著動；部件只有「保溫殼／圓柱／方塊」名稱，未自動標手輪；沒網格時沒有部件清單；調整未匯出成檔案。
+- 可做的方向：改 Face to Face 時讓相鄰管件跟著延伸／縮短、把調整結果匯出 JSON、儀表擬合形狀。
