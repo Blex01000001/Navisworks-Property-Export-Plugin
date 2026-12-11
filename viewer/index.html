@@ -48,6 +48,7 @@
   button:hover, .btn:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button:disabled { opacity: .45; cursor: default; }
+  input:disabled, select:disabled { opacity: .45; cursor: not-allowed; }
   select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; margin-left: auto; }
   .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
   .row .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -123,7 +124,7 @@
       <option value="96">極高（96）</option>
     </select></div>
   </details>
-  <details class="sec" open><summary><h2>操作</h2><span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>點選物件：看屬性<br>雙擊：聚焦並設為軸心；軸心可在下方設定</span></span></summary>
+  <details class="sec" open><summary><h2>操作</h2><span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>雙擊：聚焦並設為軸心；軸心可在下方設定</span></span></summary>
   <div class="row"><label>旋轉軸心 <select id="pivot">
       <option value="fixed">固定（目前位置）</option>
       <option value="follow">點選物件時設為軸心</option>
@@ -3152,6 +3153,33 @@
     if (e.key === "Escape") hideTip();
     else if ((e.key === "Enter" || e.key === " ") && helpOf(e)) { e.preventDefault(); helpOf(e).click(); }
   });
+  // 鍵盤 W/A/S/D 平移（等同右鍵拖曳）：W 上、S 下、A 左、D 右（相機移動，畫面往反方向）；按住 Shift 加速。
+  // 游標在輸入框／下拉選單時不作用；速度隨視距，按住時每秒約平移半個畫面寬。
+  var panKeys = {}, panRaf = 0, panT = 0;
+  function panStep(now) {
+    panRaf = 0;
+    var dx = (panKeys.d ? 1 : 0) - (panKeys.a ? 1 : 0), dy = (panKeys.w ? 1 : 0) - (panKeys.s ? 1 : 0);
+    if (!scene || (!dx && !dy)) { panT = 0; return; }
+    var dt = panT ? Math.min(0.1, (now - panT) / 1000) : 1 / 60; panT = now;
+    var b = basis(), px = W * 0.5 * dt * (panKeys.shift ? 3 : 1) * cam.dist / ((H / 2) / TAN);
+    for (var i = 0; i < 3; i++) cam.target[i] += (dx * b.right[i] + dy * b.up[i]) * px;
+    requestDraw();
+    panRaf = requestAnimationFrame(panStep);
+  }
+  function typingIn(t) { return t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable); }
+  document.addEventListener("keydown", function (e) {
+    var k = (e.key || "").toLowerCase();
+    if (k === "shift") { panKeys.shift = true; return; }
+    if ("wasd".indexOf(k) < 0 || k.length !== 1 || e.ctrlKey || e.altKey || e.metaKey || typingIn(e.target)) return;
+    e.preventDefault();
+    panKeys[k] = true; panKeys.shift = e.shiftKey;
+    if (!panRaf) panRaf = requestAnimationFrame(panStep);
+  });
+  document.addEventListener("keyup", function (e) {
+    var k = (e.key || "").toLowerCase();
+    if (k === "shift") panKeys.shift = false; else delete panKeys[k];
+  });
+  window.addEventListener("blur", function () { panKeys = {}; });
   buildKindList();
   resize();
 })();
