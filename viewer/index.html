@@ -85,6 +85,8 @@
   <div class="row"><label><input type="checkbox" id="useMesh" checked> 使用真實網格（有載入時）</label></div>
   <div class="row"><label><input type="checkbox" id="insul" checked> 顯示保溫層（半透明）</label></div>
   <div class="row"><label><input type="checkbox" id="shade" checked> 光影</label></div>
+  <div class="row"><label for="insA">保溫不透明度 <span id="insAv">0.28</span></label>
+    <input type="range" id="insA" min="0.05" max="1" step="0.01" value="0.28"></div>
   <div class="row"><label for="seg">圓周分段</label>
     <select id="seg">
       <option value="12">低（12）</option>
@@ -1403,7 +1405,7 @@
     var inner = loftFaces(P0, P1, r0 - ins, r1 - ins, o, c, axisDir);
     if (!document.getElementById("insul").checked) return inner;
     var shell = loftFaces(P0, P1, r0, r1, o, c, axisDir);
-    shell.forEach(function (f) { f.alpha = 0.28; });
+    shell.forEach(function (f) { f.alpha = 0.28; f.ins = true; });
     return inner.concat(shell);
   }
 
@@ -1422,7 +1424,7 @@
         var inner = loftFaces(P0c, P1c, ri, ri, o, c);
         if (!document.getElementById("insul").checked) return inner;
         var shell = loftFaces(P0c, P1c, r, r, o, c);
-        shell.forEach(function (f) { f.alpha = 0.28; });
+        shell.forEach(function (f) { f.alpha = 0.28; f.ins = true; });
         return inner.concat(shell);
       }
       return loftI(P0c, P1c, r, r, o, c);
@@ -1519,7 +1521,7 @@
         var innerE = sweep(rOut - o.ins);
         if (!document.getElementById("insul").checked) return innerE;
         var shellE = sweep(rOut);
-        shellE.forEach(function (f) { f.alpha = 0.28; });
+        shellE.forEach(function (f) { f.alpha = 0.28; f.ins = true; });
         return innerE.concat(shellE);
       }
       return sweep(rOut);
@@ -1540,7 +1542,7 @@
       var innerB = boxFaces(ilo, ihi);
       if (!document.getElementById("insul").checked) return innerB;
       var shellB = boxFaces(lo, hi);
-      shellB.forEach(function (f) { f.alpha = 0.28; });
+      shellB.forEach(function (f) { f.alpha = 0.28; f.ins = true; });
       return innerB.concat(shellB);
     }
     return boxFaces(lo, hi);
@@ -1555,6 +1557,7 @@
   var cam = { az: -0.9, el: 0.55, dist: 100, target: [0, 0, 0] };
   var selected = null, dpr = 1, W = 0, H = 0, raf = 0;
   var wireOnly = false, useShade = true;
+  var insAlpha = 0.28;   // 保溫殼不透明度（設定裡的滑桿，0.05～1）
   var SEG = 24;   // 圓周分段數（圓柱、彎管、異徑管、三通共用）；選項可切換並重建面
   var geoDirty = true, geoScene = null, geo = null, useMeshes = true, meshData = null;   // geo：上傳到 GPU 的幾何；faces 重建後把 geoDirty 設為 true
   var TAN = Math.tan(25 * Math.PI / 180);             // 垂直視角的一半
@@ -1738,7 +1741,7 @@
         Object.keys(sets).forEach(function (s) { s0[s] = sets[s].a.length / STRIDE; });
         (useMeshes && o.mesh ? [] : o.faces).forEach(function (f) {
           nf++;
-          var alpha = f.alpha || (kd.id === "volume" ? 0.18 : 1);
+          var alpha = f.ins ? insAlpha : f.alpha || (kd.id === "volume" ? 0.18 : 1);
           var col = [kd.color[0] / 255, kd.color[1] / 255, kd.color[2] / 255, alpha];
           var pts = o.edit ? editPts(o, f.pts) : f.pts;
           if (f.line) {                                  // 線段（兩點相同時是點）
@@ -2187,7 +2190,7 @@
       drawKinds(S.trn, gl.TRIANGLES);
       if (geo.mesh) {
         setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, geo.mesh.opq, gl.TRIANGLES, false, true);
-        setMesh(vp, b, 0, false, 0.28); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false);   // 保溫殼
+        setMesh(vp, b, 0, false, insAlpha); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false);   // 保溫殼
       }
       gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.depthMask(true);
@@ -2576,6 +2579,17 @@
   document.getElementById("insul").addEventListener("change", function () {
     if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; requestDraw(); }
   });
+  var insTimer = 0;
+  function setInsAlpha(v, save) {
+    insAlpha = Math.min(1, Math.max(0.05, v));
+    document.getElementById("insAv").textContent = insAlpha.toFixed(2);
+    if (save) try { localStorage.setItem("insAlpha", String(insAlpha)); } catch (e) {}
+    requestDraw();                                   // 真實網格：uniform，立刻生效
+    clearTimeout(insTimer);                          // 擬合形狀的顏色烘在頂點裡，停手後才重建
+    insTimer = setTimeout(function () { if (scene) { geoDirty = true; requestDraw(); } }, 200);
+  }
+  document.getElementById("insA").addEventListener("input", function (e) { setInsAlpha(parseFloat(e.target.value), true); });
+  try { var sv = parseFloat(localStorage.getItem("insAlpha")); if (isFinite(sv)) { document.getElementById("insA").value = sv; insAlpha = Math.min(1, Math.max(0.05, sv)); document.getElementById("insAv").textContent = insAlpha.toFixed(2); } } catch (e) {}
   document.getElementById("seg").addEventListener("change", function (e) {
     SEG = parseInt(e.target.value, 10);
     if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; }
