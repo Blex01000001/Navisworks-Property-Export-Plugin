@@ -1846,7 +1846,7 @@
     var m = o.mesh, ins = insOf(o.sp), P = meshParts(o), org = meshData.origin, sc = scene.scale, k, i;
     if (!(ins > 0) || !P.list.length) return null;
     var near = function (a, b, tol) { return Math.abs(a - b) <= tol * Math.max(a, b); };
-    var rad = null, Rs = 0, big = null, s, lo, hi;   // rad(v)：頂點到中心線的距離（公尺）
+    var rad = null, Rs = 0, big = null, s, lo, hi, freeAx = -1;   // rad(v)：頂點到中心線的距離（公尺）；freeAx：直殼的軸向，不限範圍
     // 由大到小試每個零件（閥門的閥桿、致動器可能比保溫殼大）；第一個形狀符合圓柱殼或彎頭殼的零件當保溫殼
     var order = P.list.slice().sort(function (x, y) { return Math.hypot(y.size[0], y.size[1], y.size[2]) - Math.hypot(x.size[0], x.size[1], x.size[2]); });
     for (var pi = 0; pi < order.length && !rad; pi++) {
@@ -1871,6 +1871,7 @@
       var c1 = (lo[a1] + hi[a1]) / 2, c2 = (lo[a2] + hi[a2]) / 2;
       Rs = (s[a1] + s[a2]) / 4;
       rad = (function (a1, a2, c1, c2) { return function (v) { return Math.hypot(v[a1] - c1, v[a2] - c2); }; })(a1, a2, c1, c2);
+      freeAx = k;   // 同一支管的保溫殼可能分成好幾段（例如 962 mm＋250 mm），軸向不限於最大那段
     }
     }
     if (!rad) return null;
@@ -1878,7 +1879,8 @@
     var r = new Float32Array(m.vcount), inBox = new Uint8Array(m.vcount), pad = 0.02 * Rs;
     for (i = 0; i < m.vcount; i++) {
       var v = vtx(i); r[i] = rad(v);
-      inBox[i] = v[0] >= lo[0] - pad && v[0] <= hi[0] + pad && v[1] >= lo[1] - pad && v[1] <= hi[1] + pad && v[2] >= lo[2] - pad && v[2] <= hi[2] + pad ? 1 : 0;
+      inBox[i] = 1;
+      for (var q = 0; q < 3; q++) if (q !== freeAx && (v[q] < lo[q] - pad || v[q] > hi[q] + pad)) inBox[i] = 0;
     }
     var thr = Rs - 0.5 * ins, lim = Rs * 1.03, ix = m.idx, n = ix.length / 3, mask = new Uint8Array(n), hit = 0;
     for (var t = 0; t < n; t++) {
