@@ -1648,7 +1648,7 @@
   // 截面（仿 Navisworks「檔案選項 › 剔除 › 截面」）：auto＝依視距自動；fixed＝使用者給的距離（公尺）
   var clip = { near: "auto", nearD: 1, far: "auto", farD: 200 };
   function clipPlanes() {
-    var near = clip.near === "fixed" ? clip.nearD : Math.max(0.01, Math.min(0.05, cam.dist * 0.01));
+    var near = clip.near === "fixed" ? clip.nearD : Math.max(0.01, Math.min(1, cam.dist * 0.01));
     var far = clip.far === "fixed" ? clip.farD : cam.dist + scene.radius * 4 + 10;
     if (far <= near * 1.001) far = near * 1.001 + 0.01;
     return { near: near, far: far };
@@ -2673,18 +2673,7 @@
 
     gl.enable(gl.BLEND);
     if (!wireOnly) {
-      // 3) 半透明面（保溫殼、維修空間）：不寫深度
-      gl.depthMask(false);
-      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
-      setMain(vp, b, 0, false);
-      drawKinds(S.trn, gl.TRIANGLES);
-      if (geo.mesh) {
-        setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, geo.mesh.opq, gl.TRIANGLES, false, true);
-        setMesh(vp, b, 0, false, insAlpha); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false);   // 保溫殼
-      }
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.depthMask(true);
-      // 4) 平面（方塊、斷面）的細邊線
+      // 3) 平面（方塊、斷面）的細邊線：在半透明面之前畫，被保溫殼包住的邊線才會透過半透明面看到
       setMain(vp, b, 1, false);
       drawKinds(S.edgeFlat, gl.LINES);
     } else {
@@ -2692,11 +2681,38 @@
       drawKinds(S.edgeAll, gl.LINES);
       if (geo.mesh) { setMesh(vp, b, 1, false, 1); drawMesh(geo.mesh, geo.mesh.opq, gl.LINES, true, false); drawMesh(geo.mesh, geo.mesh.opq, gl.LINES, true, true); }
     }
-    // 5) 選取物件的黃色邊線
+    // 4) 選取物件的黃色邊線
     if (si >= 0 && S.edgeAll.item[si] && KIND_BY_ID[selected.kind].on) {
       gl.disable(gl.BLEND);
       setMain(vp, b, 1, true);
       drawKinds(S.edgeAll, gl.LINES, null, si);
+    }
+    if (!wireOnly) {
+      // 5) 半透明面（保溫殼、維修空間）。每組先只寫深度、不寫顏色，再以 LEQUAL 混色：
+      //    每個像素只疊上最前面的一層，後面的保溫殼不會因為繪製順序蓋到前面的管線上
+      //    （不透明度調到 1 時遮擋關係就和實心物件一樣）；被殼包住的不透明本體已畫好，仍可透過前層看到。
+      //    保溫殼先畫、維修空間後畫，大方塊的維修空間才不會把裡面的保溫殼擋掉。
+      var drawTrn = function (vol) {
+        setMain(vp, b, 0, false);
+        gl.bindVertexArray(S.trn.vao);
+        KINDS.forEach(function (kd) {
+          var r = kd.on && (kd.id === "volume") === vol ? S.trn.kind[kd.id] : null;
+          if (r) gl.drawArrays(gl.TRIANGLES, r[0], r[1]);
+        });
+        if (geo.mesh) {
+          if (vol) { setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, geo.mesh.opq, gl.TRIANGLES, false, true); }
+          else { setMesh(vp, b, 0, false, insAlpha); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false); }   // 保溫殼
+        }
+      };
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+      [false, true].forEach(function (vol) {
+        gl.disable(gl.BLEND); gl.colorMask(false, false, false, false); gl.depthMask(true);
+        drawTrn(vol);
+        gl.colorMask(true, true, true, true); gl.depthMask(false); gl.enable(gl.BLEND);
+        drawTrn(vol);
+      });
+      gl.depthMask(true);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     drawGizmo(vp);
     var nf = 0; KINDS.forEach(function (kd) { if (kd.on) nf += geo.kindFaces[kd.id] || 0; });
