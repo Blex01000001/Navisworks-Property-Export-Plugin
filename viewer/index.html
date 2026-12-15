@@ -1862,8 +1862,103 @@
     var m = o.mesh;
     if (m.shellDone) return m.shellMask;
     m.shellDone = true;
-    m.shellMask = insOf(o.sp) > 0 ? (shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
+    m.shellMask = insOf(o.sp) > 0 ? (shellBySkeleton(o) || shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
     return m.shellMask;
+  }
+  // 0a) 依管中心線判斷（閥門：Location＋流向軸；彎頭：擬合或外框推出的圓弧）。小口徑閥門的閥帽、彎頭本體常和保溫連成同一個零件，
+  //     外框也被閥帽撐大，只看零件形狀會把整塊（含閥帽）當成保溫殼；改用離中心線的距離逐三角形判斷。
+  //     保溫外表面半徑取「外徑/2＋0.7～1.5×保溫厚度」之間頂點最多的半徑（閥門、彎頭的保溫常比直管略粗）；
+  //     三點都在殼內、且至少一點貼近外表面（差距 ≤ max(15% 保溫厚度, 3% 殼半徑)）才算保溫，所以比管子粗的閥體也維持不透明。
+  function shellBySkeleton(o) {
+    var npd = parseNpd(o.sp.NPD), od = npd ? npsToOdM(npd.mainIn) : null, ins = insOf(o.sp), m = o.mesh, i, k;
+    if (!od || !(ins > 0) || !m) return null;
+    var dist = null, elbow = false;
+    if (isValveKind(o.kind)) {
+      if (!parseLocation(o.sp.Location)) return null;
+      var vf = valveFrame(o), A = vf.origin, f = vf.f;
+      dist = function (v) { var s2 = 0; for (var q = 0; q < 3; q++) if (q !== f) s2 += (v[q] - A[q]) * (v[q] - A[q]); return Math.sqrt(s2); };
+    } else if (o.kind === "fitting" && elbowTheta(o) != null) {
+      // 中心線取樣點：擬合或外框推出的圓弧；不行時用兩端保溫圓環（薄圓盤零件）的中心與法線，連成「接口 → 轉角 → 接口」折線
+      var sk = pipeSkel(o), g = sk && sk.arc, arcPts = [];
+      if (g) for (k = 0; k <= 24; k++) arcPts.push(elbowPoint(g, g.theta * k / 24));
+      else {
+        var Pp = meshParts(o), discs = [];
+        Pp.list.forEach(function (p) {
+          if (p.kind !== "cyl") return;
+          if (p.size[p.axis] <= 0.15 * p.diam && p.diam >= od) discs.push(p);
+        });
+        if (discs.length !== 2 || discs[0].axis === discs[1].axis) return null;
+        var D0 = discs[0].center, D1 = discs[1].center, C = [0, 0, 0];
+        for (k = 0; k < 3; k++) C[k] = k === discs[0].axis ? D1[k] : k === discs[1].axis ? D0[k] : (D0[k] + D1[k]) / 2;
+        [[D0, C], [C, D1]].forEach(function (sg) { for (k = 0; k <= 24; k++) { var f = k / 24; arcPts.push([sg[0][0] + (sg[1][0] - sg[0][0]) * f, sg[0][1] + (sg[1][1] - sg[0][1]) * f, sg[0][2] + (sg[1][2] - sg[0][2]) * f]); } });
+      }
+      // 離中心線（取樣點）最近的距離；小口徑彎頭的彎曲半徑常比保溫半徑小，保溫成了一團，不能用垂直圓弧的截面距離
+      elbow = true;
+      dist = function (v) {
+        var best = Infinity;
+        for (var q = 0; q < arcPts.length; q++) { var P0 = arcPts[q], dd = (v[0] - P0[0]) * (v[0] - P0[0]) + (v[1] - P0[1]) * (v[1] - P0[1]) + (v[2] - P0[2]) * (v[2] - P0[2]); if (dd < best) best = dd; }
+        return Math.sqrt(best);
+      };
+    }
+    if (!dist) return null;
+    var org = meshData.origin, sc = scene.scale, r = new Float32Array(m.vcount), v = [0, 0, 0];
+    for (i = 0; i < m.vcount; i++) { for (k = 0; k < 3; k++) v[k] = (m.pos[i * 3 + k] + org[k]) * sc; r[i] = dist(v); }
+    var lo = od / 2 + 0.7 * ins, hi = od / 2 + 1.5 * ins, bin = {}, best = -1, bc = 0;
+    for (i = 0; i < m.vcount; i++) if (r[i] >= lo && r[i] <= hi) { var b = Math.round(Math.log(r[i]) / 0.02); bin[b] = (bin[b] || 0) + 1; }
+    Object.keys(bin).forEach(function (b) { var c = bin[b] + (bin[+b - 1] || 0) + (bin[+b + 1] || 0); if (c > bc || (c === bc && +b > best)) { bc = c; best = +b; } });
+    if (bc < 8) return null;
+    var Rs = 0, rb = Math.exp(best * 0.02);
+    for (i = 0; i < m.vcount; i++) if (Math.abs(r[i] - rb) <= 0.04 * rb && r[i] > Rs) Rs = r[i];
+    var thr = Rs - Math.max(0.15 * ins, 0.03 * Rs), lim = Rs * 1.03, ix = m.idx, n = ix.length / 3, mask = new Uint8Array(n), hit = 0, t;
+    if (elbow) {
+      // 彎頭：只處理「管件本體是獨立零件」的情形（小口徑承插彎頭）。離圓弧都在 min(外徑, 殼半徑 − 0.25×保溫) 以內的零件是本體，
+      // 其餘零件（保溫團塊、兩端保溫圓環）整個當保溫；本體和保溫連成一塊的（大口徑對焊彎頭）交給後面的方法
+      var P = meshParts(o), Rm = Math.min(od, Rs - 0.25 * ins), pmax = P.list.map(function () { return 0; }), metal = 0;
+      for (i = 0; i < m.vcount; i++) { var pi = P.vpart[i]; if (r[i] > pmax[pi]) pmax[pi] = r[i]; }
+      for (k = 0; k < pmax.length; k++) { if (pmax[k] <= Rm) metal++; else if (pmax[k] < 0.8 * Rs) return null; }
+      if (!metal || metal === pmax.length) return null;
+      for (t = 0; t < n; t++) if (pmax[P.tpart[t]] > Rm) { mask[t] = 1; hit++; }
+      return mask;
+    }
+    for (t = 0; t < n; t++) {
+      var a = r[ix[t * 3]], bb = r[ix[t * 3 + 1]], c = r[ix[t * 3 + 2]];
+      if (a > lim || bb > lim || c > lim) continue;
+      if (Math.max(a, bb, c) >= thr) { mask[t] = 1; hit++; }
+    }
+    hit += growCoplanar(m, mask, function (t) {   // 保溫端面（圓環）有些三角形碰不到外表面，沿共面的相鄰三角形補上
+      for (var q = 0; q < 3; q++) { var rr = r[ix[t * 3 + q]]; if (rr > lim || rr < od / 2 * 0.98) return false; }
+      return true;
+    });
+    return hit && hit < n ? mask : null;
+  }
+  // 從已標為保溫的三角形出發，擴散到共邊且共面（法線夾角 ≤ 5°）、ok(t) 成立的三角形；回傳新增數
+  function growCoplanar(m, mask, ok) {
+    var ix = m.idx, p = m.pos, n = ix.length / 3, nrm = new Float32Array(n * 3), edge = {}, t, q, added = 0;
+    for (t = 0; t < n; t++) {
+      var a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, c = ix[t * 3 + 2] * 3;
+      var ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+      nrm[t * 3] = nx / l; nrm[t * 3 + 1] = ny / l; nrm[t * 3 + 2] = nz / l;
+      for (q = 0; q < 3; q++) {
+        var v0 = ix[t * 3 + q], v1 = ix[t * 3 + (q + 1) % 3], key = v0 < v1 ? v0 + "_" + v1 : v1 + "_" + v0;
+        (edge[key] || (edge[key] = [])).push(t);
+      }
+    }
+    var stack = [];
+    for (t = 0; t < n; t++) if (mask[t]) stack.push(t);
+    while (stack.length) {
+      t = stack.pop();
+      for (q = 0; q < 3; q++) {
+        var w0 = ix[t * 3 + q], w1 = ix[t * 3 + (q + 1) % 3], list = edge[w0 < w1 ? w0 + "_" + w1 : w1 + "_" + w0];
+        for (var j = 0; j < list.length; j++) {
+          var u = list[j];
+          if (mask[u]) continue;
+          if (Math.abs(nrm[t * 3] * nrm[u * 3] + nrm[t * 3 + 1] * nrm[u * 3 + 1] + nrm[t * 3 + 2] * nrm[u * 3 + 2]) < 0.996 || !ok(u)) continue;
+          mask[u] = 1; added++; stack.push(u);
+        }
+      }
+    }
+    return added;
   }
   // 0) 離管中心的距離：保溫殼外表面在半徑 ≈ 殼半徑處，內管／閥體／法蘭都在「殼半徑 − 保溫厚度」以內。
   //    匯出時頂點依座標去重，保溫的內表面與管外表面會合併、端面環把內外連成一塊，所以不能只看連通區塊。
@@ -1909,9 +2004,21 @@
       inBox[i] = 1;
       for (var q = 0; q < 3; q++) if (q !== freeAx && (v[q] < lo[q] - pad || v[q] > hi[q] + pad)) inBox[i] = 0;
     }
+    // 直殼裡另外獨立、與殼同軸且明顯較細的圓柱零件是本體（例如 28" 閥門：保溫殼 Ø1091 內的閥體 Ø925，
+    // 保溫很厚時閥體外表面會落在下面的門檻外），整個零件維持不透明
+    //（直徑 ≈ 外管外徑＋2×保溫厚度的仍是保溫，例如 16" 法蘭旁的保溫套 Ø897）
+    var body = {}, npd = parseNpd(o.sp.NPD), od = npd ? npsToOdM(npd.mainIn) : null;
+    if (freeAx >= 0 && od) P.list.forEach(function (p) {
+      if (p === big) return;
+      var b1 = (freeAx + 1) % 3, b2 = (freeAx + 2) % 3, d1 = p.size[b1], d2 = p.size[b2];
+      if (!near(d1, d2, 0.05) || (d1 + d2) / 2 >= 2 * Rs * 0.95 || near((d1 + d2) / 2, od + 2 * ins, 0.08)) return;
+      var off = Math.hypot((p.lo[b1] + p.hi[b1]) / 2 - (lo[b1] + hi[b1]) / 2, (p.lo[b2] + p.hi[b2]) / 2 - (lo[b2] + hi[b2]) / 2);
+      if (off <= 0.03 * Rs) body[p.id] = 1;
+    });
     var thr = Rs - 0.5 * ins, lim = Rs * 1.03, ix = m.idx, n = ix.length / 3, mask = new Uint8Array(n), hit = 0;
     for (var t = 0; t < n; t++) {
       var A = ix[t * 3], B = ix[t * 3 + 1], C = ix[t * 3 + 2];
+      if (body[P.tpart[t]]) continue;
       if (!inBox[A] || !inBox[B] || !inBox[C] || r[A] > lim || r[B] > lim || r[C] > lim) continue;
       if (Math.max(r[A], r[B], r[C]) >= thr) { mask[t] = 1; hit++; }
     }
@@ -2175,10 +2282,12 @@
     h += "</table>";
     if (P) {
       var mask = findShell(o);
+      var shellCnt = {};   // 部件名稱依多數三角形判斷（只看第一個三角形時，端面不透明的保溫殼會被標成圓柱）
+      if (mask) for (var st = 0; st < mask.length; st++) if (mask[st]) shellCnt[P.tpart[st]] = (shellCnt[P.tpart[st]] || 0) + 1;
       h += "<h2>部件（共 " + P.list.length + " 個，點選可單獨調整）</h2><table class='parts'>";
       P.list.forEach(function (p) {
         var ps = e.parts[p.id], s = ps ? ps.s : [1, 1, 1], sz = [p.size[0] * s[0], p.size[1] * s[1], p.size[2] * s[2]];
-        var shell = mask && mask[p.t0], dims = p.kind === "cyl" ? "Ø" + fmt(p.diam * s[(p.axis + 1) % 3] * 1000, 0) + " × " + fmt(sz[p.axis] * 1000, 0)
+        var shell = (shellCnt[p.id] || 0) * 2 >= p.tris, dims = p.kind === "cyl" ? "Ø" + fmt(p.diam * s[(p.axis + 1) % 3] * 1000, 0) + " × " + fmt(sz[p.axis] * 1000, 0)
           : sz.map(function (x) { return fmt(x * 1000, 0); }).join(" × ");
         var name = (shell ? "保溫殼" : (p.kind === "cyl" ? "圓柱" : "方塊"));
         h += "<tr class='part" + (p.id === selPart ? " sel" : "") + "' data-pid='" + p.id + "'><td colspan='2'><div class='pr'><span>" + (p.id + 1) + ". " + name + "　" + dims + " mm" + (partIsId(ps) ? "" : " ✎") + "</span>" + (p.id === selPart ? "<button id='epReset' title='清除這個部件的調整'>重設此部件</button>" : "") + "</div></td></tr>";
