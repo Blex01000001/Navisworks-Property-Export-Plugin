@@ -1862,8 +1862,105 @@
     var m = o.mesh;
     if (m.shellDone) return m.shellMask;
     m.shellDone = true;
-    m.shellMask = insOf(o.sp) > 0 ? (shellBySkeleton(o) || shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
+    m.shellMask = insOf(o.sp) > 0 ? (shellByOlet(o) || shellBySkeleton(o) || shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
+    if (insOf(o.sp) > 0) m.shellMask = teeBranchShell(o, m.shellMask);
     return m.shellMask;
+  }
+  // 三通（含變徑三通）的支管保溫：主管保溫殼由上面的方法找到，支管那段保溫圓柱（例如 18" 支管保溫 190 mm → Ø837）
+  // 常整個落在主管保溫的外框裡、又不在主管中心線的半徑範圍，所以沒被標到。匯出順序是一個個基本形狀
+  //（支管、主管、端面、支管保溫、主管保溫…），用「頂點第一次出現」切成區塊，任兩個方向 ≈ 支管或主管外徑＋2×保溫厚度
+  // 的區塊就是保溫圓柱，併入保溫殼；任兩個方向 ≈ 管外徑的區塊是本體，改回不透明。
+  function teeBranchShell(o, mask) {
+    var sp = o.sp, m = o.mesh;
+    if (!m || !/tee/i.test(sp.ShortCode || sp.CTCIShortCode || (o.src && o.src.displayName) || "")) return mask;
+    var npd = parseNpd(sp.NPD), ins = insOf(sp);
+    if (!npd || !(ins > 0)) return mask;
+    var ods = [npd.mainIn, npd.branchIn != null ? npd.branchIn : npd.mainIn].map(npsToOdM).filter(function (d) { return d > 0; });
+    if (!ods.length) return mask;
+    var outs = ods.map(function (d) { return d + 2 * ins; });
+    var ix = m.idx, n = ix.length / 3, org = meshData.origin, sc = scene.scale, t, k, hw = -1, starts = [0], out = mask ? mask.slice() : new Uint8Array(n), hit = 0;
+    for (t = 0; t < n; t++) {
+      var mn = Math.min(ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]);
+      if (t > 0 && mn > hw) starts.push(t);
+      hw = Math.max(hw, ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]);
+    }
+    starts.push(n);
+    if (starts.length < 3) return mask;
+    for (var b = 0; b + 1 < starts.length; b++) {
+      var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (var q = starts[b] * 3; q < starts[b + 1] * 3; q++) for (k = 0; k < 3; k++) { var v = (m.pos[ix[q] * 3 + k] + org[k]) * sc; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+      var fits = function (D) { var c = 0; for (var a = 0; a < 3; a++) if (Math.abs(hi[a] - lo[a] - D) <= 0.04 * D) c++; return c >= 2; };
+      if (outs.some(fits)) { for (t = starts[b]; t < starts[b + 1]; t++) if (!out[t]) { out[t] = 1; hit++; } }
+      // 管外徑的區塊是管件本體（支管口常被主管保溫殼的半徑門檻誤標成保溫）→ 維持不透明
+      else if (ods.some(fits)) { for (t = starts[b]; t < starts[b + 1]; t++) if (out[t]) { out[t] = 0; hit++; } }
+    }
+    if (!hit) return mask;
+    var all = 0; for (t = 0; t < n; t++) all += out[t];
+    return all && all < n ? out : mask;
+  }
+  // 支管座（Sweepolet、Weldolet、Sockolet…）：保溫是套在支管上的一兩段短圓柱（例如 2" 支管保溫 120 mm → Ø300 與 Ø380 兩段），
+  // 圓柱端面的中心點和支管端面共用頂點，整個物件連成一塊，外框又被一片「主管截面圓盤」撐大，前面的方法都找不到。
+  // 中心線＝經過 Location（主管中心）、沿 FlowVector 或三個座標軸之一的支管軸；離支管軸「支管外徑/2＋0.7～2×保溫厚度」之間、
+  // 許多頂點距離完全相同的半徑就是保溫圓柱，三角形最遠點貼近其中任一圓柱（或在兩者之間）就是保溫；本體（鞍座、短管）在更內側維持不透明。
+  // 主管截面圓盤（一片通過支管軸的平面）不算保溫。
+  function shellByOlet(o) {
+    var sp = o.sp, m = o.mesh;
+    if (!m || !/olet/i.test(sp.ShortCode || sp.CTCIShortCode || (o.src && o.src.displayName) || "")) return null;
+    var npd = parseNpd(sp.NPD), odB = npd ? npsToOdM(npd.branchIn != null ? npd.branchIn : npd.mainIn) : null, ins = insOf(sp), L = parseLocation(sp.Location);
+    if (!odB || !(ins > 0) || !L) return null;
+    var fv = /(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)/.exec(sp.FlowVector || ""), dirs = [];
+    if (fv) { var d = [+fv[1], +fv[2], +fv[3]], dl = Math.hypot(d[0], d[1], d[2]); if (dl > 0) dirs.push([d[0] / dl, d[1] / dl, d[2] / dl]); }
+    dirs.push([1, 0, 0], [0, 1, 0], [0, 0, 1]);   // 流向不一定是支管方向（或沒有流向）：三個軸也試，取保溫圓柱頂點最集中的方向
+    var org = meshData.origin, sc = scene.scale, nv = m.vcount, W = new Float64Array(nv * 3), i, k, t;
+    for (i = 0; i < nv; i++) for (k = 0; k < 3; k++) W[i * 3 + k] = (m.pos[i * 3 + k] + org[k]) * sc;
+    var ix = m.idx, n = ix.length / 3;
+    function dot3(Wv, i, P0, e) { return (Wv[i * 3] - P0[0]) * e[0] + (Wv[i * 3 + 1] - P0[1]) * e[1] + (Wv[i * 3 + 2] - P0[2]) * e[2]; }
+    var best = null, bestScore = 0;
+    for (var di = 0; di < dirs.length; di++) {
+      var a = dirs[di], r = new Float32Array(nv);
+      var e1 = norm(Math.abs(a[0]) < 0.9 ? cross([1, 0, 0], a) : cross([0, 1, 0], a)), e2 = cross(a, e1);
+      for (i = 0; i < nv; i++) {
+        var px = W[i * 3] - L[0], py = W[i * 3 + 1] - L[1], pz = W[i * 3 + 2] - L[2], s = px * a[0] + py * a[1] + pz * a[2];
+        r[i] = Math.hypot(px - s * a[0], py - s * a[1], pz - s * a[2]);
+      }
+      // 保溫圓柱的頂點離軸距離完全相同、且繞軸一整圈：半徑排序後，相鄰差 < 0.5 mm 的連續群組、寬度 ≤ 2 mm（Location 只到 mm）、
+      // ≥ 8 點、繞軸 12 個 30° 扇區至少佔 9 個才算一個圓柱；圓柱頂點總數當分數（軸向錯了，同高度的頂點只集中在一兩個方向）
+      var lo = odB / 2 + 0.7 * ins, hi = odB / 2 + 2 * ins, rs = [], radii = [], score = 0, g0 = 0;
+      for (i = 0; i < nv; i++) if (r[i] >= lo && r[i] <= hi) rs.push(i);
+      rs.sort(function (x, y) { return r[x] - r[y]; });
+      for (i = 1; i <= rs.length; i++) if (i === rs.length || r[rs[i]] - r[rs[i - 1]] > 0.0005) {
+        if (i - g0 >= 8 && r[rs[i - 1]] - r[rs[g0]] <= Math.max(0.002, 0.01 * r[rs[g0]])) {
+          var sec = {}, ns = 0;
+          for (var j = g0; j < i; j++) {
+            var sk = Math.floor((Math.atan2(dot3(W, rs[j], L, e2), dot3(W, rs[j], L, e1)) + Math.PI) / (Math.PI / 6)) % 12;
+            if (!sec[sk]) { sec[sk] = 1; ns++; }
+          }
+          if (ns >= 9) { radii.push(r[rs[i - 1]]); score += i - g0; }
+        }
+        g0 = i;
+      }
+      if (!radii.length || score <= bestScore) continue;
+      var Rmin = Math.min.apply(null, radii), Rmax = Math.max.apply(null, radii);
+      var thr = Rmin - Math.max(0.15 * ins, 0.03 * Rmin), lim = Rmax * 1.05, mask = new Uint8Array(n), hit = 0;
+      if (thr <= odB / 2) continue;
+      for (t = 0; t < n; t++) {
+        var A = ix[t * 3], B = ix[t * 3 + 1], C = ix[t * 3 + 2];
+        if (r[A] > lim || r[B] > lim || r[C] > lim || Math.max(r[A], r[B], r[C]) < thr) continue;
+        // 主管截面圓盤（含它的薄邊）：三角形的頂點都在通過支管軸的同一個半平面上（繞軸的方位角相同）→ 跳過
+        var az0 = null, same = true;
+        for (var q = 0; q < 3 && same; q++) {
+          var vi = ix[t * 3 + q];
+          if (r[vi] < 0.1 * Rmin) continue;
+          var ang = Math.atan2(dot3(W, vi, L, e2), dot3(W, vi, L, e1));
+          if (az0 === null) az0 = ang;
+          else if (Math.abs(Math.atan2(Math.sin(ang - az0), Math.cos(ang - az0))) > 0.02) same = false;
+        }
+        if (same) continue;
+        mask[t] = 1; hit++;
+      }
+      if (hit && hit < n) { best = mask; bestScore = score; }
+    }
+    return best;
   }
   // 0a) 依管中心線判斷（閥門：Location＋流向軸；彎頭：擬合或外框推出的圓弧）。小口徑閥門的閥帽、彎頭本體常和保溫連成同一個零件，
   //     外框也被閥帽撐大，只看零件形狀會把整塊（含閥帽）當成保溫殼；改用離中心線的距離逐三角形判斷。
