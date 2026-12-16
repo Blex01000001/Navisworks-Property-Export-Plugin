@@ -60,6 +60,13 @@
   #drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
           text-align: center; color: var(--muted); pointer-events: none; padding: 24px; }
   #drop.hidden { display: none; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); z-index: 5; }
+  #loading.hidden { display: none; }
+  #loading .box { width: min(360px, 80%); padding: 14px 16px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  #loadMsg { font-size: 13px; margin-bottom: 8px; }
+  #loadBar { height: 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+  #loadBar div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  #loadSub { font-size: 12px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
   #pivotX { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; pointer-events: none; display: none;
     background: linear-gradient(#e53935,#e53935) center/100% 2px no-repeat, linear-gradient(#e53935,#e53935) center/2px 100% no-repeat; }
   #status { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
@@ -157,6 +164,7 @@
   <canvas id="cv"></canvas>
   <div id="drop"><div>把匯出的資料夾（或 .properties.json、.meshes.json、.meshes.bin 三個檔）拖放到這裡<br>或按左側「匯入檔案」／「匯入資料夾」<br><small>只給屬性檔也能看，但形狀是推測的，管件可能對不齊</small></div></div>
   <div id="pivotX"></div>
+  <div id="loading" class="hidden"><div class="box"><div id="loadMsg">載入中…</div><div id="loadBar"><div></div></div><div id="loadSub"></div></div></div>
   <div id="status"></div>
   <div id="viewBar">
     <label class="tbtn" title="只畫線框（切換）"><input type="checkbox" id="wire">只畫線框</label>
@@ -1648,7 +1656,7 @@
   // 截面（仿 Navisworks「檔案選項 › 剔除 › 截面」）：auto＝依視距自動；fixed＝使用者給的距離（公尺）
   var clip = { near: "auto", nearD: 1, far: "auto", farD: 200 };
   function clipPlanes() {
-    var near = clip.near === "fixed" ? clip.nearD : Math.max(0.01, Math.min(0.05, cam.dist * 0.01));
+    var near = clip.near === "fixed" ? clip.nearD : Math.max(0.01, Math.min(1, cam.dist * 0.01));
     var far = clip.far === "fixed" ? clip.farD : cam.dist + scene.radius * 4 + 10;
     if (far <= near * 1.001) far = near * 1.001 + 0.01;
     return { near: near, far: far };
@@ -1862,8 +1870,261 @@
     var m = o.mesh;
     if (m.shellDone) return m.shellMask;
     m.shellDone = true;
-    m.shellMask = insOf(o.sp) > 0 ? (shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
+    m.shellMask = insOf(o.sp) > 0 ? (shellByOlet(o) || shellBySkeleton(o) || shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
+    if (insOf(o.sp) > 0) m.shellMask = insDiscShell(o, teeBranchShell(o, m.shellMask));
     return m.shellMask;
+  }
+  // 保溫端面圓片：管件端面上常有一片極薄的實心圓片，直徑 ≈ 相接管外徑＋2×保溫厚度（例如 1" 法蘭 Flange-15982 端面 Ø233 =
+  // 33.4＋2×100 mm），是相鄰直管保溫在接口處的截面。它比管件本體的保溫殼細、又和殼端面共用中心點，前面的方法標不到。
+  // 以「共邊、共面（法線夾角 ≤ 5°）」把三角形分成平面片，厚度 ≈ 0、兩邊 ≈ 外徑＋2×保溫（±1%；28" 法蘭盤 Ø1105 和保溫 Ø1091 只差 1.3%）、且正反兩面相距 ≤ 2 mm 的薄片標成保溫；
+  // 再把三點都落在這些圓片頂點上的三角形（圓片薄邊）一起標上。
+  function insDiscShell(o, mask) {
+    var m = o.mesh, sp = o.sp, npd = parseNpd(sp.NPD), ins = insOf(sp);
+    if (!m || !npd || !(ins > 0)) return mask;
+    var outs = [npd.mainIn, npd.branchIn].map(npsToOdM).filter(function (d) { return d > 0; }).map(function (d) { return d + 2 * ins; });
+    if (!outs.length) return mask;
+    var ix = m.idx, p = m.pos, n = ix.length / 3, org = meshData.origin, sc = scene.scale, nrm = new Float32Array(n * 3), edge = {}, t, q, k;
+    for (t = 0; t < n; t++) {
+      var a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, c = ix[t * 3 + 2] * 3;
+      var ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+      nrm[t * 3] = nx / l; nrm[t * 3 + 1] = ny / l; nrm[t * 3 + 2] = nz / l;
+      for (q = 0; q < 3; q++) {
+        var v0 = ix[t * 3 + q], v1 = ix[t * 3 + (q + 1) % 3], key = v0 < v1 ? v0 + "_" + v1 : v1 + "_" + v0;
+        (edge[key] || (edge[key] = [])).push(t);
+      }
+    }
+    var seen = new Uint8Array(n), out = null, discV = {}, hit = 0, cands = [];
+    for (var t0 = 0; t0 < n; t0++) {
+      if (seen[t0]) continue;
+      var patch = [t0], stack = [t0];
+      seen[t0] = 1;
+      while (stack.length) {
+        t = stack.pop();
+        for (q = 0; q < 3; q++) {
+          var w0 = ix[t * 3 + q], w1 = ix[t * 3 + (q + 1) % 3], list = edge[w0 < w1 ? w0 + "_" + w1 : w1 + "_" + w0];
+          for (var j = 0; j < list.length; j++) {
+            var u = list[j];
+            if (seen[u] || Math.abs(nrm[t * 3] * nrm[u * 3] + nrm[t * 3 + 1] * nrm[u * 3 + 1] + nrm[t * 3 + 2] * nrm[u * 3 + 2]) < 0.996) continue;
+            seen[u] = 1; patch.push(u); stack.push(u);
+          }
+        }
+      }
+      if (patch.length < 6) continue;
+      var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      patch.forEach(function (tt) { for (var qq = 0; qq < 3; qq++) for (var kk = 0; kk < 3; kk++) { var v = (p[ix[tt * 3 + qq] * 3 + kk] + org[kk]) * sc; if (v < lo[kk]) lo[kk] = v; if (v > hi[kk]) hi[kk] = v; } });
+      var dims = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].sort(function (x, y) { return x - y; });
+      var ok = outs.some(function (D) { return dims[0] <= 0.01 * D && Math.abs(dims[1] - D) <= 0.01 * D && Math.abs(dims[2] - D) <= 0.01 * D; });
+      if (!ok) continue;
+      var pn = [nrm[t0 * 3], nrm[t0 * 3 + 1], nrm[t0 * 3 + 2]], pc = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+      cands.push({ tris: patch, n: pn, c: pc });
+    }
+    // 只收「薄片」：另一面（平行、相距 ≤ 2 mm、中心重合）也在候選裡。直徑剛好相近的法蘭盤正面（背面在 10 公分外）不算
+    cands.forEach(function (A) {
+      var twin = cands.some(function (B) {
+        if (B === A || Math.abs(A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2]) < 0.99) return false;
+        var dx = B.c[0] - A.c[0], dy = B.c[1] - A.c[1], dz = B.c[2] - A.c[2];
+        return Math.abs(dx * A.n[0] + dy * A.n[1] + dz * A.n[2]) <= 0.002 && Math.hypot(dx, dy, dz) <= 0.004;
+      });
+      if (!twin) return;
+      if (!out) out = mask ? mask.slice() : new Uint8Array(n);
+      A.tris.forEach(function (tt) { if (!out[tt]) { out[tt] = 1; hit++; } for (var qq = 0; qq < 3; qq++) discV[ix[tt * 3 + qq]] = 1; });
+    });
+    if (!out) return mask;
+    for (t = 0; t < n; t++) if (!out[t] && discV[ix[t * 3]] && discV[ix[t * 3 + 1]] && discV[ix[t * 3 + 2]]) { out[t] = 1; hit++; }
+    var all = 0; for (t = 0; t < n; t++) all += out[t];
+    return hit && all < n ? out : mask;
+  }
+  // 三通（含變徑三通）的支管保溫：主管保溫殼由上面的方法找到，支管那段保溫圓柱（例如 18" 支管保溫 190 mm → Ø837）
+  // 常整個落在主管保溫的外框裡、又不在主管中心線的半徑範圍，所以沒被標到。匯出順序是一個個基本形狀
+  //（支管、主管、端面、支管保溫、主管保溫…），用「頂點第一次出現」切成區塊，任兩個方向 ≈ 支管或主管外徑＋2×保溫厚度
+  // 的區塊就是保溫圓柱，併入保溫殼；任兩個方向 ≈ 管外徑的區塊是本體，改回不透明。
+  function teeBranchShell(o, mask) {
+    var sp = o.sp, m = o.mesh;
+    if (!m || !/tee/i.test(sp.ShortCode || sp.CTCIShortCode || (o.src && o.src.displayName) || "")) return mask;
+    var npd = parseNpd(sp.NPD), ins = insOf(sp);
+    if (!npd || !(ins > 0)) return mask;
+    var ods = [npd.mainIn, npd.branchIn != null ? npd.branchIn : npd.mainIn].map(npsToOdM).filter(function (d) { return d > 0; });
+    if (!ods.length) return mask;
+    var outs = ods.map(function (d) { return d + 2 * ins; });
+    var ix = m.idx, n = ix.length / 3, org = meshData.origin, sc = scene.scale, t, k, hw = -1, starts = [0], out = mask ? mask.slice() : new Uint8Array(n), hit = 0;
+    for (t = 0; t < n; t++) {
+      var mn = Math.min(ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]);
+      if (t > 0 && mn > hw) starts.push(t);
+      hw = Math.max(hw, ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]);
+    }
+    starts.push(n);
+    if (starts.length < 3) return mask;
+    for (var b = 0; b + 1 < starts.length; b++) {
+      var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (var q = starts[b] * 3; q < starts[b + 1] * 3; q++) for (k = 0; k < 3; k++) { var v = (m.pos[ix[q] * 3 + k] + org[k]) * sc; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+      var fits = function (D) { var c = 0; for (var a = 0; a < 3; a++) if (Math.abs(hi[a] - lo[a] - D) <= 0.04 * D) c++; return c >= 2; };
+      if (outs.some(fits)) { for (t = starts[b]; t < starts[b + 1]; t++) if (!out[t]) { out[t] = 1; hit++; } }
+      // 管外徑的區塊是管件本體（支管口常被主管保溫殼的半徑門檻誤標成保溫）→ 維持不透明
+      else if (ods.some(fits)) { for (t = starts[b]; t < starts[b + 1]; t++) if (out[t]) { out[t] = 0; hit++; } }
+    }
+    if (!hit) return mask;
+    var all = 0; for (t = 0; t < n; t++) all += out[t];
+    return all && all < n ? out : mask;
+  }
+  // 支管座（Sweepolet、Weldolet、Sockolet…）：保溫是套在支管上的一兩段短圓柱（例如 2" 支管保溫 120 mm → Ø300 與 Ø380 兩段），
+  // 圓柱端面的中心點和支管端面共用頂點，整個物件連成一塊，外框又被一片「主管截面圓盤」撐大，前面的方法都找不到。
+  // 中心線＝經過 Location（主管中心）、沿 FlowVector 或三個座標軸之一的支管軸；離支管軸「支管外徑/2＋0.7～2×保溫厚度」之間、
+  // 許多頂點距離完全相同的半徑就是保溫圓柱，三角形最遠點貼近其中任一圓柱（或在兩者之間）就是保溫；本體（鞍座、短管）在更內側維持不透明。
+  // 主管截面圓盤（一片通過支管軸的平面）不算保溫。
+  function shellByOlet(o) {
+    var sp = o.sp, m = o.mesh;
+    if (!m || !/olet/i.test(sp.ShortCode || sp.CTCIShortCode || (o.src && o.src.displayName) || "")) return null;
+    var npd = parseNpd(sp.NPD), odB = npd ? npsToOdM(npd.branchIn != null ? npd.branchIn : npd.mainIn) : null, ins = insOf(sp), L = parseLocation(sp.Location);
+    if (!odB || !(ins > 0) || !L) return null;
+    var fv = /(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)/.exec(sp.FlowVector || ""), dirs = [];
+    if (fv) { var d = [+fv[1], +fv[2], +fv[3]], dl = Math.hypot(d[0], d[1], d[2]); if (dl > 0) dirs.push([d[0] / dl, d[1] / dl, d[2] / dl]); }
+    dirs.push([1, 0, 0], [0, 1, 0], [0, 0, 1]);   // 流向不一定是支管方向（或沒有流向）：三個軸也試，取保溫圓柱頂點最集中的方向
+    var org = meshData.origin, sc = scene.scale, nv = m.vcount, W = new Float64Array(nv * 3), i, k, t;
+    for (i = 0; i < nv; i++) for (k = 0; k < 3; k++) W[i * 3 + k] = (m.pos[i * 3 + k] + org[k]) * sc;
+    var ix = m.idx, n = ix.length / 3;
+    function dot3(Wv, i, P0, e) { return (Wv[i * 3] - P0[0]) * e[0] + (Wv[i * 3 + 1] - P0[1]) * e[1] + (Wv[i * 3 + 2] - P0[2]) * e[2]; }
+    var best = null, bestScore = 0;
+    for (var di = 0; di < dirs.length; di++) {
+      var a = dirs[di], r = new Float32Array(nv);
+      var e1 = norm(Math.abs(a[0]) < 0.9 ? cross([1, 0, 0], a) : cross([0, 1, 0], a)), e2 = cross(a, e1);
+      for (i = 0; i < nv; i++) {
+        var px = W[i * 3] - L[0], py = W[i * 3 + 1] - L[1], pz = W[i * 3 + 2] - L[2], s = px * a[0] + py * a[1] + pz * a[2];
+        r[i] = Math.hypot(px - s * a[0], py - s * a[1], pz - s * a[2]);
+      }
+      // 保溫圓柱的頂點離軸距離完全相同、且繞軸一整圈：半徑排序後，相鄰差 < 0.5 mm 的連續群組、寬度 ≤ 2 mm（Location 只到 mm）、
+      // ≥ 8 點、繞軸 12 個 30° 扇區至少佔 9 個才算一個圓柱；圓柱頂點總數當分數（軸向錯了，同高度的頂點只集中在一兩個方向）
+      var lo = odB / 2 + 0.7 * ins, hi = odB / 2 + 2 * ins, rs = [], radii = [], score = 0, g0 = 0;
+      for (i = 0; i < nv; i++) if (r[i] >= lo && r[i] <= hi) rs.push(i);
+      rs.sort(function (x, y) { return r[x] - r[y]; });
+      for (i = 1; i <= rs.length; i++) if (i === rs.length || r[rs[i]] - r[rs[i - 1]] > 0.0005) {
+        if (i - g0 >= 8 && r[rs[i - 1]] - r[rs[g0]] <= Math.max(0.002, 0.01 * r[rs[g0]])) {
+          var sec = {}, ns = 0;
+          for (var j = g0; j < i; j++) {
+            var sk = Math.floor((Math.atan2(dot3(W, rs[j], L, e2), dot3(W, rs[j], L, e1)) + Math.PI) / (Math.PI / 6)) % 12;
+            if (!sec[sk]) { sec[sk] = 1; ns++; }
+          }
+          if (ns >= 9) { radii.push(r[rs[i - 1]]); score += i - g0; }
+        }
+        g0 = i;
+      }
+      if (!radii.length || score <= bestScore) continue;
+      var Rmin = Math.min.apply(null, radii), Rmax = Math.max.apply(null, radii);
+      var thr = Rmin - Math.max(0.15 * ins, 0.03 * Rmin), lim = Rmax * 1.05, mask = new Uint8Array(n), hit = 0;
+      if (thr <= odB / 2) continue;
+      for (t = 0; t < n; t++) {
+        var A = ix[t * 3], B = ix[t * 3 + 1], C = ix[t * 3 + 2];
+        if (r[A] > lim || r[B] > lim || r[C] > lim || Math.max(r[A], r[B], r[C]) < thr) continue;
+        // 主管截面圓盤（含它的薄邊）：三角形的頂點都在通過支管軸的同一個半平面上（繞軸的方位角相同）→ 跳過
+        var az0 = null, same = true;
+        for (var q = 0; q < 3 && same; q++) {
+          var vi = ix[t * 3 + q];
+          if (r[vi] < 0.1 * Rmin) continue;
+          var ang = Math.atan2(dot3(W, vi, L, e2), dot3(W, vi, L, e1));
+          if (az0 === null) az0 = ang;
+          else if (Math.abs(Math.atan2(Math.sin(ang - az0), Math.cos(ang - az0))) > 0.02) same = false;
+        }
+        if (same) continue;
+        mask[t] = 1; hit++;
+      }
+      if (hit && hit < n) { best = mask; bestScore = score; }
+    }
+    return best;
+  }
+  // 0a) 依管中心線判斷（閥門：Location＋流向軸；彎頭：擬合或外框推出的圓弧）。小口徑閥門的閥帽、彎頭本體常和保溫連成同一個零件，
+  //     外框也被閥帽撐大，只看零件形狀會把整塊（含閥帽）當成保溫殼；改用離中心線的距離逐三角形判斷。
+  //     保溫外表面半徑取「外徑/2＋0.7～1.5×保溫厚度」之間頂點最多的半徑（閥門、彎頭的保溫常比直管略粗）；
+  //     三點都在殼內、且至少一點貼近外表面（差距 ≤ max(15% 保溫厚度, 3% 殼半徑)）才算保溫，所以比管子粗的閥體也維持不透明。
+  function shellBySkeleton(o) {
+    var npd = parseNpd(o.sp.NPD), od = npd ? npsToOdM(npd.mainIn) : null, ins = insOf(o.sp), m = o.mesh, i, k;
+    if (!od || !(ins > 0) || !m) return null;
+    var dist = null, elbow = false;
+    if (isValveKind(o.kind)) {
+      if (!parseLocation(o.sp.Location)) return null;
+      var vf = valveFrame(o), A = vf.origin, f = vf.f;
+      dist = function (v) { var s2 = 0; for (var q = 0; q < 3; q++) if (q !== f) s2 += (v[q] - A[q]) * (v[q] - A[q]); return Math.sqrt(s2); };
+    } else if (o.kind === "fitting" && elbowTheta(o) != null) {
+      // 中心線取樣點：擬合或外框推出的圓弧；不行時用兩端保溫圓環（薄圓盤零件）的中心與法線，連成「接口 → 轉角 → 接口」折線
+      var sk = pipeSkel(o), g = sk && sk.arc, arcPts = [];
+      if (g) for (k = 0; k <= 24; k++) arcPts.push(elbowPoint(g, g.theta * k / 24));
+      else {
+        var Pp = meshParts(o), discs = [];
+        Pp.list.forEach(function (p) {
+          if (p.kind !== "cyl") return;
+          if (p.size[p.axis] <= 0.15 * p.diam && p.diam >= od) discs.push(p);
+        });
+        if (discs.length !== 2 || discs[0].axis === discs[1].axis) return null;
+        var D0 = discs[0].center, D1 = discs[1].center, C = [0, 0, 0];
+        for (k = 0; k < 3; k++) C[k] = k === discs[0].axis ? D1[k] : k === discs[1].axis ? D0[k] : (D0[k] + D1[k]) / 2;
+        [[D0, C], [C, D1]].forEach(function (sg) { for (k = 0; k <= 24; k++) { var f = k / 24; arcPts.push([sg[0][0] + (sg[1][0] - sg[0][0]) * f, sg[0][1] + (sg[1][1] - sg[0][1]) * f, sg[0][2] + (sg[1][2] - sg[0][2]) * f]); } });
+      }
+      // 離中心線（取樣點）最近的距離；小口徑彎頭的彎曲半徑常比保溫半徑小，保溫成了一團，不能用垂直圓弧的截面距離
+      elbow = true;
+      dist = function (v) {
+        var best = Infinity;
+        for (var q = 0; q < arcPts.length; q++) { var P0 = arcPts[q], dd = (v[0] - P0[0]) * (v[0] - P0[0]) + (v[1] - P0[1]) * (v[1] - P0[1]) + (v[2] - P0[2]) * (v[2] - P0[2]); if (dd < best) best = dd; }
+        return Math.sqrt(best);
+      };
+    }
+    if (!dist) return null;
+    var org = meshData.origin, sc = scene.scale, r = new Float32Array(m.vcount), v = [0, 0, 0];
+    for (i = 0; i < m.vcount; i++) { for (k = 0; k < 3; k++) v[k] = (m.pos[i * 3 + k] + org[k]) * sc; r[i] = dist(v); }
+    var lo = od / 2 + 0.7 * ins, hi = od / 2 + 1.5 * ins, bin = {}, best = -1, bc = 0;
+    for (i = 0; i < m.vcount; i++) if (r[i] >= lo && r[i] <= hi) { var b = Math.round(Math.log(r[i]) / 0.02); bin[b] = (bin[b] || 0) + 1; }
+    Object.keys(bin).forEach(function (b) { var c = bin[b] + (bin[+b - 1] || 0) + (bin[+b + 1] || 0); if (c > bc || (c === bc && +b > best)) { bc = c; best = +b; } });
+    if (bc < 8) return null;
+    var Rs = 0, rb = Math.exp(best * 0.02);
+    for (i = 0; i < m.vcount; i++) if (Math.abs(r[i] - rb) <= 0.04 * rb && r[i] > Rs) Rs = r[i];
+    var thr = Rs - Math.max(0.15 * ins, 0.03 * Rs), lim = Rs * 1.03, ix = m.idx, n = ix.length / 3, mask = new Uint8Array(n), hit = 0, t;
+    if (elbow) {
+      // 彎頭：只處理「管件本體是獨立零件」的情形（小口徑承插彎頭）。離圓弧都在 min(外徑, 殼半徑 − 0.25×保溫) 以內的零件是本體，
+      // 其餘零件（保溫團塊、兩端保溫圓環）整個當保溫；本體和保溫連成一塊的（大口徑對焊彎頭）交給後面的方法
+      var P = meshParts(o), Rm = Math.min(od, Rs - 0.25 * ins), pmax = P.list.map(function () { return 0; }), metal = 0;
+      for (i = 0; i < m.vcount; i++) { var pi = P.vpart[i]; if (r[i] > pmax[pi]) pmax[pi] = r[i]; }
+      for (k = 0; k < pmax.length; k++) { if (pmax[k] <= Rm) metal++; else if (pmax[k] < 0.8 * Rs) return null; }
+      if (!metal || metal === pmax.length) return null;
+      for (t = 0; t < n; t++) if (pmax[P.tpart[t]] > Rm) { mask[t] = 1; hit++; }
+      return mask;
+    }
+    for (t = 0; t < n; t++) {
+      var a = r[ix[t * 3]], bb = r[ix[t * 3 + 1]], c = r[ix[t * 3 + 2]];
+      if (a > lim || bb > lim || c > lim) continue;
+      if (Math.max(a, bb, c) >= thr) { mask[t] = 1; hit++; }
+    }
+    hit += growCoplanar(m, mask, function (t) {   // 保溫端面（圓環）有些三角形碰不到外表面，沿共面的相鄰三角形補上
+      for (var q = 0; q < 3; q++) { var rr = r[ix[t * 3 + q]]; if (rr > lim || rr < od / 2 * 0.98) return false; }
+      return true;
+    });
+    return hit && hit < n ? mask : null;
+  }
+  // 從已標為保溫的三角形出發，擴散到共邊且共面（法線夾角 ≤ 5°）、ok(t) 成立的三角形；回傳新增數
+  function growCoplanar(m, mask, ok) {
+    var ix = m.idx, p = m.pos, n = ix.length / 3, nrm = new Float32Array(n * 3), edge = {}, t, q, added = 0;
+    for (t = 0; t < n; t++) {
+      var a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, c = ix[t * 3 + 2] * 3;
+      var ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+      nrm[t * 3] = nx / l; nrm[t * 3 + 1] = ny / l; nrm[t * 3 + 2] = nz / l;
+      for (q = 0; q < 3; q++) {
+        var v0 = ix[t * 3 + q], v1 = ix[t * 3 + (q + 1) % 3], key = v0 < v1 ? v0 + "_" + v1 : v1 + "_" + v0;
+        (edge[key] || (edge[key] = [])).push(t);
+      }
+    }
+    var stack = [];
+    for (t = 0; t < n; t++) if (mask[t]) stack.push(t);
+    while (stack.length) {
+      t = stack.pop();
+      for (q = 0; q < 3; q++) {
+        var w0 = ix[t * 3 + q], w1 = ix[t * 3 + (q + 1) % 3], list = edge[w0 < w1 ? w0 + "_" + w1 : w1 + "_" + w0];
+        for (var j = 0; j < list.length; j++) {
+          var u = list[j];
+          if (mask[u]) continue;
+          if (Math.abs(nrm[t * 3] * nrm[u * 3] + nrm[t * 3 + 1] * nrm[u * 3 + 1] + nrm[t * 3 + 2] * nrm[u * 3 + 2]) < 0.996 || !ok(u)) continue;
+          mask[u] = 1; added++; stack.push(u);
+        }
+      }
+    }
+    return added;
   }
   // 0) 離管中心的距離：保溫殼外表面在半徑 ≈ 殼半徑處，內管／閥體／法蘭都在「殼半徑 − 保溫厚度」以內。
   //    匯出時頂點依座標去重，保溫的內表面與管外表面會合併、端面環把內外連成一塊，所以不能只看連通區塊。
@@ -1909,9 +2170,21 @@
       inBox[i] = 1;
       for (var q = 0; q < 3; q++) if (q !== freeAx && (v[q] < lo[q] - pad || v[q] > hi[q] + pad)) inBox[i] = 0;
     }
+    // 直殼裡另外獨立、與殼同軸且明顯較細的圓柱零件是本體（例如 28" 閥門：保溫殼 Ø1091 內的閥體 Ø925，
+    // 保溫很厚時閥體外表面會落在下面的門檻外），整個零件維持不透明
+    //（直徑 ≈ 外管外徑＋2×保溫厚度的仍是保溫，例如 16" 法蘭旁的保溫套 Ø897）
+    var body = {}, npd = parseNpd(o.sp.NPD), od = npd ? npsToOdM(npd.mainIn) : null;
+    if (freeAx >= 0 && od) P.list.forEach(function (p) {
+      if (p === big) return;
+      var b1 = (freeAx + 1) % 3, b2 = (freeAx + 2) % 3, d1 = p.size[b1], d2 = p.size[b2];
+      if (!near(d1, d2, 0.05) || (d1 + d2) / 2 >= 2 * Rs * 0.95 || near((d1 + d2) / 2, od + 2 * ins, 0.08)) return;
+      var off = Math.hypot((p.lo[b1] + p.hi[b1]) / 2 - (lo[b1] + hi[b1]) / 2, (p.lo[b2] + p.hi[b2]) / 2 - (lo[b2] + hi[b2]) / 2);
+      if (off <= 0.03 * Rs) body[p.id] = 1;
+    });
     var thr = Rs - 0.5 * ins, lim = Rs * 1.03, ix = m.idx, n = ix.length / 3, mask = new Uint8Array(n), hit = 0;
     for (var t = 0; t < n; t++) {
       var A = ix[t * 3], B = ix[t * 3 + 1], C = ix[t * 3 + 2];
+      if (body[P.tpart[t]]) continue;
       if (!inBox[A] || !inBox[B] || !inBox[C] || r[A] > lim || r[B] > lim || r[C] > lim) continue;
       if (Math.max(r[A], r[B], r[C]) >= thr) { mask[t] = 1; hit++; }
     }
@@ -2070,14 +2343,64 @@
     vf.F0 = o.size[f]; vf.cf = o.center[f];
     if (P) {
       var lo = Infinity, hi = -Infinity;
+      // 套焊等小閥門：承插端、管段、保溫環常和閥帽延伸段／保溫錐連成同一個零件 → 「混合零件」逐頂點處理：
+      //   靠近管中心線的頂點（權重 1）跟著 Face to Face 拉長，遠處（閥帽、手輪方向）不動，中間漸變避免撕裂。
+      P.list.forEach(function (p) { p.nIn = 0; p.nOut = 0; p.inLo = Infinity; p.inHi = -Infinity; p.mixed = false; });
+      if (hasStem) {
+        var org = meshData.origin, sc = scene.scale, w = [0, 0, 0];
+        for (i = 0; i < m.vcount; i++) {
+          var pp = P.list[P.vpart[i]];
+          if (!pp) continue;
+          for (k = 0; k < 3; k++) w[k] = (m.pos[i * 3 + k] + org[k]) * sc;
+          var wt = bodyW(vf, w);
+          if (wt >= 1) { pp.nIn++; if (w[f] < pp.inLo) pp.inLo = w[f]; if (w[f] > pp.inHi) pp.inHi = w[f]; }
+          else if (wt <= 0) pp.nOut++;
+        }
+      }
       P.list.forEach(function (p) {
         p.body = hasStem ? (sgn * (p.center[st] - vf.a) <= vf.R0 && Math.abs(p.center[t] - vf.ct) <= vf.R0) : true;
         if (p.body) { lo = Math.min(lo, p.lo[f]); hi = Math.max(hi, p.hi[f]); }
       });
+      // 只有靠管線的部分沿流向比本體零件長（帶著閥門兩端）才算混合零件；從本體往上長的閥桿等維持原本的處理
+      var bodyLen = hi > lo ? hi - lo : 0;
+      P.list.forEach(function (p) {
+        p.mixed = p.nIn > 0 && p.nOut > 0 && p.inHi - p.inLo > 1.1 * bodyLen;
+        if (p.mixed) { p.body = false; lo = Math.min(lo, p.inLo); hi = Math.max(hi, p.inHi); }
+      });
+      vf.core = bodyLen / 2;                        // 混合零件拉長時，本體零件範圍內（閥桿頸部）保持不動，只拉長兩端
       if (hi > lo) { vf.F0 = hi - lo; vf.cf = (hi + lo) / 2; }
       P.list.forEach(function (p) { p.stretch = p.body && p.size[f] > 0.6 * vf.F0; });
+      if (/\bSW\b|SOCKET/i.test(o.sp.Description || "") && odv) swSocket(o, vf, P, odv);
     }
     return vf;
+  }
+  // 套焊（SW）閥門：兩端承插口是外徑略大的短圓環。找出承插口內側端面離中心的距離 vf.sock，
+  //   Face to Face 改變時承插口整段平移（長度不變），只拉長閥體與承插口之間；中央剛性本體（vf.swCore 內）不動。
+  function swSocket(o, vf, P, odv) {
+    var m = o.mesh, org = meshData.origin, sc = scene.scale, w = [0, 0, 0], h0 = vf.F0 / 2, core = 0, s = -1, i, k;
+    P.list.forEach(function (p) { if (p.body && !p.stretch) core = Math.max(core, Math.abs(p.lo[vf.f] - vf.cf), Math.abs(p.hi[vf.f] - vf.cf)); });
+    for (i = 0; i < m.vcount; i++) {
+      var pp = P.list[P.vpart[i]];
+      if (!pp || !(pp.stretch || pp.mixed)) continue;
+      for (k = 0; k < 3; k++) w[k] = (m.pos[i * 3 + k] + org[k]) * sc;
+      if (bodyW(vf, w) < 1 || Math.hypot(w[vf.st] - vf.a, w[vf.t] - vf.ct) > odv * 0.9) continue;
+      var ax = Math.abs(w[vf.f] - vf.cf);
+      if (ax < h0 - 0.002 && ax > s) s = ax;
+    }
+    if (s > core + 0.002 && h0 - s >= 0.004 && h0 - s <= 0.4 * h0) { vf.sock = s; vf.swCore = core; }
+  }
+  function swMap(v, dx, sF) {                       // 沿流向的位移（相對 cf）→ 調整後；縮太短時回 null，改用一般方式
+    var c = v.swCore, s = v.sock, D = v.F0 / 2 * (sF - 1), ax = Math.abs(dx), sg = dx < 0 ? -1 : 1;
+    if (s + D < c * 1.05 + 0.001) return null;
+    if (ax <= c) return dx;
+    if (ax >= s) return sg * (ax + D);
+    return sg * (c + (ax - c) * (s + D - c) / (s - c));
+  }
+  // 混合零件頂點的「本體權重」：離管中心線（閥桿方向或側向）≤ 1.15·R0 為 1，≥ 1.6·R0 為 0，中間線性漸變
+  function bodyW(v, p) {
+    if (!v.hasStem) return 1;
+    var d = Math.max(v.sgn * (p[v.st] - v.a), Math.abs(p[v.t] - v.ct)), r1 = v.R0 * 1.15, r2 = v.R0 * 1.6;
+    return d <= r1 ? 1 : d >= r2 ? 0 : (r2 - d) / (r2 - r1);
   }
   function getEdit(o) {
     if (!o.edit && pipeEditable(o)) {
@@ -2110,10 +2433,20 @@
       var pi = pid >= 0 && P ? P[pid] : face, ps = pid >= 0 ? e.parts[pid] : null, k;
       q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
       if (ps) for (k = 0; k < 3; k++) q[k] = pi.center[k] + (q[k] - pi.center[k]) * ps.s[k];
-      if (pi.body) {
+      if (pi.mixed) {                               // 混合零件：本體變換與「其他零件」變換依權重混合
+        var wb = bodyW(v, p), ws = 1 - wb, lift = v.sgn * v.R0 * (e.sD - 1);
+        q[v.t] = wb * (v.ct + (q[v.t] - v.ct) * e.sD) + ws * q[v.t];
+        q[v.st] = wb * (v.a + (q[v.st] - v.a) * e.sD) + ws * (q[v.st] + lift);
+        var dx = q[v.f] - v.cf, ax = Math.abs(dx), c = Math.min(v.core || 0, 0.45 * v.F0), h0 = v.F0 / 2, h1 = h0 * e.sF;
+        var sw = v.sock ? swMap(v, dx, e.sF) : null;
+        dx = sw != null ? sw : h1 > c * 1.05 && ax > c ? (dx < 0 ? -1 : 1) * (c + (ax - c) * (h1 - c) / (h0 - c)) : h1 > c * 1.05 ? dx : dx * e.sF;
+        q[v.f] = wb * (v.cf + dx) + ws * q[v.f];
+      } else if (pi.body) {
         q[v.t] = v.ct + (q[v.t] - v.ct) * e.sD;
         q[v.st] = v.a + (q[v.st] - v.a) * e.sD;
-        if (pi.stretch) q[v.f] = v.cf + (q[v.f] - v.cf) * e.sF;
+        var sw2 = pi.stretch && v.sock ? swMap(v, q[v.f] - v.cf, e.sF) : null;
+        if (sw2 != null) q[v.f] = v.cf + sw2;
+        else if (pi.stretch) q[v.f] = v.cf + (q[v.f] - v.cf) * e.sF;
         else q[v.f] += (pi.center[v.f] - v.cf) * (e.sF - 1);
       } else if (v.hasStem) q[v.st] += v.sgn * v.R0 * (e.sD - 1);
       for (k = 0; k < 3; k++) out[k] = q[k] + d[k] + (ps ? ps.d[k] : 0);
@@ -2175,10 +2508,12 @@
     h += "</table>";
     if (P) {
       var mask = findShell(o);
+      var shellCnt = {};   // 部件名稱依多數三角形判斷（只看第一個三角形時，端面不透明的保溫殼會被標成圓柱）
+      if (mask) for (var st = 0; st < mask.length; st++) if (mask[st]) shellCnt[P.tpart[st]] = (shellCnt[P.tpart[st]] || 0) + 1;
       h += "<h2>部件（共 " + P.list.length + " 個，點選可單獨調整）</h2><table class='parts'>";
       P.list.forEach(function (p) {
         var ps = e.parts[p.id], s = ps ? ps.s : [1, 1, 1], sz = [p.size[0] * s[0], p.size[1] * s[1], p.size[2] * s[2]];
-        var shell = mask && mask[p.t0], dims = p.kind === "cyl" ? "Ø" + fmt(p.diam * s[(p.axis + 1) % 3] * 1000, 0) + " × " + fmt(sz[p.axis] * 1000, 0)
+        var shell = (shellCnt[p.id] || 0) * 2 >= p.tris, dims = p.kind === "cyl" ? "Ø" + fmt(p.diam * s[(p.axis + 1) % 3] * 1000, 0) + " × " + fmt(sz[p.axis] * 1000, 0)
           : sz.map(function (x) { return fmt(x * 1000, 0); }).join(" × ");
         var name = (shell ? "保溫殼" : (p.kind === "cyl" ? "圓柱" : "方塊"));
         h += "<tr class='part" + (p.id === selPart ? " sel" : "") + "' data-pid='" + p.id + "'><td colspan='2'><div class='pr'><span>" + (p.id + 1) + ". " + name + "　" + dims + " mm" + (partIsId(ps) ? "" : " ✎") + "</span>" + (p.id === selPart ? "<button id='epReset' title='清除這個部件的調整'>重設此部件</button>" : "") + "</div></td></tr>";
@@ -2673,18 +3008,7 @@
 
     gl.enable(gl.BLEND);
     if (!wireOnly) {
-      // 3) 半透明面（保溫殼、維修空間）：不寫深度
-      gl.depthMask(false);
-      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
-      setMain(vp, b, 0, false);
-      drawKinds(S.trn, gl.TRIANGLES);
-      if (geo.mesh) {
-        setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, geo.mesh.opq, gl.TRIANGLES, false, true);
-        setMesh(vp, b, 0, false, insAlpha); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false);   // 保溫殼
-      }
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.depthMask(true);
-      // 4) 平面（方塊、斷面）的細邊線
+      // 3) 平面（方塊、斷面）的細邊線：在半透明面之前畫，被保溫殼包住的邊線才會透過半透明面看到
       setMain(vp, b, 1, false);
       drawKinds(S.edgeFlat, gl.LINES);
     } else {
@@ -2692,11 +3016,38 @@
       drawKinds(S.edgeAll, gl.LINES);
       if (geo.mesh) { setMesh(vp, b, 1, false, 1); drawMesh(geo.mesh, geo.mesh.opq, gl.LINES, true, false); drawMesh(geo.mesh, geo.mesh.opq, gl.LINES, true, true); }
     }
-    // 5) 選取物件的黃色邊線
+    // 4) 選取物件的黃色邊線
     if (si >= 0 && S.edgeAll.item[si] && KIND_BY_ID[selected.kind].on) {
       gl.disable(gl.BLEND);
       setMain(vp, b, 1, true);
       drawKinds(S.edgeAll, gl.LINES, null, si);
+    }
+    if (!wireOnly) {
+      // 5) 半透明面（保溫殼、維修空間）。每組先只寫深度、不寫顏色，再以 LEQUAL 混色：
+      //    每個像素只疊上最前面的一層，後面的保溫殼不會因為繪製順序蓋到前面的管線上
+      //    （不透明度調到 1 時遮擋關係就和實心物件一樣）；被殼包住的不透明本體已畫好，仍可透過前層看到。
+      //    保溫殼先畫、維修空間後畫，大方塊的維修空間才不會把裡面的保溫殼擋掉。
+      var drawTrn = function (vol) {
+        setMain(vp, b, 0, false);
+        gl.bindVertexArray(S.trn.vao);
+        KINDS.forEach(function (kd) {
+          var r = kd.on && (kd.id === "volume") === vol ? S.trn.kind[kd.id] : null;
+          if (r) gl.drawArrays(gl.TRIANGLES, r[0], r[1]);
+        });
+        if (geo.mesh) {
+          if (vol) { setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, geo.mesh.opq, gl.TRIANGLES, false, true); }
+          else { setMesh(vp, b, 0, false, insAlpha); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false); }   // 保溫殼
+        }
+      };
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+      [false, true].forEach(function (vol) {
+        gl.disable(gl.BLEND); gl.colorMask(false, false, false, false); gl.depthMask(true);
+        drawTrn(vol);
+        gl.colorMask(true, true, true, true); gl.depthMask(false); gl.enable(gl.BLEND);
+        drawTrn(vol);
+      });
+      gl.depthMask(true);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     drawGizmo(vp);
     var nf = 0; KINDS.forEach(function (kd) { if (kd.on) nf += geo.kindFaces[kd.id] || 0; });
@@ -3145,6 +3496,13 @@
     }
   } catch (e) {}
   syncClipUI();
+  // 截面回到「自動」（固定距離數值保留，切回固定時還在）
+  function resetClip() {
+    if (clip.near === "auto" && clip.far === "auto") return;
+    clip.near = "auto"; clip.far = "auto";
+    syncClipUI();
+    try { localStorage.setItem("clipPlanes", JSON.stringify(clip)); } catch (e) {}
+  }
   document.getElementById("insA").addEventListener("input", function (e) { setInsAlpha(parseFloat(e.target.value), true); });
   try { var sv = parseFloat(localStorage.getItem("insAlpha")); if (isFinite(sv)) { document.getElementById("insA").value = sv; insAlpha = Math.min(1, Math.max(0.05, sv)); document.getElementById("insAv").textContent = insAlpha.toFixed(2); } } catch (e) {}
   document.getElementById("seg").addEventListener("change", function (e) {
@@ -3152,6 +3510,7 @@
     if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; }
     requestDraw();
   });
+  document.getElementById("reset").addEventListener("click", resetClip);   // 重設視角時截面也回到自動
   document.getElementById("reset").addEventListener("click", function () { fitView(); });
   document.getElementById("fitAll").addEventListener("click", function () { fitView(true); });
   document.getElementById("pivotCenter").disabled = false;
@@ -3173,21 +3532,85 @@
   // ============================================================
   // 7. 檔案載入
   // ============================================================
-  function loadText(text, name, mesh) {
+  // ---------- 載入進度：各階段占總進度的比例（讀檔最久，其次是保溫殼辨識） ----------
+  var STAGES = { read: [0, 0.45], parse: [0.45, 0.55], scene: [0.55, 0.62], shell: [0.62, 0.95], gpu: [0.95, 1] };
+  var loading = false;
+  function fmtMB(b) { return (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB"; }
+  function progress(stage, frac, msg, sub) {
+    var r = STAGES[stage], el = document.getElementById("loading");
+    el.classList.remove("hidden");
+    document.getElementById("loadMsg").textContent = msg;
+    document.getElementById("loadSub").textContent = sub || "";
+    document.querySelector("#loadBar div").style.width = ((r[0] + (r[1] - r[0]) * Math.max(0, Math.min(1, frac))) * 100).toFixed(1) + "%";
+  }
+  function endProgress() { loading = false; document.getElementById("loading").classList.add("hidden"); }
+  // 讓瀏覽器先把進度畫出來再繼續（JSON.parse、建場景這類同步工作中間沒辦法更新畫面）
+  function paint() { return new Promise(function (res) { requestAnimationFrame(function () { setTimeout(res, 0); }); }); }
+  // 讀多個檔案並回報合計的已讀位元組
+  function readFiles(list) {
+    var total = 0, done = list.map(function () { return 0; });
+    list.forEach(function (x) { total += x.file.size; });
+    var t0 = 0;
+    function report() {
+      var now = performance.now(); if (now - t0 < 50) return; t0 = now;
+      var got = done.reduce(function (a, b) { return a + b; }, 0);
+      progress("read", total ? got / total : 1, "讀取檔案…", fmtMB(got) + " / " + fmtMB(total) + "（" + list.map(function (x) { return x.file.name; }).join("、") + "）");
+    }
+    report();
+    return Promise.all(list.map(function (x, i) {
+      return new Promise(function (res, rej) {
+        var fr = new FileReader();
+        fr.onprogress = function (e) { done[i] = e.loaded; report(); };
+        fr.onload = function () { done[i] = x.file.size; t0 = 0; report(); res(fr.result); };
+        fr.onerror = function () { rej(fr.error || new Error("讀取失敗：" + x.file.name)); };
+        if (x.bin) fr.readAsArrayBuffer(x.file); else fr.readAsText(x.file);
+      });
+    }));
+  }
+  // 預先辨識保溫殼（每個有網格、有保溫厚度的物件都要跑一次，是載入大檔最慢的一段）：分批做，每批之間更新進度
+  function precomputeShells() {
+    var list = useMeshes ? scene.items.filter(function (o) { return o.mesh && !o.mesh.shellDone && insOf(o.sp) > 0; }) : [];
+    var i = 0, n = list.length;
+    if (!n) return Promise.resolve();
+    return new Promise(function (res) {
+      (function step() {
+        var t = performance.now();
+        while (i < n && performance.now() - t < 40) findShell(list[i++]);
+        progress("shell", i / n, "辨識保溫層…", i + " / " + n + " 個物件");
+        if (i < n) setTimeout(step, 0); else res();
+      })();
+    });
+  }
+  // 把載入流程串起來：解析 → 建場景 → 掛網格 → 保溫殼 → 上傳 GPU → 自動置中
+  function loadData(text, name, mesh) {
     var data;
-    try { data = JSON.parse(text); } catch (err) { alert("不是有效的 JSON：" + err.message); return; }
-    if (!data || !data.items) { alert("找不到 items，請選擇外掛匯出的 properties.json。"); return; }
-    scene = buildScene(data);
-    selected = null; showInfo(null);
-    if (!scene) { alert("沒有可繪製的物件（都沒有外框）。"); return; }
-    if (mesh) attachMeshes(mesh);
-    showMeshStat();
-    document.getElementById("drop").classList.add("hidden");
-    document.getElementById("reset").disabled = false;
-    document.getElementById("export").disabled = false;
-    buildKindList();
-    fitView();
-    requestAnimationFrame(function () { requestAnimationFrame(function () { if (scene) fitView(); }); });   // 版面穩定後再縮放一次
+    progress("parse", 0, "解析屬性檔…", fmtMB(text.length));
+    return paint().then(function () {
+      try { data = JSON.parse(text); } catch (err) { alert("不是有效的 JSON：" + err.message); return; }
+      if (!data || !data.items) { alert("找不到 items，請選擇外掛匯出的 properties.json。"); return; }
+      progress("scene", 0, "建立場景…", data.items.length + " 個物件");
+      return paint().then(function () {
+        var sc = buildScene(data);
+        if (!sc) { alert("沒有可繪製的物件（都沒有外框）。"); return; }
+        scene = sc; meshData = null;
+        selected = null; showInfo(null);
+        if (mesh) attachMeshes(mesh);
+        return precomputeShells().then(function () {
+          progress("gpu", 0, "建立繪圖資料…", meshData ? meshData.tris.toLocaleString() + " 個三角形" : "");
+          return paint();
+        }).then(function () {
+          ensureGeo();
+          showMeshStat();
+          document.getElementById("drop").classList.add("hidden");
+          document.getElementById("reset").disabled = false;
+          document.getElementById("export").disabled = false;
+          buildKindList();
+          resetClip();   // 換模型時截面回到自動，避免沿用上一個模型的固定截面而整片黑
+          fitView();
+          requestAnimationFrame(function () { requestAnimationFrame(function () { if (scene) fitView(); }); });   // 版面穩定後再縮放一次
+        });
+      });
+    });
   }
 
   // 檔案載入：屬性檔（必要）＋ 網格索引與網格二進位（選用）。
@@ -3217,17 +3640,28 @@
     var binF = pickMatch(files.filter(function (f) { return isMeshBin(f.name); }), pre, props);
     if (!props && !idxF && !binF) { alert("找不到可用的檔案（需要 .properties.json，網格另需 .meshes.json 與 .meshes.bin）。"); return; }
     if ((idxF && !binF) || (binF && !idxF)) alert("網格需要 .meshes.json 與 .meshes.bin 一起選（前綴相同）。");
+    if (!props && !(idxF && binF)) return;
+    if (!props && !scene) { alert("請同時選取屬性檔（.properties.json）。"); return; }
+    if (loading) return;
+    loading = true;
+    var list = [];
+    if (props) list.push({ file: props });
+    if (idxF && binF) list.push({ file: idxF }, { file: binF, bin: true });
     var mesh = null;
-    var readMesh = idxF && binF ? Promise.all([idxF.text(), binF.arrayBuffer()]).then(function (r) {
-      var d; try { d = JSON.parse(r[0]); } catch (err) { alert(idxF.name + " 不是有效的 JSON：" + err.message); return; }
-      if (!d || d.format !== "navis-mesh-v1") { alert(idxF.name + " 不是網格索引檔。"); return; }
-      mesh = { index: d, buf: r[1] };
-    }) : Promise.resolve();
-    readMesh.then(function () {
-      if (props) return props.text().then(function (t) { meshData = null; lastPropsName = props.name; loadText(t, props.name, mesh); });
-      if (mesh && scene) { attachMeshes(mesh); geoDirty = true; showMeshStat(); requestDraw(); }
-      else if (mesh) alert("請同時選取屬性檔（.properties.json）。");
-    });
+    readFiles(list).then(function (r) {
+      var text = props ? r[0] : null, off = props ? 1 : 0;
+      if (idxF && binF) {
+        var d; try { d = JSON.parse(r[off]); } catch (err) { alert(idxF.name + " 不是有效的 JSON：" + err.message); }
+        if (d && d.format !== "navis-mesh-v1") { alert(idxF.name + " 不是網格索引檔。"); d = null; }
+        if (d) mesh = { index: d, buf: r[off + 1] };
+      }
+      if (props) { lastPropsName = props.name; return loadData(text, props.name, mesh); }
+      if (mesh && scene) {   // 已載入屬性檔，只補網格
+        attachMeshes(mesh); geoDirty = true;
+        return precomputeShells().then(function () { progress("gpu", 0, "建立繪圖資料…"); return paint(); })
+          .then(function () { ensureGeo(); showMeshStat(); requestDraw(); });
+      }
+    }).catch(function (err) { alert("載入失敗：" + (err && err.message || err)); }).then(endProgress);
   }
 
   // 資料夾：收集 json／bin 檔後交給 handleFiles 依前綴配對
