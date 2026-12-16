@@ -2274,14 +2274,41 @@
     vf.F0 = o.size[f]; vf.cf = o.center[f];
     if (P) {
       var lo = Infinity, hi = -Infinity;
+      // 套焊等小閥門：承插端、管段、保溫環常和閥帽延伸段／保溫錐連成同一個零件 → 「混合零件」逐頂點處理：
+      //   靠近管中心線的頂點（權重 1）跟著 Face to Face 拉長，遠處（閥帽、手輪方向）不動，中間漸變避免撕裂。
+      P.list.forEach(function (p) { p.nIn = 0; p.nOut = 0; p.inLo = Infinity; p.inHi = -Infinity; p.mixed = false; });
+      if (hasStem) {
+        var org = meshData.origin, sc = scene.scale, w = [0, 0, 0];
+        for (i = 0; i < m.vcount; i++) {
+          var pp = P.list[P.vpart[i]];
+          if (!pp) continue;
+          for (k = 0; k < 3; k++) w[k] = (m.pos[i * 3 + k] + org[k]) * sc;
+          var wt = bodyW(vf, w);
+          if (wt >= 1) { pp.nIn++; if (w[f] < pp.inLo) pp.inLo = w[f]; if (w[f] > pp.inHi) pp.inHi = w[f]; }
+          else if (wt <= 0) pp.nOut++;
+        }
+      }
       P.list.forEach(function (p) {
         p.body = hasStem ? (sgn * (p.center[st] - vf.a) <= vf.R0 && Math.abs(p.center[t] - vf.ct) <= vf.R0) : true;
         if (p.body) { lo = Math.min(lo, p.lo[f]); hi = Math.max(hi, p.hi[f]); }
       });
+      // 只有靠管線的部分沿流向比本體零件長（帶著閥門兩端）才算混合零件；從本體往上長的閥桿等維持原本的處理
+      var bodyLen = hi > lo ? hi - lo : 0;
+      P.list.forEach(function (p) {
+        p.mixed = p.nIn > 0 && p.nOut > 0 && p.inHi - p.inLo > 1.1 * bodyLen;
+        if (p.mixed) { p.body = false; lo = Math.min(lo, p.inLo); hi = Math.max(hi, p.inHi); }
+      });
+      vf.core = bodyLen / 2;                        // 混合零件拉長時，本體零件範圍內（閥桿頸部）保持不動，只拉長兩端
       if (hi > lo) { vf.F0 = hi - lo; vf.cf = (hi + lo) / 2; }
       P.list.forEach(function (p) { p.stretch = p.body && p.size[f] > 0.6 * vf.F0; });
     }
     return vf;
+  }
+  // 混合零件頂點的「本體權重」：離管中心線（閥桿方向或側向）≤ 1.15·R0 為 1，≥ 1.6·R0 為 0，中間線性漸變
+  function bodyW(v, p) {
+    if (!v.hasStem) return 1;
+    var d = Math.max(v.sgn * (p[v.st] - v.a), Math.abs(p[v.t] - v.ct)), r1 = v.R0 * 1.15, r2 = v.R0 * 1.6;
+    return d <= r1 ? 1 : d >= r2 ? 0 : (r2 - d) / (r2 - r1);
   }
   function getEdit(o) {
     if (!o.edit && pipeEditable(o)) {
@@ -2314,7 +2341,14 @@
       var pi = pid >= 0 && P ? P[pid] : face, ps = pid >= 0 ? e.parts[pid] : null, k;
       q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
       if (ps) for (k = 0; k < 3; k++) q[k] = pi.center[k] + (q[k] - pi.center[k]) * ps.s[k];
-      if (pi.body) {
+      if (pi.mixed) {                               // 混合零件：本體變換與「其他零件」變換依權重混合
+        var wb = bodyW(v, p), ws = 1 - wb, lift = v.sgn * v.R0 * (e.sD - 1);
+        q[v.t] = wb * (v.ct + (q[v.t] - v.ct) * e.sD) + ws * q[v.t];
+        q[v.st] = wb * (v.a + (q[v.st] - v.a) * e.sD) + ws * (q[v.st] + lift);
+        var dx = q[v.f] - v.cf, ax = Math.abs(dx), c = Math.min(v.core || 0, 0.45 * v.F0), h0 = v.F0 / 2, h1 = h0 * e.sF;
+        dx = h1 > c * 1.05 && ax > c ? (dx < 0 ? -1 : 1) * (c + (ax - c) * (h1 - c) / (h0 - c)) : h1 > c * 1.05 ? dx : dx * e.sF;
+        q[v.f] = wb * (v.cf + dx) + ws * q[v.f];
+      } else if (pi.body) {
         q[v.t] = v.ct + (q[v.t] - v.ct) * e.sD;
         q[v.st] = v.a + (q[v.st] - v.a) * e.sD;
         if (pi.stretch) q[v.f] = v.cf + (q[v.f] - v.cf) * e.sF;
