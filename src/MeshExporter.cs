@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using Autodesk.Navisworks.Api;
 using ComBridge = Autodesk.Navisworks.Api.ComApi;           // ComApiBridge 在 Autodesk.Navisworks.ComApi.dll
@@ -13,7 +14,12 @@ using Com = Autodesk.Navisworks.Api.Interop.ComApi;         // InwOa* 型別在 
 
 namespace NavisPropertyExport
 {
-    /// <summary>三角形回呼：頂點先做世界座標轉換，再以相同座標合併（共用頂點）。</summary>
+    /// <summary>
+    /// 三角形回呼：頂點先做世界座標轉換，再以相同座標合併（共用頂點）。
+    /// 每個三角形 Navisworks 都會經 COM 傳 3 個頂點物件進來，是匯出最耗時的地方，所以這裡盡量少配置、少轉型：
+    /// 座標用 Array.Copy 一次複製（不逐一 GetValue 裝箱）、讀完立即釋放頂點的 COM 包裝、陣列重複使用。
+    /// 任何加速做法失敗時自動改回原本的寫法（靜態旗標，之後的物件都用慢的但可靠的做法）。
+    /// </summary>
     public sealed class MeshCollector : Com.InwSimplePrimitivesCB
     {
         private struct Key : IEquatable<Key>
@@ -33,23 +39,59 @@ namespace NavisPropertyExport
             }
         }
 
+        // 加速做法的開關；第一次失敗就關掉，整個 Navisworks 工作階段內都用保守做法
+        internal static bool FastCoord = true;        // Array.Copy 讀座標
+        internal static bool ReleaseVertices = true;  // 讀完就 Marshal.ReleaseComObject 頂點
+
         private readonly Dictionary<Key, int> _map = new Dictionary<Key, int>();
-        public readonly List<float> Vertices = new List<float>();   // x,y,z 連續（已減去 origin）
-        public readonly List<int> Indices = new List<int>();        // 每 3 個一個三角形
-        public double[] Matrix;                                     // 目前 fragment 的矩陣（16 個數，column-major 排列）
+        private readonly double[] _c = new double[3];
+        public float[] Vertices = new float[3 * 4096];   // x,y,z 連續（已減去 origin），有效長度 VertexCount*3
+        public int[] Indices = new int[3 * 8192];         // 每 3 個一個三角形，有效長度 TriangleCount*3
+        private int _vn, _in;
+        public double[] Matrix;                           // 目前 fragment 的矩陣（16 個數，column-major 排列）
         public double[] Origin = new double[3];
         public int MaxTriangles = 200000;
         public bool Truncated;
 
-        public int TriangleCount { get { return Indices.Count / 3; } }
-        public int VertexCount { get { return Vertices.Count / 3; } }
+        public int TriangleCount { get { return _in / 3; } }
+        public int VertexCount { get { return _vn / 3; } }
+        public int FloatCount { get { return _vn; } }
+        public int IndexCount { get { return _in; } }
+
+        /// <summary>清空內容給下一個物件重複使用（保留已配置的陣列）。</summary>
+        public void Reset()
+        {
+            _map.Clear();
+            _vn = 0; _in = 0;
+            Matrix = null;
+            Truncated = false;
+        }
+
+        private void ReadCoord(Com.InwSimpleVertex v)
+        {
+            Array c = (Array)(object)v.coord;   // COM 陣列從 1 起算
+            if (FastCoord)
+            {
+                try
+                {
+                    // 從陣列下界開始複製 3 個，float→double 自動放寬，不裝箱
+                    Array.Copy(c, _c, 3);
+                    return;
+                }
+                catch (Exception)
+                {
+                    FastCoord = false;
+                }
+            }
+            _c[0] = Convert.ToDouble(c.GetValue(1), CultureInfo.InvariantCulture);
+            _c[1] = Convert.ToDouble(c.GetValue(2), CultureInfo.InvariantCulture);
+            _c[2] = Convert.ToDouble(c.GetValue(3), CultureInfo.InvariantCulture);
+        }
 
         private int AddVertex(Com.InwSimpleVertex v)
         {
-            Array c = (Array)(object)v.coord;   // COM 陣列從 1 起算
-            double x = Convert.ToDouble(c.GetValue(1), CultureInfo.InvariantCulture);
-            double y = Convert.ToDouble(c.GetValue(2), CultureInfo.InvariantCulture);
-            double z = Convert.ToDouble(c.GetValue(3), CultureInfo.InvariantCulture);
+            ReadCoord(v);
+            double x = _c[0], y = _c[1], z = _c[2];
             double[] m = Matrix;
             if (m != null)
             {
@@ -65,23 +107,49 @@ namespace NavisPropertyExport
             int idx;
             if (!_map.TryGetValue(k, out idx))
             {
-                idx = _map.Count;
+                idx = _vn / 3;
                 _map[k] = idx;
-                Vertices.Add(k.X); Vertices.Add(k.Y); Vertices.Add(k.Z);
+                if (_vn + 3 > Vertices.Length) Array.Resize(ref Vertices, Vertices.Length * 2);
+                Vertices[_vn++] = k.X; Vertices[_vn++] = k.Y; Vertices[_vn++] = k.Z;
             }
             return idx;
         }
 
         public void Triangle(Com.InwSimpleVertex v1, Com.InwSimpleVertex v2, Com.InwSimpleVertex v3)
         {
-            if (TriangleCount >= MaxTriangles) { Truncated = true; return; }
+            if (TriangleCount >= MaxTriangles) { Truncated = true; Release(v1, v2, v3); return; }
             int a = AddVertex(v1), b = AddVertex(v2), c = AddVertex(v3);
+            Release(v1, v2, v3);
             if (a == b || b == c || a == c) return;   // 退化三角形
-            Indices.Add(a); Indices.Add(b); Indices.Add(c);
+            if (_in + 3 > Indices.Length) Array.Resize(ref Indices, Indices.Length * 2);
+            Indices[_in++] = a; Indices[_in++] = b; Indices[_in++] = c;
         }
-        public void Line(Com.InwSimpleVertex v1, Com.InwSimpleVertex v2) { }
-        public void Point(Com.InwSimpleVertex v1) { }
-        public void SnapPoint(Com.InwSimpleVertex v1) { }
+
+        // 每個三角形會產生 3 個 COM 包裝物件（RCW）；不立即釋放的話要等 GC 在主執行緒上慢慢清，
+        // 幾百萬個三角形時會拖慢整個匯出。同一個物件只釋放一次。
+        private static void Release(object a, object b, object c)
+        {
+            if (!ReleaseVertices) return;
+            try
+            {
+                ReleaseOne(a);
+                if (!ReferenceEquals(b, a)) ReleaseOne(b);
+                if (!ReferenceEquals(c, a) && !ReferenceEquals(c, b)) ReleaseOne(c);
+            }
+            catch (Exception)
+            {
+                ReleaseVertices = false;
+            }
+        }
+
+        private static void ReleaseOne(object o)
+        {
+            if (o != null && Marshal.IsComObject(o)) Marshal.ReleaseComObject(o);
+        }
+
+        public void Line(Com.InwSimpleVertex v1, Com.InwSimpleVertex v2) { Release(v1, v2, null); }
+        public void Point(Com.InwSimpleVertex v1) { Release(v1, null, null); }
+        public void SnapPoint(Com.InwSimpleVertex v1) { Release(v1, null, null); }
     }
 
     /// <summary>
@@ -101,7 +169,10 @@ namespace NavisPropertyExport
         private readonly string _binPath;
         private readonly string _jsonPath;
         private System.IO.FileStream _fs;
-        private System.IO.BinaryWriter _bw;
+        private long _offset;                                  // 已寫出的位元組數（不必每個物件 Flush 再問 Position）
+        private readonly byte[] _buf = new byte[1 << 16];
+        private readonly MeshCollector _col = new MeshCollector();   // 重複使用，避免每個物件重新配置大陣列
+        private readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
         private readonly List<Entry> _entries = new List<Entry>();
         private double[] _origin;
         private int _failed;
@@ -110,6 +181,11 @@ namespace NavisPropertyExport
         public int FailedCount { get { return _failed; } }
         public long TotalTriangles;
         public long TotalVertices;
+        /// <summary>取網格＋寫檔花的時間（秒），讓使用者知道慢在哪一段。</summary>
+        public double Seconds { get { return _clock.Elapsed.TotalSeconds; } }
+
+        // 不要求法線（檢視器自己算）：Navisworks 少算、少傳一組資料。若這版不接受 0，自動改回 eNORMAL。
+        internal static bool NoVertexProperties = true;
         public string BinPath { get { return _binPath; } }
         public string JsonPath { get { return _jsonPath; } }
 
@@ -119,16 +195,15 @@ namespace NavisPropertyExport
             _jsonPath = System.IO.Path.Combine(dir, Exporter.MeshIndexFileName(baseName));
             _binTmp = _binPath + ".tmp";
             _jsonTmp = _jsonPath + ".tmp";
-            _fs = new System.IO.FileStream(_binTmp, System.IO.FileMode.Create, System.IO.FileAccess.Write);
-            _bw = new System.IO.BinaryWriter(new System.IO.BufferedStream(_fs, 1 << 20));
+            _fs = new System.IO.FileStream(_binTmp, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None, 1 << 20);
         }
 
         /// <summary>取出一個物件的網格並寫入。沒有幾何或失敗時不寫、回傳 false。</summary>
         public bool AddItem(int itemIndex, ModelItem item, bool includeDescendantGeometry)
         {
+            _clock.Start();
             try
             {
-                MeshCollector col = new MeshCollector();
                 if (_origin == null)
                 {
                     // 以第一個有外框的物件中心當 origin：float32 在遠離原點時精度不夠
@@ -138,15 +213,22 @@ namespace NavisPropertyExport
                         _origin = new double[] { (bb.Min.X + bb.Max.X) / 2, (bb.Min.Y + bb.Max.Y) / 2, (bb.Min.Z + bb.Max.Z) / 2 };
                     }
                 }
-                if (_origin != null) col.Origin = _origin;
-
-                if (item.HasGeometry) Collect(item, col);
-                else if (includeDescendantGeometry)
+                MeshCollector col = _col;
+                try
                 {
-                    foreach (ModelItem d in item.DescendantsAndSelf)
+                    CollectItem(item, includeDescendantGeometry, col);
+                }
+                catch (Exception)
+                {
+                    // 不要求法線的呼叫若被這版 Navisworks 拒絕，改用 eNORMAL 重取一次
+                    if (!NoVertexProperties) throw;
+                    NoVertexProperties = false;
+                    try { CollectItem(item, includeDescendantGeometry, col); }
+                    catch (Exception)
                     {
-                        if (d.HasGeometry) Collect(d, col);
-                        if (col.Truncated) break;
+                        // 兩種都失敗＝這個物件本身有問題，不是參數的關係，恢復不要求法線
+                        NoVertexProperties = true;
+                        throw;
                     }
                 }
                 if (col.TriangleCount == 0) return false;
@@ -154,15 +236,14 @@ namespace NavisPropertyExport
                 // 第一次寫入但沒取得 origin（外框取不到）時，origin 維持 0,0,0
                 if (_origin == null) _origin = col.Origin;
 
-                _bw.Flush();
                 Entry e = new Entry();
                 e.Item = itemIndex;
-                e.Offset = _fs.Position;
+                e.Offset = _offset;
                 e.VertexCount = col.VertexCount;
                 e.TriangleCount = col.TriangleCount;
                 e.Truncated = col.Truncated;
-                for (int i = 0; i < col.Vertices.Count; i++) _bw.Write(col.Vertices[i]);
-                for (int i = 0; i < col.Indices.Count; i++) _bw.Write((uint)col.Indices[i]);
+                WriteBlock(col.Vertices, col.FloatCount);
+                WriteBlock(col.Indices, col.IndexCount);   // int 與 uint 位元相同，索引不會是負數
                 _entries.Add(e);
                 TotalTriangles += e.TriangleCount;
                 TotalVertices += e.VertexCount;
@@ -173,6 +254,39 @@ namespace NavisPropertyExport
                 _failed++;
                 return false;
             }
+            finally
+            {
+                _clock.Stop();
+            }
+        }
+
+        private void CollectItem(ModelItem item, bool includeDescendantGeometry, MeshCollector col)
+        {
+            col.Reset();
+            col.Origin = _origin != null ? _origin : new double[3];
+            if (item.HasGeometry) Collect(item, col);
+            else if (includeDescendantGeometry)
+            {
+                foreach (ModelItem d in item.DescendantsAndSelf)
+                {
+                    if (d.HasGeometry) Collect(d, col);
+                    if (col.Truncated) break;
+                }
+            }
+        }
+
+        // 整塊複製成位元組再寫（Windows 為小端序，與檔案格式相同），比逐個數值 BinaryWriter.Write 快很多
+        private void WriteBlock(Array data, int count)
+        {
+            int bytes = count * 4, pos = 0;
+            while (pos < bytes)
+            {
+                int n = Math.Min(bytes - pos, _buf.Length);
+                Buffer.BlockCopy(data, pos, _buf, 0, n);
+                _fs.Write(_buf, 0, n);
+                pos += n;
+            }
+            _offset += bytes;
         }
 
         private static void Collect(ModelItem item, MeshCollector col)
@@ -181,11 +295,12 @@ namespace NavisPropertyExport
             // 這份 interop 的 Fragments 集合型別名稱不固定，不直接寫型別名稱，改用 IEnumerable 列舉
             List<object> frags = new List<object>();
             foreach (object fo in (System.Collections.IEnumerable)path.Fragments()) frags.Add(fo);
+            Com.nwEVertexProperty props = NoVertexProperties ? (Com.nwEVertexProperty)0 : Com.nwEVertexProperty.eNORMAL;
             foreach (object fo in frags)
             {
                 Com.InwOaFragment3 frag = (Com.InwOaFragment3)fo;
                 col.Matrix = ReadMatrix(frag);
-                frag.GenerateSimplePrimitives(Com.nwEVertexProperty.eNORMAL, col);
+                frag.GenerateSimplePrimitives(props, col);
                 if (col.Truncated) break;
             }
         }
@@ -205,10 +320,9 @@ namespace NavisPropertyExport
         /// <summary>寫出索引檔並把暫存檔換成正式檔名。</summary>
         public void Finish(ExportContext ctx)
         {
-            _bw.Flush();
-            _bw.Close();
+            _fs.Flush();
+            _fs.Close();
             _fs = null;
-            _bw = null;
 
             using (System.IO.FileStream fs = new System.IO.FileStream(_jsonTmp, System.IO.FileMode.Create, System.IO.FileAccess.Write))
             using (System.IO.StreamWriter sw = new System.IO.StreamWriter(fs, new UTF8Encoding(false), 65536))
@@ -250,7 +364,7 @@ namespace NavisPropertyExport
 
         public void Dispose()
         {
-            if (_bw != null) { try { _bw.Close(); } catch (Exception) { } _bw = null; _fs = null; }
+            if (_fs != null) { try { _fs.Close(); } catch (Exception) { } _fs = null; }
             TryDelete(_binTmp);
             TryDelete(_jsonTmp);
         }
