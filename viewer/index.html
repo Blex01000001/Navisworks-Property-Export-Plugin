@@ -2362,8 +2362,31 @@
       vf.core = bodyLen / 2;                        // 混合零件拉長時，本體零件範圍內（閥桿頸部）保持不動，只拉長兩端
       if (hi > lo) { vf.F0 = hi - lo; vf.cf = (hi + lo) / 2; }
       P.list.forEach(function (p) { p.stretch = p.body && p.size[f] > 0.6 * vf.F0; });
+      if (/\bSW\b|SOCKET/i.test(o.sp.Description || "") && odv) swSocket(o, vf, P, odv);
     }
     return vf;
+  }
+  // 套焊（SW）閥門：兩端承插口是外徑略大的短圓環。找出承插口內側端面離中心的距離 vf.sock，
+  //   Face to Face 改變時承插口整段平移（長度不變），只拉長閥體與承插口之間；中央剛性本體（vf.swCore 內）不動。
+  function swSocket(o, vf, P, odv) {
+    var m = o.mesh, org = meshData.origin, sc = scene.scale, w = [0, 0, 0], h0 = vf.F0 / 2, core = 0, s = -1, i, k;
+    P.list.forEach(function (p) { if (p.body && !p.stretch) core = Math.max(core, Math.abs(p.lo[vf.f] - vf.cf), Math.abs(p.hi[vf.f] - vf.cf)); });
+    for (i = 0; i < m.vcount; i++) {
+      var pp = P.list[P.vpart[i]];
+      if (!pp || !(pp.stretch || pp.mixed)) continue;
+      for (k = 0; k < 3; k++) w[k] = (m.pos[i * 3 + k] + org[k]) * sc;
+      if (bodyW(vf, w) < 1 || Math.hypot(w[vf.st] - vf.a, w[vf.t] - vf.ct) > odv * 0.9) continue;
+      var ax = Math.abs(w[vf.f] - vf.cf);
+      if (ax < h0 - 0.002 && ax > s) s = ax;
+    }
+    if (s > core + 0.002 && h0 - s >= 0.004 && h0 - s <= 0.4 * h0) { vf.sock = s; vf.swCore = core; }
+  }
+  function swMap(v, dx, sF) {                       // 沿流向的位移（相對 cf）→ 調整後；縮太短時回 null，改用一般方式
+    var c = v.swCore, s = v.sock, D = v.F0 / 2 * (sF - 1), ax = Math.abs(dx), sg = dx < 0 ? -1 : 1;
+    if (s + D < c * 1.05 + 0.001) return null;
+    if (ax <= c) return dx;
+    if (ax >= s) return sg * (ax + D);
+    return sg * (c + (ax - c) * (s + D - c) / (s - c));
   }
   // 混合零件頂點的「本體權重」：離管中心線（閥桿方向或側向）≤ 1.15·R0 為 1，≥ 1.6·R0 為 0，中間線性漸變
   function bodyW(v, p) {
@@ -2407,12 +2430,15 @@
         q[v.t] = wb * (v.ct + (q[v.t] - v.ct) * e.sD) + ws * q[v.t];
         q[v.st] = wb * (v.a + (q[v.st] - v.a) * e.sD) + ws * (q[v.st] + lift);
         var dx = q[v.f] - v.cf, ax = Math.abs(dx), c = Math.min(v.core || 0, 0.45 * v.F0), h0 = v.F0 / 2, h1 = h0 * e.sF;
-        dx = h1 > c * 1.05 && ax > c ? (dx < 0 ? -1 : 1) * (c + (ax - c) * (h1 - c) / (h0 - c)) : h1 > c * 1.05 ? dx : dx * e.sF;
+        var sw = v.sock ? swMap(v, dx, e.sF) : null;
+        dx = sw != null ? sw : h1 > c * 1.05 && ax > c ? (dx < 0 ? -1 : 1) * (c + (ax - c) * (h1 - c) / (h0 - c)) : h1 > c * 1.05 ? dx : dx * e.sF;
         q[v.f] = wb * (v.cf + dx) + ws * q[v.f];
       } else if (pi.body) {
         q[v.t] = v.ct + (q[v.t] - v.ct) * e.sD;
         q[v.st] = v.a + (q[v.st] - v.a) * e.sD;
-        if (pi.stretch) q[v.f] = v.cf + (q[v.f] - v.cf) * e.sF;
+        var sw2 = pi.stretch && v.sock ? swMap(v, q[v.f] - v.cf, e.sF) : null;
+        if (sw2 != null) q[v.f] = v.cf + sw2;
+        else if (pi.stretch) q[v.f] = v.cf + (q[v.f] - v.cf) * e.sF;
         else q[v.f] += (pi.center[v.f] - v.cf) * (e.sF - 1);
       } else if (v.hasStem) q[v.st] += v.sgn * v.R0 * (e.sD - 1);
       for (k = 0; k < 3; k++) out[k] = q[k] + d[k] + (ps ? ps.d[k] : 0);
