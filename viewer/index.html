@@ -1863,8 +1863,69 @@
     if (m.shellDone) return m.shellMask;
     m.shellDone = true;
     m.shellMask = insOf(o.sp) > 0 ? (shellByOlet(o) || shellBySkeleton(o) || shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
-    if (insOf(o.sp) > 0) m.shellMask = teeBranchShell(o, m.shellMask);
+    if (insOf(o.sp) > 0) m.shellMask = insDiscShell(o, teeBranchShell(o, m.shellMask));
     return m.shellMask;
+  }
+  // 保溫端面圓片：管件端面上常有一片極薄的實心圓片，直徑 ≈ 相接管外徑＋2×保溫厚度（例如 1" 法蘭 Flange-15982 端面 Ø233 =
+  // 33.4＋2×100 mm），是相鄰直管保溫在接口處的截面。它比管件本體的保溫殼細、又和殼端面共用中心點，前面的方法標不到。
+  // 以「共邊、共面（法線夾角 ≤ 5°）」把三角形分成平面片，厚度 ≈ 0、兩邊 ≈ 外徑＋2×保溫（±1%；28" 法蘭盤 Ø1105 和保溫 Ø1091 只差 1.3%）、且正反兩面相距 ≤ 2 mm 的薄片標成保溫；
+  // 再把三點都落在這些圓片頂點上的三角形（圓片薄邊）一起標上。
+  function insDiscShell(o, mask) {
+    var m = o.mesh, sp = o.sp, npd = parseNpd(sp.NPD), ins = insOf(sp);
+    if (!m || !npd || !(ins > 0)) return mask;
+    var outs = [npd.mainIn, npd.branchIn].map(npsToOdM).filter(function (d) { return d > 0; }).map(function (d) { return d + 2 * ins; });
+    if (!outs.length) return mask;
+    var ix = m.idx, p = m.pos, n = ix.length / 3, org = meshData.origin, sc = scene.scale, nrm = new Float32Array(n * 3), edge = {}, t, q, k;
+    for (t = 0; t < n; t++) {
+      var a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, c = ix[t * 3 + 2] * 3;
+      var ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+      nrm[t * 3] = nx / l; nrm[t * 3 + 1] = ny / l; nrm[t * 3 + 2] = nz / l;
+      for (q = 0; q < 3; q++) {
+        var v0 = ix[t * 3 + q], v1 = ix[t * 3 + (q + 1) % 3], key = v0 < v1 ? v0 + "_" + v1 : v1 + "_" + v0;
+        (edge[key] || (edge[key] = [])).push(t);
+      }
+    }
+    var seen = new Uint8Array(n), out = null, discV = {}, hit = 0, cands = [];
+    for (var t0 = 0; t0 < n; t0++) {
+      if (seen[t0]) continue;
+      var patch = [t0], stack = [t0];
+      seen[t0] = 1;
+      while (stack.length) {
+        t = stack.pop();
+        for (q = 0; q < 3; q++) {
+          var w0 = ix[t * 3 + q], w1 = ix[t * 3 + (q + 1) % 3], list = edge[w0 < w1 ? w0 + "_" + w1 : w1 + "_" + w0];
+          for (var j = 0; j < list.length; j++) {
+            var u = list[j];
+            if (seen[u] || Math.abs(nrm[t * 3] * nrm[u * 3] + nrm[t * 3 + 1] * nrm[u * 3 + 1] + nrm[t * 3 + 2] * nrm[u * 3 + 2]) < 0.996) continue;
+            seen[u] = 1; patch.push(u); stack.push(u);
+          }
+        }
+      }
+      if (patch.length < 6) continue;
+      var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      patch.forEach(function (tt) { for (var qq = 0; qq < 3; qq++) for (var kk = 0; kk < 3; kk++) { var v = (p[ix[tt * 3 + qq] * 3 + kk] + org[kk]) * sc; if (v < lo[kk]) lo[kk] = v; if (v > hi[kk]) hi[kk] = v; } });
+      var dims = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].sort(function (x, y) { return x - y; });
+      var ok = outs.some(function (D) { return dims[0] <= 0.01 * D && Math.abs(dims[1] - D) <= 0.01 * D && Math.abs(dims[2] - D) <= 0.01 * D; });
+      if (!ok) continue;
+      var pn = [nrm[t0 * 3], nrm[t0 * 3 + 1], nrm[t0 * 3 + 2]], pc = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+      cands.push({ tris: patch, n: pn, c: pc });
+    }
+    // 只收「薄片」：另一面（平行、相距 ≤ 2 mm、中心重合）也在候選裡。直徑剛好相近的法蘭盤正面（背面在 10 公分外）不算
+    cands.forEach(function (A) {
+      var twin = cands.some(function (B) {
+        if (B === A || Math.abs(A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2]) < 0.99) return false;
+        var dx = B.c[0] - A.c[0], dy = B.c[1] - A.c[1], dz = B.c[2] - A.c[2];
+        return Math.abs(dx * A.n[0] + dy * A.n[1] + dz * A.n[2]) <= 0.002 && Math.hypot(dx, dy, dz) <= 0.004;
+      });
+      if (!twin) return;
+      if (!out) out = mask ? mask.slice() : new Uint8Array(n);
+      A.tris.forEach(function (tt) { if (!out[tt]) { out[tt] = 1; hit++; } for (var qq = 0; qq < 3; qq++) discV[ix[tt * 3 + qq]] = 1; });
+    });
+    if (!out) return mask;
+    for (t = 0; t < n; t++) if (!out[t] && discV[ix[t * 3]] && discV[ix[t * 3 + 1]] && discV[ix[t * 3 + 2]]) { out[t] = 1; hit++; }
+    var all = 0; for (t = 0; t < n; t++) all += out[t];
+    return hit && all < n ? out : mask;
   }
   // 三通（含變徑三通）的支管保溫：主管保溫殼由上面的方法找到，支管那段保溫圓柱（例如 18" 支管保溫 190 mm → Ø837）
   // 常整個落在主管保溫的外框裡、又不在主管中心線的半徑範圍，所以沒被標到。匯出順序是一個個基本形狀
