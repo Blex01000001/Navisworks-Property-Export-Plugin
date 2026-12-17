@@ -2410,6 +2410,7 @@
       o.edit = { pipe: true, sk: sk, nps0: main, nps: main, nb0: br, nb: br, ins0: insOf(o.sp), ins: insOf(o.sp), d: [0, 0, 0], parts: {} };
       if (o.mesh) meshParts(o);
     }
+    if (!o.edit && !isValveKind(o.kind) && insEditable(o)) o.edit = { gen: true, ins0: insOf(o.sp), ins: insOf(o.sp), d: [0, 0, 0], parts: {} };
     if (!o.edit) {
       var n = parseNpd(o.sp.NPD);
       o.edit = { vf: valveFrame(o), sF: 1, sD: 1, nps0: n ? n.mainIn : null, nps: n ? n.mainIn : null, ins0: insOf(o.sp), ins: insOf(o.sp), d: [0, 0, 0], parts: {} };
@@ -2420,6 +2421,7 @@
   function partIsId(ps) { return !ps || (ps.s[0] === 1 && ps.s[1] === 1 && ps.s[2] === 1 && !ps.d[0] && !ps.d[1] && !ps.d[2]); }
   function editIsId(e) {
     if (e.ins !== e.ins0) return false;
+    if (e.gen) return !e.d[0] && !e.d[1] && !e.d[2];
     if (e.pipe) return e.nps === e.nps0 && e.nb === e.nb0 && !e.d[0] && !e.d[1] && !e.d[2];
     if (e.sF !== 1 || e.sD !== 1 || e.d[0] || e.d[1] || e.d[2]) return false;
     for (var k in e.parts) if (!partIsId(e.parts[k])) return false;
@@ -2429,7 +2431,8 @@
   function editXf(o) {
     var e = o.edit;
     if (!e || editIsId(e)) return null;
-    if (e.pipe) return pipeXf(e);
+    if (e.gen) return genXf(o, e);
+    if (e.pipe) return pipeXf(e, o);
     var v = e.vf, P = o.mesh && o.mesh.parts ? o.mesh.parts.list : null, d = e.d, q = [0, 0, 0];
     var dIns = e.ins - e.ins0, Rw = (e.nps0 != null ? odOfNps(e.nps0) / 2 : v.R0 / 2) * e.sD;   // Rw：管外徑半徑（保溫內緣）
     return function (p, pid, out, face, isIns) {
@@ -2462,7 +2465,7 @@
   function editPts(o, pts, isIns) {                 // 擬合形狀的面：以面的中心判斷本體或其他；isIns＝保溫殼的面
     var xf = editXf(o);
     if (!xf) return pts;
-    if (o.edit.pipe) {
+    if (o.edit.pipe || o.edit.gen) {
       var cc = scene.center, ww = [0, 0, 0], rr = [0, 0, 0];
       return pts.map(function (p) { ww[0] = p[0] + cc[0]; ww[1] = p[1] + cc[1]; ww[2] = p[2] + cc[2]; xf(ww, -1, rr, null, isIns); return [rr[0] - cc[0], rr[1] - cc[1], rr[2] - cc[2]]; });
     }
@@ -2477,7 +2480,7 @@
   function meshVertex(o, k, xf, out) {              // 網格頂點 k → 場景座標（已減去場景中心），套用調整
     var m = o.mesh, org = meshData.origin, sc = scene.scale, c = scene.center, w = out;
     w[0] = (m.pos[k * 3] + org[0]) * sc; w[1] = (m.pos[k * 3 + 1] + org[1]) * sc; w[2] = (m.pos[k * 3 + 2] + org[2]) * sc;
-    if (xf) xf(w, m.parts ? m.parts.vpart[k] : -1, w, null, m.insV ? m.insV[k] : 0);
+    if (xf) xf(w, m.parts ? m.parts.vpart[k] : -1, w, null, m.insV ? m.insV[k] : 0, k);
     w[0] -= c[0]; w[1] -= c[1]; w[2] -= c[2];
   }
   // 保溫厚度調整：保溫殼的點離管中心線距離 r，管外徑半徑 R、厚度差 dIns。
@@ -2493,6 +2496,86 @@
     var v = new Uint8Array(m.vcount);
     for (var t = 0; t < mask.length; t++) if (mask[t]) { v[m.idx[t * 3]] = 1; v[m.idx[t * 3 + 1]] = 1; v[m.idx[t * 3 + 2]] = 1; }
     return (m.insV = v);
+  }
+  // 其他有保溫的物件（異徑管、Cap、Coupling、支管座、儀表…）與找不到中心線的管件：通用保溫厚度調整。
+  //   軸向 = 保溫殼外框中「另兩邊最接近相等」的那一軸（圓柱、圓錐殼的軸）。
+  //   網格：每個保溫殼頂點沿「去掉軸向分量後的平均法線」移動厚度差（法線朝外依離軸方向決定），
+  //   端面圓片中心等只接端面三角形的點不動；偏心異徑管也能沿各自的表面外擴。
+  //   擬合形狀：離「經過外框中心、沿軸向的直線」的距離用 insRadial 調整。
+  function insEditable(o) {
+    if (!(insOf(o.sp) > 0) || isValveKind(o.kind) || pipeEditable(o)) return false;
+    if (useMeshes && o.mesh) return !!findShell(o);
+    return (o.faces || []).some(function (f) { return f.ins; });
+  }
+  function insAxisBox(o) {                          // 保溫殼外框（網格）或物件外框 → { lo, hi, ax }
+    var lo = o.bmin.slice(), hi = o.bmax.slice(), m = o.mesh, k;
+    if (useMeshes && m && meshInsV(o)) {
+      var iv = m.insV, org = meshData.origin, sc = scene.scale;
+      lo = [Infinity, Infinity, Infinity]; hi = [-Infinity, -Infinity, -Infinity];
+      for (var i = 0; i < m.vcount; i++) if (iv[i]) for (k = 0; k < 3; k++) { var x = (m.pos[i * 3 + k] + org[k]) * sc; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+    }
+    var best = Infinity, ax = 0;
+    for (k = 0; k < 3; k++) {
+      var a = hi[(k + 1) % 3] - lo[(k + 1) % 3], b = hi[(k + 2) % 3] - lo[(k + 2) % 3], dv = Math.abs(a - b) / (Math.max(a, b) || 1);
+      if (dv < best - 1e-6) { best = dv; ax = k; }
+    }
+    return { lo: lo, hi: hi, ax: ax };
+  }
+  function meshInsDir(o) {                          // 每個保溫殼頂點的外擴方向（世界座標單位向量，不動的點為 0）
+    var m = o.mesh;
+    if (m.insDir) return m.insDir;
+    var B = insAxisBox(o), free = pipeEditable(o), ax = free ? -1 : B.ax, c = [(B.lo[0] + B.hi[0]) / 2, (B.lo[1] + B.hi[1]) / 2, (B.lo[2] + B.hi[2]) / 2];
+    // free：沒有中心線的彎頭等，沒有單一軸向；改用完整法線，但跳過貼在物件外框面上的平面三角形（管端截面），端面才不會變長
+    var mask = findShell(o), ix = m.idx, p = m.pos, org = meshData.origin, sc = scene.scale, acc = new Float32Array(m.vcount * 3), sideV = new Uint8Array(m.vcount);
+    function endFace(n, nl, vs) {
+      for (var k = 0; k < 3; k++) {
+        if (Math.abs(n[k]) < 0.99 * nl) continue;
+        var lo = 0, hi = 0;
+        vs.forEach(function (q) { var x = (p[q + k] + org[k]) * sc; if (Math.abs(x - o.bmin[k]) < 0.001) lo++; if (Math.abs(x - o.bmax[k]) < 0.001) hi++; });
+        return lo === 3 || hi === 3;
+      }
+      return false;
+    }
+    for (var t = 0; t < mask.length; t++) {
+      if (!mask[t]) continue;
+      var a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, cc = ix[t * 3 + 2] * 3, n = [0, 0, 0], g = [0, 0, 0], k;
+      var ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[cc] - p[a], vy = p[cc + 1] - p[a + 1], vz = p[cc + 2] - p[a + 2];
+      n[0] = uy * vz - uz * vy; n[1] = uz * vx - ux * vz; n[2] = ux * vy - uy * vx;
+      var nl = Math.hypot(n[0], n[1], n[2]);
+      if (!(nl > 0)) continue;
+      for (k = 0; k < 3; k++) g[k] = ((p[a + k] + p[b + k] + p[cc + k]) / 3 + org[k]) * sc - c[k];
+      if (ax >= 0) {
+        n[ax] = 0; g[ax] = 0;                        // 去掉軸向分量：端面三角形幾乎歸零
+        if (Math.hypot(n[0], n[1], n[2]) < 0.2 * nl) continue;
+      } else if (endFace(n, nl, [a, b, cc])) continue;
+      var sg = n[0] * g[0] + n[1] * g[1] + n[2] * g[2] < 0 ? -1 : 1;   // 雙面網格的繞行方向不一定，朝離軸方向翻正
+      [a, b, cc].forEach(function (q) { sideV[q / 3] = 1; for (var kk = 0; kk < 3; kk++) acc[q + kk] += sg * n[kk]; });
+    }
+    for (var i = 0; i < m.vcount; i++) {
+      var l = Math.hypot(acc[i * 3], acc[i * 3 + 1], acc[i * 3 + 2]);
+      for (var j = 0; j < 3; j++) acc[i * 3 + j] = sideV[i] && l > 0 ? acc[i * 3 + j] / l : 0;
+    }
+    return (m.insDir = acc);
+  }
+  function genXf(o, e) {
+    var dIns = e.ins - e.ins0, d = e.d, dir = dIns && useMeshes && o.mesh && findShell(o) ? meshInsDir(o) : null, B = dIns ? insAxisBox(o) : null;
+    var R = 0;
+    if (B) {                                         // 擬合形狀：內緣半徑約 = 外框半徑 − 原厚度
+      var a1 = B.hi[(B.ax + 1) % 3] - B.lo[(B.ax + 1) % 3], a2 = B.hi[(B.ax + 2) % 3] - B.lo[(B.ax + 2) % 3];
+      R = Math.max(0.001, Math.min(a1, a2) / 2 - e.ins0);
+    }
+    return function (p, pid, out, face, isIns, vi) {
+      var x = p[0], y = p[1], z = p[2];
+      if (dIns && (isIns || (face && face.ins))) {
+        if (dir && vi != null) { x += dir[vi * 3] * dIns; y += dir[vi * 3 + 1] * dIns; z += dir[vi * 3 + 2] * dIns; }
+        else if (B) {
+          var q = [x, y, z], ax = B.ax, u = (ax + 1) % 3, w = (ax + 2) % 3, cu = (B.lo[u] + B.hi[u]) / 2, cw = (B.lo[w] + B.hi[w]) / 2;
+          var du = q[u] - cu, dw = q[w] - cw, r = Math.sqrt(du * du + dw * dw), f = r > 1e-9 ? insRadial(r, R, dIns) / r : 1;
+          q[u] = cu + du * f; q[w] = cw + dw * f; x = q[0]; y = q[1]; z = q[2];
+        }
+      }
+      out[0] = x + d[0]; out[1] = y + d[1]; out[2] = z + d[2];
+    };
   }
   // 調整後立即更新：網格只改這個物件在頂點緩衝區的那一段；擬合形狀則整組重建
   function applyEdit(o) {
@@ -2525,6 +2608,7 @@
   }
   function editPanel(o) {
     var e = getEdit(o);
+    if (e.gen) return genEditPanel(o, e);
     if (e.pipe) return pipeEditPanel(o, e);
     var v = e.vf, P = o.mesh ? meshParts(o) : null;
     function num(id, label, val, step, unit) { return "<tr><td>" + label + "</td><td><input type='number' id='" + id + "' value='" + fmt(val, 1) + "' step='" + step + "'> " + unit + "</td></tr>"; }
@@ -2566,7 +2650,7 @@
     var e = getEdit(o), v = e.vf, $ = function (id) { return document.getElementById(id); };
     function val(id) { var x = parseFloat($(id).value); return isFinite(x) ? x : null; }
     function bind(id, fn) { var el = $(id); if (!el) return; el.addEventListener("input", function () { var x = val(id); if (x != null) { fn(x); applyEdit(o); } }); }
-    if (e.pipe) {
+    if (e.pipe || e.gen) {
       function odNote(id, nps) { var el = $(id); if (el) el.textContent = nps > 0 ? "Ø" + fmt(odOfNps(nps) * 1000, 1) : ""; }
       bind("edDia", function (x) { if (x > 0) { e.nps = x; odNote("edDiaOd", x); } });
       bind("edBr", function (x) { if (x > 0) { e.nb = x; odNote("edBrOd", x); } });
@@ -2700,8 +2784,9 @@
     sk.branch = { A: C, u: bu, R0: Rb };
     return sk;
   }
-  function pipeXf(e) {
+  function pipeXf(e, o) {
     var sk = e.sk, d = e.d, v = [0, 0, 0], q = [0, 0, 0], dIns = e.ins - e.ins0, ins = false;
+    var gx = !sk && dIns ? genXf(o, { ins0: e.ins0, ins: e.ins, d: [0, 0, 0] }) : null;   // 沒有中心線：保溫厚度改用通用方法
     var sR = sk && e.nps0 ? odOfNps(e.nps) / odOfNps(e.nps0) : 1;
     var sB = e.nb0 != null ? odOfNps(e.nb) / odOfNps(e.nb0) : sR;
     function radial(p, foot, R, s, out) {         // p 離中心線上 foot 的垂直向量依管壁／保溫規則改半徑；保溫殼的點再加厚度差
@@ -2712,9 +2797,10 @@
       out[0] = foot[0] + x * f; out[1] = foot[1] + y * f; out[2] = foot[2] + z * f;
     }
     function lineFoot(p, L) { var t = (p[0] - L.A[0]) * L.u[0] + (p[1] - L.A[1]) * L.u[1] + (p[2] - L.A[2]) * L.u[2]; return [L.A[0] + L.u[0] * t, L.A[1] + L.u[1] * t, L.A[2] + L.u[2] * t]; }
-    return function (p, pid, out, face, isIns) {
+    return function (p, pid, out, face, isIns, vi) {
       v[0] = p[0]; v[1] = p[1]; v[2] = p[2];
       ins = !!isIns;
+      if (gx && ins) gx(p, pid, v, face, isIns, vi);
       if (sk && (sR !== 1 || sB !== 1 || (ins && dIns))) {
         if (sk.arc) {
           var g = sk.arc, w = sub3(v, g.O), x = -dot(w, g.n), y = dot(w, g.a), ph = Math.atan2(y, x);
@@ -2745,16 +2831,21 @@
       out[0] = v[0] + d[0]; out[1] = v[1] + d[1]; out[2] = v[2] + d[2];
     };
   }
+  function genEditPanel(o, e) {
+    var tip = "保溫殼沿表面外擴／內縮，物件本體不動；0＝不畫保溫。軸向取保溫殼外框兩邊相等的方向，端面不會變長。調整只存在畫面，不會寫回檔案。";
+    return "<h2 class='edh'>調整（初步）<span class='help' tabindex='0'>?<span class='tip'>" + tip + "</span></span><button id='edReset' title='清除這個物件的所有調整'>全部重設</button></h2><table>" + insRow(e) +
+      "<tr><td>整體移動 ΔX / ΔY / ΔZ</td><td><input type='number' id='edDx' value='" + fmt(e.d[0] * 1000, 1) + "' step='10'> <input type='number' id='edDy' value='" + fmt(e.d[1] * 1000, 1) + "' step='10'> <input type='number' id='edDz' value='" + fmt(e.d[2] * 1000, 1) + "' step='10'> mm</td></tr></table>";
+  }
   function pipeEditPanel(o, e) {
     function npsRow(id, label, val) {
       return "<tr><td>" + label + "</td><td><input type='number' id='" + id + "' value='" + fmt(val, 3) + "' step='0.5' min='0.125'> 吋 <span class='dim' id='" + id + "Od' title='外徑（mm）'>Ø" + fmt(odOfNps(val) * 1000, 1) + "</span></td></tr>";
     }
     var tip = "管徑改的是外徑（依管規表，Ø 為外徑 mm），截面保持圓形；改管徑時保溫厚度不變。保溫厚度可另外改，保溫殼（含法蘭外保溫、端面保溫圓片）外緣跟著外擴／內縮，0＝不畫保溫。中心線（長度、彎曲半徑、端點）不動，相鄰管件不會跟著動。" +
-      (e.sk ? "" : "<br><b>這個物件沒有擬合出中心線，只能移動。</b>") + "調整只存在畫面，不會寫回檔案。";
+      (e.sk ? "" : "<br><b>這個物件沒有擬合出中心線，只能移動和改保溫厚度（保溫殼沿表面外擴）。</b>") + "調整只存在畫面，不會寫回檔案。";
     var h = "<h2 class='edh'>調整（初步）<span class='help' tabindex='0'>?<span class='tip'>" + tip + "</span></span><button id='edReset' title='清除這個物件的所有調整'>全部重設</button></h2><table>";
     if (e.sk && e.nps0 != null) h += npsRow("edDia", e.nb0 != null ? "主管徑" : "管徑", e.nps);
     if (e.sk && e.nb0 != null) h += npsRow("edBr", "支管徑", e.nb);
-    if (e.sk) h += insRow(e);
+    h += insRow(e);
     h += "<tr><td>整體移動 ΔX / ΔY / ΔZ</td><td><input type='number' id='edDx' value='" + fmt(e.d[0] * 1000, 1) + "' step='10'> <input type='number' id='edDy' value='" + fmt(e.d[1] * 1000, 1) + "' step='10'> <input type='number' id='edDz' value='" + fmt(e.d[2] * 1000, 1) + "' step='10'> mm</td></tr>";
     return h + "</table>";
   }
@@ -3327,7 +3418,8 @@
         : (o.prim.type === "composite" ? valveParams(o) : { type: "box", sizeM: o.size })))),
       path: o.src.path
     };
-    if (o.edit && o.edit.pipe && !editIsId(o.edit)) p.edit = { nps: o.edit.nps, branchNps: o.edit.nb, insulationThicknessM: o.edit.ins, moveM: o.edit.d };
+    if (o.edit && o.edit.gen && !editIsId(o.edit)) p.edit = { insulationThicknessM: o.edit.ins, moveM: o.edit.d };
+    else if (o.edit && o.edit.pipe && !editIsId(o.edit)) p.edit = { nps: o.edit.nps, branchNps: o.edit.nb, insulationThicknessM: o.edit.ins, moveM: o.edit.d };
     else if (o.edit && !editIsId(o.edit)) p.edit = { faceToFaceM: o.edit.vf.F0 * o.edit.sF, nps: o.edit.nps, insulationThicknessM: o.edit.ins, moveM: o.edit.d, parts: Object.keys(o.edit.parts).filter(function (k) { return !partIsId(o.edit.parts[k]); }).map(function (k) { var q = o.edit.parts[k]; return { part: +k + 1, scaleXYZ: q.s, moveM: q.d }; }) };
     return p;
   }
@@ -3438,13 +3530,13 @@
     if (p.pipeRun) h += "<tr><td>PipeRun</td><td>" + esc(p.pipeRun) + "</td></tr>";
     h += "<tr><td>外框中心 (m)</td><td>" + o.center.map(function (v) { return fmt(v, 2); }).join(", ") + "</td></tr>";
     h += "<tr><td>路徑</td><td>" + esc((o.src.path || []).slice(-4).join(" / ")) + "</td></tr>";
-    h += "</table>" + (isValveKind(o.kind) || pipeEditable(o) ? editPanel(o) : "") + "<h2>SP3D 屬性</h2><table>";
+    h += "</table>" + (isValveKind(o.kind) || pipeEditable(o) || insEditable(o) ? editPanel(o) : "") + "<h2>SP3D 屬性</h2><table>";
     Object.keys(o.sp).forEach(function (key) {
       if (o.sp[key] !== "" && o.sp[key] != null) h += "<tr><td>" + esc(key) + "</td><td>" + esc(o.sp[key]) + "</td></tr>";
     });
     h += "</table>";
     el.innerHTML = h;
-    if (isValveKind(o.kind) || pipeEditable(o)) wireEdit(o);
+    if (isValveKind(o.kind) || pipeEditable(o) || insEditable(o)) wireEdit(o);
     var fb = document.getElementById("flipBtn");
     if (fb) fb.addEventListener("click", function () {
       o.flip = !o.flip;
