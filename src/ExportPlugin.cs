@@ -157,7 +157,8 @@ namespace NavisPropertyExport
             string msg = "匯出完成。\n\n"
                 + "匯出物件數：" + result.ItemCount + "（掃描 " + result.ScannedCount + " 個節點）\n"
                 + "屬性類別數：" + result.CategoryCount + "\n"
-                + "耗時：" + result.ElapsedSeconds.ToString("0.0") + " 秒\n\n"
+                + "耗時：" + result.ElapsedSeconds.ToString("0.0") + " 秒"
+                + (exportMeshes ? "（其中網格 " + result.MeshSeconds.ToString("0.0") + " 秒）" : "") + "\n\n"
                 + "檔案位置：\n" + result.JsonPath + "\n" + result.CsvPath;
             if (exportMeshes)
             {

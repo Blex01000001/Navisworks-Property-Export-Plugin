@@ -142,6 +142,7 @@ namespace NavisPropertyExport
                 result.MeshItemCount = meshes.MeshItemCount;
                 result.MeshFailedCount = meshes.FailedCount;
                 result.MeshTriangleCount = meshes.TotalTriangles;
+                result.MeshSeconds = meshes.Seconds;
                 result.MeshBinPath = meshes.BinPath;
                 result.MeshJsonPath = meshes.JsonPath;
             }

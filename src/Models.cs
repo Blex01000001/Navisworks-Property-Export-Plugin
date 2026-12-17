@@ -107,6 +107,7 @@ namespace NavisPropertyExport
         public int MeshItemCount;
         public int MeshFailedCount;
         public long MeshTriangleCount;
+        public double MeshSeconds;
         public string MeshBinPath;
         public string MeshJsonPath;
     }
