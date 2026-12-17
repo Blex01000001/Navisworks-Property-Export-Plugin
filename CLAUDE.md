@@ -29,6 +29,7 @@ Navisworks Manage 2023 外掛「匯出屬性」＋離線網頁檢視器。用於
 - 自動置中（`fitView`，離群值裁切、`#fitAll` 全部顯示）、圓周分段、線框、光影、類別開關。
 - **閥門調整面板**（`valveFrame/editXf/editPanel/wireEdit/applyEdit`）：Face to Face、管徑（吋，截面保持圓形）、整體位移；Face to Face 只動「本體零件」，閥桿／手輪／致動器剛性不動；套焊小閥門兩端與保溫錐連成一個部件時當「混合零件」（`p.mixed`，`bodyW` 依離管中心線距離給權重，靠管線的頂點沿流向拉長、本體範圍 `vf.core` 內不動）；描述含 SW／SOCKET 時 `swSocket` 找承插口內側端面 `vf.sock`（近中心線、半徑 ≤0.9×外徑的頂點中最靠端面的內側站位），`swMap` 讓承插口整段平移、只拉長 `vf.swCore`～`vf.sock` 之間；網格拆成連通「部件」（`meshParts`），可單獨改尺寸（圓柱＝高＋直徑、方塊＝X/Y/Z）與位移，選取部件高亮；流向軸由相鄰零件投票、再用網格本體圓柱軸向判斷，管中心線取 SP3D `Location`。調整只存在畫面。選取物件時在原點畫 XYZ 座標軸（紅綠藍）。
 - **管件調整**（`pipeEditable/pipeSkel/teeSkel/elbowFromBox/pipeXf/pipeEditPanel`）：直管、彎頭、法蘭、盲法蘭、三通可改管徑（變徑三通另有支管徑）與位移；`o.edit.pipe=true`。依中心線（直線／圓弧／主管＋支管）徑向變換，管壁乘外徑比、保溫與法蘭外緣平移半徑差。更新方式：網格只用 `bufferSubData` 改該物件的頂點區段，擬合形狀則重建。
+- **保溫厚度調整**（`insRow/insRadial/insHidden/meshInsV`，`o.edit.ins0/ins`）：管件與閥門面板都有；保溫殼頂點（`m.insV`，來自 `findShell`）離中心線 r ≥ 管外徑/2 時加厚度差、更內側依比例縮放；閥門在本體變換後套用。厚度 0 不畫保溫殼（`o.insHid` 變動時 `geoDirty` 重建）。其他有保溫的物件（`insEditable`，異徑管、Cap、Coupling、支管座、儀表）用 `o.edit.gen`：`genXf`＋`meshInsDir`（保溫殼頂點沿去掉軸向分量的平均法線移動），面板只有保溫厚度與位移；沒中心線的管件也用它。
 
 ## 測試方式（容器內）
 - 外掛語法檢查：mono `mcs` ＋自寫 stub（無法執行 Navisworks）。
