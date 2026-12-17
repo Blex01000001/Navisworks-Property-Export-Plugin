@@ -144,6 +144,13 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 - 版面：標題為「Navisworks Model Review/Revise」（左側有圖示）。左側導覽列可按標題旁的「«」收合成窄欄（「»」展開，狀態記在瀏覽器裡）；「匯入檔案」「匯入資料夾」在同一行；「顯示」區段預設收合，「操作」可點標題開合。「只畫線框」「顯示保溫層」是畫面上方的懸浮切換按鈕（亮起＝開啟）。統計數字與網格數量已移除，只在未載入網格或網格對不上時顯示警告。較長的說明改成圓圈問號（?）圖示，滑鼠移上去或點一下即顯示，點其他地方或按 Esc 關閉。
 - 右側面板顯示擬合結果與解析後的屬性（管徑、長度、斷面、重量、位置）。
 - 「匯出重建參數」會輸出 `reconstruction.json`：每個物件一筆，單位統一為公尺／公斤，含種類、管徑（含外徑換算）、長度、型鋼斷面、位置、外框、擬合的圓柱（含方向單位向量與起訖端點）或方塊參數，可直接餵給之後的參數化畫布。
+- 「匯出 DXF」（單位可選公釐／公尺）：把目前畫面上的模型輸出成 AutoCAD 可開的 `名稱.dxf`（DXF R12 文字格式，開啟後可另存 DWG）。
+  - 幾何：有網格用真實網格，否則用擬合形狀；**包含檢視器裡的調整**（閥門 Face to Face、管徑、位移、部件）。寫成 Polyface Mesh，物件內依連通區塊拆開，頂點依座標去重。
+  - 圖層依類別：`NW-PIPE`、`NW-FITTING`、`NW-VALVE`、`NW-CONTROL-VALVE`、`NW-SAFETY-VALVE`、`NW-INSTRUMENT`、`NW-EQUIPMENT`、`NW-STRUCTURE`、`NW-SUPPORT`…；保溫殼另放 `NW-<類別>-INSUL`，方便在 AutoCAD 關閉保溫層。顏色為 BYLAYER（最接近類別色的 AutoCAD 色號）。
+  - 每個物件一個圖塊（`NW<編號>_<名稱>`，基準點＝外框中心），插在原座標；屬性寫成隱藏的圖塊屬性：`NW_INDEX`、`NW_NAME`、`NW_KIND`、`NW_PATH`、SP3D 等類別的所有屬性（名稱轉成大寫英數標籤，例如 `INSULATION_THICKNESS`），有調整的物件另有 `NW_EDIT`（例如 `NPS 16->12; FtF x1.5`）。中文以 `\U+XXXX` 寫入，AutoCAD 會顯示成原本的字。
+  - 只匯出開著的類別；關掉「顯示保溫層」就不匯出保溫殼。
+  - **轉成 3D 實體**：在 AutoCAD 用 `APPLOAD` 載入 `tools/nw-mesh2solid.lsp`，執行 `NWSOLID`。每個圖塊裡的 Polyface 會用 `MESHSMOOTH`（不平滑）→ `CONVTOSOLID` 轉成 3D 實體並放回圖塊，圖層、屬性不變，可用 `U` 一次還原；不封閉（有破洞）的網格轉不成實體，保留網格，圖塊名稱存在 `!*NW-FAILED*`。需完整版 AutoCAD 2015 以上（LT 沒有 AutoLISP）。LNG-12514 樣本中約 2/3 的部件是封閉的。
+  - **為什麼不直接輸出 DWG**：DWG 是 Autodesk 的封閉格式，沒有公開規格；要寫出 AutoCAD 能正確開啟的 DWG，必須使用付費函式庫——Open Design Alliance 的 ODA Drawings SDK（會員年費）或 Autodesk RealDWG（授權費），而且都是原生 DLL，與本專案「單檔離線網頁、外掛不用 NuGet／外部套件」的做法不合。DXF 是 Autodesk 公開的交換格式，AutoCAD 開啟後另存 DWG 即可，結果相同。市售的 AstraPlant DWG Exporter 轉 3D 實體時同樣需要安裝 AutoCAD。
 
 限制：斜管的方向由外框解出，若管徑或 Length 與外框對不上（誤差超過約 3%）就退回方塊；斜管正負號若無相鄰管件可判斷，面板會標示「正負號不確定」；其他斜向物件（斜撐等）的外框比實際大，只能當粗略範圍；沒有旋轉資訊，擬合不出的管件（少數彎頭、Sockolet、PSV、盲板等）仍畫成外框方塊；閥門形狀只是近似；Port 與維修空間預設隱藏。
 
