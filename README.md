@@ -149,7 +149,7 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
   - 圖層依類別：`NW-PIPE`、`NW-FITTING`、`NW-VALVE`、`NW-CONTROL-VALVE`、`NW-SAFETY-VALVE`、`NW-INSTRUMENT`、`NW-EQUIPMENT`、`NW-STRUCTURE`、`NW-SUPPORT`…；保溫殼另放 `NW-<類別>-INSUL`，方便在 AutoCAD 關閉保溫層。顏色為 BYLAYER（最接近類別色的 AutoCAD 色號）。
   - 每個物件一個圖塊（`NW<編號>_<名稱>`，基準點＝外框中心），插在原座標；屬性寫成隱藏的圖塊屬性：`NW_INDEX`、`NW_NAME`、`NW_KIND`、`NW_PATH`、SP3D 等類別的所有屬性（名稱轉成大寫英數標籤，例如 `INSULATION_THICKNESS`），有調整的物件另有 `NW_EDIT`（例如 `NPS 16->12; FtF x1.5`）。中文以 `\U+XXXX` 寫入，AutoCAD 會顯示成原本的字。
   - 只匯出開著的類別；關掉「顯示保溫層」就不匯出保溫殼。
-  - **轉成 3D 實體**：在 AutoCAD 用 `APPLOAD` 載入 `tools/nw-mesh2solid.lsp`，執行 `NWSOLID`。每個圖塊裡的 Polyface 會用 `MESHSMOOTH`（不平滑）→ `CONVTOSOLID` 轉成 3D 實體並放回圖塊，圖層、屬性不變，可用 `U` 一次還原；不封閉（有破洞）的網格轉不成實體，保留網格，圖塊名稱存在 `!*NW-FAILED*`。需完整版 AutoCAD 2015 以上（LT 沒有 AutoLISP）。LNG-12514 樣本中約 2/3 的部件是封閉的。
+  - **轉成 3D 實體**：在 AutoCAD 載入 `tools/nw-mesh2solid.lsp`（指令 `APPLOAD` 選檔按「載入」，或把檔案拖進繪圖區），再輸入 `NWSOLID`；完成時指令列顯示 `NWSOLID done: … converted to 3D solids …`（按 F2 看完整紀錄）。每個圖塊裡的 Polyface 會用 entmake 建成網格物件（MESH）→ `CONVTOSOLID` 轉成 3D 實體並放回圖塊（不用 `MESHSMOOTH`：它會跳出確認對話框，在腳本裡被取消）。轉成功後選一個物件按 `LIST`，或 `BEDIT` 打開圖塊，可看到 3D 實體（3DSOLID），圖層、屬性不變，可用 `U` 一次還原；不封閉（有破洞）的網格轉不成實體，保留網格，圖塊名稱存在 `!*NW-FAILED*`。需完整版 AutoCAD 2015 以上（LT 沒有 AutoLISP）。LNG-12514 樣本中約 2/3 的部件是封閉的。
   - **為什麼不直接輸出 DWG**：DWG 是 Autodesk 的封閉格式，沒有公開規格；要寫出 AutoCAD 能正確開啟的 DWG，必須使用付費函式庫——Open Design Alliance 的 ODA Drawings SDK（會員年費）或 Autodesk RealDWG（授權費），而且都是原生 DLL，與本專案「單檔離線網頁、外掛不用 NuGet／外部套件」的做法不合。DXF 是 Autodesk 公開的交換格式，AutoCAD 開啟後另存 DWG 即可，結果相同。市售的 AstraPlant DWG Exporter 轉 3D 實體時同樣需要安裝 AutoCAD。
 
 限制：斜管的方向由外框解出，若管徑或 Length 與外框對不上（誤差超過約 3%）就退回方塊；斜管正負號若無相鄰管件可判斷，面板會標示「正負號不確定」；其他斜向物件（斜撐等）的外框比實際大，只能當粗略範圍；沒有旋轉資訊，擬合不出的管件（少數彎頭、Sockolet、PSV、盲板等）仍畫成外框方塊；閥門形狀只是近似；Port 與維修空間預設隱藏。
