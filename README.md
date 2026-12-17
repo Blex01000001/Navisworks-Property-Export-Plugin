@@ -38,6 +38,8 @@ build.bat install
 ```
 `PackageContents.xml` 來自 `bundle\PackageContents.xml`；`Nw20` 代表 Navisworks 2023。
 
+**支援版本**：目前只建置、安裝給 Navisworks **Manage 2023**（`SeriesMin/SeriesMax = Nw20`，`Contents\v20`；`Platform="NAVMAN|NAVSIM"`，所以 Simulate 2023 也會載入；Freedom 不支援外掛）。Navisworks 的 .NET API 只在同一個主版本內相容，要給其他版本用需用該版的 DLL 重新編譯：改 `build.bat` 的 `NAVIS_DIR`，並把 `PackageContents.xml` 的 `Nw20`／`v20` 改成對應代號（2024＝Nw21／v21、2025＝Nw22／v22、2026＝Nw23／v23；2024 起為 .NET Framework 4.8）。程式只用 C# 5 與 2018 年以後都有的 API（屬性、外框、COM `GenerateSimplePrimitives`），預期不需改程式碼，但除了 2023 都還沒實測。
+
 **備選：系統層級（需系統管理員權限）**
 ```
 C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\NavisPropertyExport.dll
