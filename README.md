@@ -50,12 +50,13 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 
 ## 3. 使用
 
-1. 開啟模型，在模型樹或畫面選取物件。
+1. 開啟模型，在模型樹或畫面選取物件（也可以不選，改用選集當範圍）。
 2. 到「增益集（Add-ins）」頁籤，點「匯出屬性」（可能在 External Tools 下拉選單內）。
-3. 選擇範圍：「只匯出選取的物件」或「包含所有子物件」，以及兩個篩選選項（預設都勾選）：
+3. 選擇**匯出範圍**：「目前選取」或文件裡的任一個選集／搜尋集（只匯出該集合的成員，大廠區的檔案會小很多）；再選「只匯出範圍內的物件」或「包含所有子物件」，以及篩選選項（前兩個預設勾選）：
    - **只匯出有 SP3D 屬性的節點**：略過沒有 `SP3D` 類別的節點（例如 Smart 3D 物件底下的純幾何葉節點）。
    - **略過材料、幾何旗標、TimeLiner 類別**：不輸出 `LcOaExMaterial`、`LcOpGeometryProperty`、`LcOdpTimeLinerProperty`；`LcOaNode`（名稱、類型、來源檔案、圖層）和 `SP3D` 會保留。
    - **同時匯出網格**（預設關閉）：另外輸出 `名稱.meshes.bin` 與 `名稱.meshes.json`（真實三角網格，供網頁檢視器使用）。需要重新編譯（`build.bat` 會多參考兩個 ComApi DLL）；檔案較大、較慢。
+   - **同時匯出選集與搜尋集的成員**（文件有集合時預設勾選）：每個集合記下它包含哪些匯出物件，檢視器可用來篩選、顯示和批次調整。搜尋集會在匯出時重新搜尋一次。
 4. 展開後超過 5000 個物件會先詢問是否繼續。
 5. 在「另存新檔」視窗選資料夾並**輸入名稱**（預設為模型檔名，不需副檔名）。輸出檔名 = 名稱 + 固定後綴：`名稱.properties.json`、`名稱.summary.csv`（勾選網格時另有 `名稱.meshes.json`、`名稱.meshes.bin`），放在所選資料夾；任何一個已存在會列出並詢問是否覆蓋。輸入 `abc.json` 或 `abc.properties.json` 都會取 `abc` 當名稱。
 6. 匯出中可按「取消」；取消或失敗不會留下殘缺檔案。
@@ -66,24 +67,37 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 **名稱.properties.json**（UTF-8，不含 BOM；`meta` 在勾選網格時多 `meshIndexFile`、`meshBinFile` 記錄對應的網格檔名）
 ```
 {
-  "meta": { "exportedAt", "sourceFile", "modelUnits", "includeDescendants", "scannedCount", "onlySp3dNodes", "skipBuiltInCategories" },
+  "meta": { "formatVersion": 2, "exportedAt", "sourceFile", "modelUnits", "unitsToMeters", "scope",
+            "includeDescendants", "scannedCount", "onlySp3dNodes", "skipBuiltInCategories" },
   "items": [ {
     "index",   // 實際寫出的順序，從 0 開始
     "path": ["根", ..., "物件"],
     "displayName", "classDisplayName", "hasGeometry",
+    "node": 12,          // 模型樹節點編號（tree[] 的 id）
+    "model": 0,          // 來源檔（models[] 的 index）
+    "guid",              // InstanceGuid（有才寫）
+    "color": "#8a8a8a", "transparency": 0,          // Navisworks 目前的顏色與透明度（0＝不透明）
+    "originalColor", "originalTransparency",        // 只有被外觀設定覆寫過才寫：檔案原本的顏色
     "boundingBox": { "min": {x,y,z}, "max": {x,y,z} }  // 無外框時為 null
     "categories": [ { "displayName", "name",
        "properties": [ { "displayName", "name", "displayValue", "valueType", "value" } ] } ]
   } ],
-  "itemCount": 123   // 實際寫出的物件數（篩選後，放在 items 之後）
+  "itemCount": 123,  // 實際寫出的物件數（篩選後，放在 items 之後）
+  "bounds": { "min": {x,y,z}, "max": {x,y,z} },     // 所有匯出物件的外框（模型單位）
+  "models": [ { "index", "fileName", "sourceFileName", "units", "unitsToMeters", "node" } ],   // 來源檔（NWC、DWG…）
+  "tree": [ { "id", "p", "name", "cls", "item", "model", "hidden" } ],  // 模型樹：匯出物件與所有上層節點，p＝父節點（根為 -1）
+  "selectionSets": [ { "name", "folder": ["資料夾"…], "type": "selection|search", "unmatched", "items": [index…] } ]
 }
 ```
+- `formatVersion` 2 起才有顏色、模型樹、來源檔、選集與 `bounds`；舊檔仍可載入（檢視器退回類別色、依 `path` 建樹）。
+- 顏色：物件本身沒有幾何時取第一個有幾何的子孫。`tree` 的 `item` 是該節點被匯出時的 `index`，`model` 表示該節點是某個來源檔的根節點，`hidden` 是匯出時在 Navisworks 被隱藏。
+- 選集成員是幾何子節點時對到最近的匯出上層；成員是上層節點（例如管線號）時展開成底下所有匯出物件；對不到任何匯出物件的成員數記在 `unmatched`。
 - `value` 是原始型別的值（數字、布林、字串、座標物件或 null）；`DoubleLength` 為模型單位的原始數字，單位見 `meta.modelUnits`。
 - 某欄位讀取失敗時，該處會多一個 `"error"` 欄位，其餘繼續匯出。
 
 **名稱.meshes.json / 名稱.meshes.bin**（只在勾選「同時匯出網格」時產生）
 
-- `meshes.json`：`{ format, binFile, modelUnits, origin:{x,y,z}, itemCount, items:[ {i, o, v, t} ] }`。`i` = 對應 `properties.json` 的 `index`；`o` = 該物件在 `meshes.bin` 的位元組位置；`v` = 頂點數；`t` = 三角形數；超過單物件上限（20 萬三角形）時多 `truncated: true`。
+- `meshes.json`：`{ format, binFile, modelUnits, unitsToMeters, origin:{x,y,z}, itemCount, items:[ {i, o, v, t, c} ] }`。`i` = 對應 `properties.json` 的 `index`；`o` = 該物件在 `meshes.bin` 的位元組位置；`v` = 頂點數；`t` = 三角形數；超過單物件上限（20 萬三角形）時多 `truncated: true`。物件內有不只一種顏色時多 `c: [[起始三角形, "#rrggbb", 透明度], …]`（例如閥門手輪與閥體不同色），不同顏色的區段不共用頂點。
 - `meshes.bin`（小端序）：每個物件一段，依序為 `v*3` 個 float32（世界座標減去 `origin`，單位同 `modelUnits`）與 `t*3` 個 uint32 索引（該物件內的頂點編號）。相同座標的頂點已合併。
 - 物件本身沒有幾何時（例如 Geometry Group 節點），會合併其子孫幾何節點的網格；沒有任何幾何的物件不會出現在 `items`。
 

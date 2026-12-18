@@ -28,7 +28,8 @@ namespace NavisPropertyExport
             return name.Length == 0 ? "export" : name;
         }
 
-        public static ExportResult Export(IList<ModelItem> items, ExportContext ctx, ProgressForm progress)
+        /// <summary>sets：要一起寫出成員清單的選集／搜尋集（可為 null）。</summary>
+        public static ExportResult Export(Document doc, IList<ModelItem> items, ExportContext ctx, List<SetInfo> sets, ProgressForm progress)
         {
             Stopwatch clock = Stopwatch.StartNew();
             ExportResult result = new ExportResult();
@@ -41,6 +42,9 @@ namespace NavisPropertyExport
             MeshWriter meshes = ctx.ExportMeshes ? new MeshWriter(ctx.Directory, ctx.BaseName) : null;
 
             ItemReader reader = new ItemReader();
+            TreeBuilder tree = new TreeBuilder();
+            reader.Tree = tree;
+            double[] bmin = null, bmax = null;   // 所有匯出物件的外框（模型單位）
             ReadOptions readOptions = new ReadOptions();
             readOptions.OnlySp3dNodes = ctx.OnlySp3dNodes;
             readOptions.SkipBuiltInCategories = ctx.SkipBuiltInCategories;
@@ -57,9 +61,13 @@ namespace NavisPropertyExport
 
                     j.Name("meta");
                     j.BeginObject(false);
+                    j.Property("formatVersion", 2);
                     j.Property("exportedAt", DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture));
                     j.Property("sourceFile", ctx.SourceFile);
                     j.Property("modelUnits", ctx.ModelUnits);
+                    // 模型單位 → 公尺；外框、網格座標都是模型單位，乘上這個數字就是公尺
+                    if (ctx.UnitsToMeters > 0) j.Property("unitsToMeters", ctx.UnitsToMeters);
+                    j.Property("scope", ctx.ScopeName);
                     j.Property("includeDescendants", ctx.IncludeDescendants);
                     j.Property("scannedCount", items.Count);
                     j.Property("onlySp3dNodes", ctx.OnlySp3dNodes);
@@ -86,6 +94,11 @@ namespace NavisPropertyExport
                         {
                             ItemJson.Write(j, rec);
                             summary.Add(rec);
+                            if (rec.HasBoundingBox)
+                            {
+                                if (bmin == null) { bmin = (double[])rec.BoxMin.Clone(); bmax = (double[])rec.BoxMax.Clone(); }
+                                for (int a = 0; a < 3; a++) { bmin[a] = Math.Min(bmin[a], rec.BoxMin[a]); bmax[a] = Math.Max(bmax[a], rec.BoxMax[a]); }
+                            }
                             // 網格以「實際寫出的 index」為鍵；只有 SP3D 節點但幾何在子節點時，連同子孫幾何一起取
                             if (meshes != null) meshes.AddItem(rec.Index, items[i], !ctx.IncludeDescendants || ctx.OnlySp3dNodes);
                             written++;
@@ -110,6 +123,34 @@ namespace NavisPropertyExport
                         j.EndArray();
                         // 篩選後的實際筆數要寫完才知道，所以放在 items 之後
                         j.Property("itemCount", written);
+
+                        // 整體外框（模型單位）：檢視器可先用它畫出範圍、決定視角
+                        j.Name("bounds");
+                        if (bmin != null)
+                        {
+                            j.BeginObject(true);
+                            j.Name("min"); j.WritePoint(bmin);
+                            j.Name("max"); j.WritePoint(bmax);
+                            j.EndObject();
+                        }
+                        else j.Null();
+
+                        // 模型樹（匯出物件與所有上層節點）與來源檔
+                        progress.SetMessage("寫入模型樹…");
+                        tree.Write(j);
+
+                        // 選集／搜尋集：成員對到匯出物件的 index
+                        if (sets != null && sets.Count > 0)
+                        {
+                            List<SetRecord> recs = new List<SetRecord>();
+                            for (int si = 0; si < sets.Count; si++)
+                            {
+                                progress.SetMessage("讀取選集 " + (si + 1) + " / " + sets.Count + "：" + sets[si].Label);
+                                recs.Add(SetReader.Resolve(doc, sets[si], tree));
+                            }
+                            SetReader.Write(j, recs);
+                            result.SetCount = recs.Count;
+                        }
                         j.EndObject();
                         sw.Write('\n');
                     }

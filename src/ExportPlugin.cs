@@ -57,9 +57,10 @@ namespace NavisPropertyExport
             // 取選取物件（立刻複製成 List，避免後續選取變動影響）
             List<ModelItem> selected = new List<ModelItem>();
             foreach (ModelItem m in doc.CurrentSelection.SelectedItems) selected.Add(m);
-            if (selected.Count == 0)
+            List<SetInfo> sets = SetReader.List(doc);
+            if (selected.Count == 0 && sets.Count == 0)
             {
-                Info("請先在模型中選取要匯出的物件。");
+                Info("請先在模型中選取要匯出的物件（或建立選集／搜尋集）。");
                 return 0;
             }
 
@@ -68,13 +69,35 @@ namespace NavisPropertyExport
             bool onlySp3d;
             bool skipBuiltIn;
             bool exportMeshes;
-            using (OptionsForm opt = new OptionsForm(selected.Count))
+            bool exportSets;
+            int scopeSet;
+            string[] labels = new string[sets.Count];
+            for (int i = 0; i < sets.Count; i++) labels[i] = sets[i].Label + (sets[i].IsSearch ? "（搜尋集）" : "");
+            using (OptionsForm opt = new OptionsForm(selected.Count, labels))
             {
                 if (opt.ShowDialog() != WinForms.DialogResult.OK) return 0;
                 includeDescendants = opt.IncludeDescendants;
                 onlySp3d = opt.OnlySp3dNodes;
                 skipBuiltIn = opt.SkipBuiltInCategories;
                 exportMeshes = opt.ExportMeshes;
+                exportSets = opt.ExportSets;
+                scopeSet = opt.ScopeSetIndex;
+            }
+
+            // 範圍來源是選集：改用選集的成員
+            string scopeName = "selection";
+            if (scopeSet >= 0)
+            {
+                using (new WaitCursor())
+                {
+                    selected = SetReader.Members(doc, sets[scopeSet]);
+                }
+                scopeName = sets[scopeSet].Label;
+                if (selected.Count == 0)
+                {
+                    Info("選集「" + scopeName + "」沒有任何物件。");
+                    return 0;
+                }
             }
 
             // 2) 展開並去重
@@ -131,6 +154,9 @@ namespace NavisPropertyExport
             ctx.ExportMeshes = exportMeshes;
             ctx.SourceFile = doc.FileName;
             ctx.ModelUnits = doc.Units.ToString();   // 【不確定】Document.Units 為 Units 列舉
+            ctx.UnitsToMeters = UnitScale.ToMeters(ctx.ModelUnits);
+            ctx.ScopeName = scopeName;
+            ctx.ExportSets = exportSets;
 
             // 5) 匯出
             ExportResult result;
@@ -139,7 +165,7 @@ namespace NavisPropertyExport
                 progress.Show();
                 try
                 {
-                    result = Exporter.Export(items, ctx, progress);
+                    result = Exporter.Export(doc, items, ctx, exportSets ? sets : null, progress);
                 }
                 finally
                 {
@@ -157,6 +183,7 @@ namespace NavisPropertyExport
             string msg = "匯出完成。\n\n"
                 + "匯出物件數：" + result.ItemCount + "（掃描 " + result.ScannedCount + " 個節點）\n"
                 + "屬性類別數：" + result.CategoryCount + "\n"
+                + (result.SetCount > 0 ? "選集／搜尋集：" + result.SetCount + " 個\n" : "")
                 + "耗時：" + result.ElapsedSeconds.ToString("0.0") + " 秒"
                 + (exportMeshes ? "（其中網格 " + result.MeshSeconds.ToString("0.0") + " 秒）" : "") + "\n\n"
                 + "檔案位置：\n" + result.JsonPath + "\n" + result.CsvPath;
