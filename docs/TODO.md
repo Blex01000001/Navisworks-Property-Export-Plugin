@@ -147,5 +147,11 @@
 ### 匯出 DXF／轉 3D 實體（2026-12）
 - 已做：檢視器「匯出 DXF」（R12、Polyface、類別圖層＋保溫圖層、每物件一個圖塊＋隱藏屬性、含檢視器調整、公釐／公尺）；`tools/nw-mesh2solid.lsp`（`NWSOLID`：圖塊內的 Polyface → MESHSMOOTH → CONVTOSOLID → 放回圖塊）。容器內用 ezdxf 驗證檔案結構與調整後尺寸；**尚未在 AutoCAD 實機開檔與執行 LISP**。
 - 不直接寫 DWG 的原因：DWG 是封閉格式，要用付費函式庫（ODA Drawings SDK 或 Autodesk RealDWG），且是原生 DLL，不符合單檔離線網頁／外掛不用 NuGet 的做法；DXF 開啟後另存 DWG 結果相同。
-- 限制：不封閉的網格（多數保溫殼兩端開口、部分零件）轉不成實體，保留網格；沒有材質色（用類別色）；相同形狀沒有共用圖塊；R12 每個 Polyface 最多 32767 個頂點，超過會切成多塊（那一塊就轉不成實體）；整廠（130 萬三角形）DXF 估計約 120 MB，瀏覽器記憶體與 AutoCAD 開檔時間待實測。
+- 限制：不封閉的網格（多數保溫殼兩端開口、部分零件）轉不成實體，保留網格；顏色只有最接近的 AutoCAD 色號（R12 沒有全彩）；相同形狀沒有共用圖塊；R12 每個 Polyface 最多 32767 個頂點，超過會切成多塊（那一塊就轉不成實體）；整廠（130 萬三角形）DXF 估計約 120 MB，瀏覽器記憶體與 AutoCAD 開檔時間待實測。
 - 可做：圖層改依 Pipeline／系統階層；保溫殼兩端補面讓它也能轉實體；相同形狀共用圖塊；外掛直接輸出 DXF 並帶 Navisworks 顏色。
+
+### 顏色、模型樹、來源檔、選集、外框與單位（2026-12）
+- 外掛（formatVersion 2）：物件加 `node`／`model`／`guid`／`color`／`transparency`（被外觀設定覆寫時另有原始色）；`tree[]`（匯出物件與所有上層節點的 id、父節點、名稱、類別、是否隱藏）、`models[]`（來源檔 FileName／SourceFileName／Units）、`selectionSets[]`（成員對到匯出 index）、`bounds`、`meta.unitsToMeters`；匯出範圍可選某個選集；meshes.json 依顏色分段（`c`），不同顏色不共用頂點。容器內只用 mono＋stub 做語法檢查。
+- 待實機確認：`ModelItem.HasModel／Model`、`Model.SourceFileName／Units`、`SelectionSets.RootItem`、`Search.FindAll(doc, false)`、`ModelGeometry.ActiveColor／OriginalColor` 是否如預期；`ModelItem` 當 Dictionary 鍵是否以節點相等（否則樹會多出重複中間層）；搜尋集在大模型上 FindAll 的耗時；顏色分段斷開頂點後保溫殼辨識是否仍正常。
+- 檢視器：原色切換（DXF 帶顏色）、模型樹／來源檔開關、集合清單＋搜尋、群組面板（只顯示／隱藏／聚焦、批次調整管徑／保溫厚度／移動、統計管長）、框選、量距、背景載入網格、DXF 圖層依來源檔／管線號、`$INSUNITS`。以 LNG-12514 加上模擬的 v2 欄位測試（真實 v2 匯出尚未取得）。
+- 可做：巢狀圖塊（依樹狀結構）、把自建集合與調整存成檔案、框選改成外框相交、量距吸附端點／中心線。
