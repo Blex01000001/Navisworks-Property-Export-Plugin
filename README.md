@@ -50,12 +50,13 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 
 ## 3. 使用
 
-1. 開啟模型，在模型樹或畫面選取物件。
+1. 開啟模型，在模型樹或畫面選取物件（也可以不選，改用選集當範圍）。
 2. 到「增益集（Add-ins）」頁籤，點「匯出屬性」（可能在 External Tools 下拉選單內）。
-3. 選擇範圍：「只匯出選取的物件」或「包含所有子物件」，以及兩個篩選選項（預設都勾選）：
+3. 選擇**匯出範圍**：「目前選取」或文件裡的任一個選集／搜尋集（只匯出該集合的成員，大廠區的檔案會小很多）；再選「只匯出範圍內的物件」或「包含所有子物件」，以及篩選選項（前兩個預設勾選）：
    - **只匯出有 SP3D 屬性的節點**：略過沒有 `SP3D` 類別的節點（例如 Smart 3D 物件底下的純幾何葉節點）。
    - **略過材料、幾何旗標、TimeLiner 類別**：不輸出 `LcOaExMaterial`、`LcOpGeometryProperty`、`LcOdpTimeLinerProperty`；`LcOaNode`（名稱、類型、來源檔案、圖層）和 `SP3D` 會保留。
    - **同時匯出網格**（預設關閉）：另外輸出 `名稱.meshes.bin` 與 `名稱.meshes.json`（真實三角網格，供網頁檢視器使用）。需要重新編譯（`build.bat` 會多參考兩個 ComApi DLL）；檔案較大、較慢。
+   - **同時匯出選集與搜尋集的成員**（文件有集合時預設勾選）：每個集合記下它包含哪些匯出物件，檢視器可用來篩選、顯示和批次調整。搜尋集會在匯出時重新搜尋一次。
 4. 展開後超過 5000 個物件會先詢問是否繼續。
 5. 在「另存新檔」視窗選資料夾並**輸入名稱**（預設為模型檔名，不需副檔名）。輸出檔名 = 名稱 + 固定後綴：`名稱.properties.json`、`名稱.summary.csv`（勾選網格時另有 `名稱.meshes.json`、`名稱.meshes.bin`），放在所選資料夾；任何一個已存在會列出並詢問是否覆蓋。輸入 `abc.json` 或 `abc.properties.json` 都會取 `abc` 當名稱。
 6. 匯出中可按「取消」；取消或失敗不會留下殘缺檔案。
@@ -66,24 +67,37 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 **名稱.properties.json**（UTF-8，不含 BOM；`meta` 在勾選網格時多 `meshIndexFile`、`meshBinFile` 記錄對應的網格檔名）
 ```
 {
-  "meta": { "exportedAt", "sourceFile", "modelUnits", "includeDescendants", "scannedCount", "onlySp3dNodes", "skipBuiltInCategories" },
+  "meta": { "formatVersion": 2, "exportedAt", "sourceFile", "modelUnits", "unitsToMeters", "scope",
+            "includeDescendants", "scannedCount", "onlySp3dNodes", "skipBuiltInCategories" },
   "items": [ {
     "index",   // 實際寫出的順序，從 0 開始
     "path": ["根", ..., "物件"],
     "displayName", "classDisplayName", "hasGeometry",
+    "node": 12,          // 模型樹節點編號（tree[] 的 id）
+    "model": 0,          // 來源檔（models[] 的 index）
+    "guid",              // InstanceGuid（有才寫）
+    "color": "#8a8a8a", "transparency": 0,          // Navisworks 目前的顏色與透明度（0＝不透明）
+    "originalColor", "originalTransparency",        // 只有被外觀設定覆寫過才寫：檔案原本的顏色
     "boundingBox": { "min": {x,y,z}, "max": {x,y,z} }  // 無外框時為 null
     "categories": [ { "displayName", "name",
        "properties": [ { "displayName", "name", "displayValue", "valueType", "value" } ] } ]
   } ],
-  "itemCount": 123   // 實際寫出的物件數（篩選後，放在 items 之後）
+  "itemCount": 123,  // 實際寫出的物件數（篩選後，放在 items 之後）
+  "bounds": { "min": {x,y,z}, "max": {x,y,z} },     // 所有匯出物件的外框（模型單位）
+  "models": [ { "index", "fileName", "sourceFileName", "units", "unitsToMeters", "node" } ],   // 來源檔（NWC、DWG…）
+  "tree": [ { "id", "p", "name", "cls", "item", "model", "hidden" } ],  // 模型樹：匯出物件與所有上層節點，p＝父節點（根為 -1）
+  "selectionSets": [ { "name", "folder": ["資料夾"…], "type": "selection|search", "unmatched", "items": [index…] } ]
 }
 ```
+- `formatVersion` 2 起才有顏色、模型樹、來源檔、選集與 `bounds`；舊檔仍可載入（檢視器退回類別色、依 `path` 建樹）。
+- 顏色：物件本身沒有幾何時取第一個有幾何的子孫。`tree` 的 `item` 是該節點被匯出時的 `index`，`model` 表示該節點是某個來源檔的根節點，`hidden` 是匯出時在 Navisworks 被隱藏。
+- 選集成員是幾何子節點時對到最近的匯出上層；成員是上層節點（例如管線號）時展開成底下所有匯出物件；對不到任何匯出物件的成員數記在 `unmatched`。
 - `value` 是原始型別的值（數字、布林、字串、座標物件或 null）；`DoubleLength` 為模型單位的原始數字，單位見 `meta.modelUnits`。
 - 某欄位讀取失敗時，該處會多一個 `"error"` 欄位，其餘繼續匯出。
 
 **名稱.meshes.json / 名稱.meshes.bin**（只在勾選「同時匯出網格」時產生）
 
-- `meshes.json`：`{ format, binFile, modelUnits, origin:{x,y,z}, itemCount, items:[ {i, o, v, t} ] }`。`i` = 對應 `properties.json` 的 `index`；`o` = 該物件在 `meshes.bin` 的位元組位置；`v` = 頂點數；`t` = 三角形數；超過單物件上限（20 萬三角形）時多 `truncated: true`。
+- `meshes.json`：`{ format, binFile, modelUnits, unitsToMeters, origin:{x,y,z}, itemCount, items:[ {i, o, v, t, c} ] }`。`i` = 對應 `properties.json` 的 `index`；`o` = 該物件在 `meshes.bin` 的位元組位置；`v` = 頂點數；`t` = 三角形數；超過單物件上限（20 萬三角形）時多 `truncated: true`。物件內有不只一種顏色時多 `c: [[起始三角形, "#rrggbb", 透明度], …]`（例如閥門手輪與閥體不同色），不同顏色的區段不共用頂點。
 - `meshes.bin`（小端序）：每個物件一段，依序為 `v*3` 個 float32（世界座標減去 `origin`，單位同 `modelUnits`）與 `t*3` 個 uint32 索引（該物件內的頂點編號）。相同座標的頂點已合併。
 - 物件本身沒有幾何時（例如 Geometry Group 節點），會合併其子孫幾何節點的網格；沒有任何幾何的物件不會出現在 `items`。
 
@@ -142,13 +156,21 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 - 操作：左鍵拖曳旋轉、Shift＋拖曳或右鍵平移（鍵盤 W／A／S／D 也可平移，按住 Shift 加速）、滾輪縮放、點選看屬性、雙擊聚焦。放大到離軸心很近時，滾輪會改成整個相機往前走，可以穿過平台、樓板等物件。
 - 截面（左側「操作」，仿 Navisworks「檔案選項 › 剔除 › 截面」）：近截面「自動」依視距調整；「固定」時離相機比距離（公尺）近的部分都會被截掉，用來看平台下方等被遮住的物件。遠截面「固定」時比距離遠的部分不畫。距離欄位上可用滾輪按比例調整，設定記在瀏覽器（localStorage）。匯入新檔案與按「重設視角」時近／遠截面都會切回「自動」（距離數值保留），避免沿用上一個模型的固定截面而畫面整片黑。
 - 版面：標題為「Navisworks Model Review/Revise」（左側有圖示）。左側導覽列可按標題旁的「«」收合成窄欄（「»」展開，狀態記在瀏覽器裡）；「匯入檔案」「匯入資料夾」在同一行；「顯示」區段預設收合，「操作」可點標題開合。「只畫線框」「顯示保溫層」是畫面上方的懸浮切換按鈕（亮起＝開啟）。統計數字與網格數量已移除，只在未載入網格或網格對不上時顯示警告。較長的說明改成圓圈問號（?）圖示，滑鼠移上去或點一下即顯示，點其他地方或按 Esc 關閉。
-- 右側面板顯示擬合結果與解析後的屬性（管徑、長度、斷面、重量、位置）。
+- 右側面板顯示擬合結果與解析後的屬性（管徑、長度、斷面、重量、位置），以及來源檔與 Navisworks 顏色（新版匯出才有）。
+- 顏色：預設依類別上色；畫面上方「原色」切換成 Navisworks 的顏色與透明度（外掛 formatVersion 2 匯出才有，舊檔仍用類別色並提示），設定記在瀏覽器。透明物件畫在半透明層；同一物件內不同顏色的零件（例如閥體與手輪）依網格的顏色分段上色。保溫殼的半透明仍由「保溫不透明度」控制。
+- 模型樹（左側）：和 Navisworks 一樣的樹狀結構（檔案 › 區域 › 管線號 › 管件），勾選框顯示／隱藏整個節點，點名稱選取整組，點單一物件看屬性；在畫面上點物件時樹會展開到該物件。一開始只有一條路徑的上層會自動展開；Navisworks 裡隱藏的節點一開始也隱藏。舊檔沒有節點編號，改依路徑名稱建樹（同名群組合併）。
+- 來源檔（左側，模型樹下方）：每個 NWC／DWG 一列，可勾選開關（例如只看某個專業），點名稱選取該檔所有物件；滑鼠停在上面顯示原始檔（SourceFileName）與單位。舊檔依路徑中的檔名推出。
+- 集合（左側）：Navisworks 的選集與搜尋集（外掛勾「同時匯出選集與搜尋集的成員」）。搜尋框比對名稱、路徑與所有屬性值（空白分隔＝全部要符合），結果可「存成集合」（只存在這個分頁）。
+- 群組面板（點集合、樹節點、來源檔、搜尋或框選後，右側顯示）：「只顯示這組」「隱藏這組」「聚焦」「全部顯示」；**批次調整**管徑（可只改原管徑為某尺寸的物件，例如把 2" 全改 3"）、保溫厚度、整體移動，或「清除調整」，只套用到可調整的物件並回報略過幾個；**統計**各類別數量與各管徑直管的支數、長度（m）。
+- 框選與量距（畫面上方切換）：「框選」時左鍵拖曳出矩形，外框中心在框內的顯示中物件成為一組；「量距」時在物件表面點兩下，顯示距離與 ΔX／ΔY／ΔZ（mm，真實網格含調整後的形狀），Esc 清除。
+- 單位：新版匯出用 `meta.unitsToMeters` 換算，舊檔依 `modelUnits` 名稱；不認得的單位當作公尺並在左側提示。
+- 載入：先只讀屬性檔，用外框與屬性擬合的形狀立刻畫出整廠，網格在背景讀取並辨識保溫層（右下角小進度框，期間可操作），完成後自動換成真實形狀。
 - 「匯出重建參數」會輸出 `reconstruction.json`：每個物件一筆，單位統一為公尺／公斤，含種類、管徑（含外徑換算）、長度、型鋼斷面、位置、外框、擬合的圓柱（含方向單位向量與起訖端點）或方塊參數，可直接餵給之後的參數化畫布。
-- 「匯出 DXF」（單位可選公釐／公尺）：把目前畫面上的模型輸出成 AutoCAD 可開的 `名稱.dxf`（DXF R12 文字格式，開啟後可另存 DWG）。
+- 「匯出 DXF」（單位可選 mm／m，寫入 `$INSUNITS`；圖層可選依類別、來源檔或管線號）：把目前畫面上的模型輸出成 AutoCAD 可開的 `名稱.dxf`（DXF R12 文字格式，開啟後可另存 DWG）。
   - 幾何：有網格用真實網格，否則用擬合形狀；**包含檢視器裡的調整**（閥門 Face to Face、管徑、位移、部件）。寫成 Polyface Mesh，物件內依連通區塊拆開，頂點依座標去重。
-  - 圖層依類別：`NW-PIPE`、`NW-FITTING`、`NW-VALVE`、`NW-CONTROL-VALVE`、`NW-SAFETY-VALVE`、`NW-INSTRUMENT`、`NW-EQUIPMENT`、`NW-STRUCTURE`、`NW-SUPPORT`…；保溫殼另放 `NW-<類別>-INSUL`，方便在 AutoCAD 關閉保溫層。顏色為 BYLAYER（最接近類別色的 AutoCAD 色號）。
+  - 圖層預設依類別：`NW-PIPE`、`NW-FITTING`、`NW-VALVE`、`NW-CONTROL-VALVE`、`NW-SAFETY-VALVE`、`NW-INSTRUMENT`、`NW-EQUIPMENT`、`NW-STRUCTURE`、`NW-SUPPORT`…；保溫殼另放 `NW-<類別>-INSUL`，方便在 AutoCAD 關閉保溫層。顏色為 BYLAYER（最接近類別色的 AutoCAD 色號）。選「來源檔」時圖層為 `NW-<檔名>`，選「管線號」時為 `NW-<Pipeline>`（沒有管線號的物件用類別圖層）。開著「原色」時每個物件另帶 Navisworks 顏色（最接近的 AutoCAD 色號）。
   - 每個物件一個圖塊（`NW<編號>_<名稱>`，基準點＝外框中心），插在原座標；屬性寫成隱藏的圖塊屬性：`NW_INDEX`、`NW_NAME`、`NW_KIND`、`NW_PATH`、SP3D 等類別的所有屬性（名稱轉成大寫英數標籤，例如 `INSULATION_THICKNESS`），有調整的物件另有 `NW_EDIT`（例如 `NPS 16->12; FtF x1.5`）。中文以 `\U+XXXX` 寫入，AutoCAD 會顯示成原本的字。
-  - 只匯出開著的類別；關掉「顯示保溫層」就不匯出保溫殼。
+  - 只匯出畫面上看得到的物件（類別開著、沒被模型樹／來源檔／集合隱藏）；關掉「顯示保溫層」就不匯出保溫殼。
   - **轉成 3D 實體**：在 AutoCAD 載入 `tools/nw-mesh2solid.lsp`（指令 `APPLOAD` 選檔按「載入」，或把檔案拖進繪圖區），再輸入 `NWSOLID`；完成時指令列顯示 `NWSOLID done: … converted to 3D solids …`（按 F2 看完整紀錄）。每個圖塊裡的 Polyface 會用 entmake 建成網格物件（MESH）→ `CONVTOSOLID` 轉成 3D 實體並放回圖塊（不用 `MESHSMOOTH`：它會跳出確認對話框，在腳本裡被取消）。轉成功後選一個物件按 `LIST`，或 `BEDIT` 打開圖塊，可看到 3D 實體（3DSOLID），圖層、屬性不變，可用 `U` 一次還原；不封閉（有破洞）的網格轉不成實體，保留網格，圖塊名稱存在 `!*NW-FAILED*`。需完整版 AutoCAD 2015 以上（LT 沒有 AutoLISP）。LNG-12514 樣本中約 2/3 的部件是封閉的。
   - **為什麼不直接輸出 DWG**：DWG 是 Autodesk 的封閉格式，沒有公開規格；要寫出 AutoCAD 能正確開啟的 DWG，必須使用付費函式庫——Open Design Alliance 的 ODA Drawings SDK（會員年費）或 Autodesk RealDWG（授權費），而且都是原生 DLL，與本專案「單檔離線網頁、外掛不用 NuGet／外部套件」的做法不合。DXF 是 Autodesk 公開的交換格式，AutoCAD 開啟後另存 DWG 即可，結果相同。市售的 AstraPlant DWG Exporter 轉 3D 實體時同樣需要安裝 AutoCAD。
 

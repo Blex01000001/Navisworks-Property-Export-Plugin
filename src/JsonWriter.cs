@@ -205,6 +205,20 @@ namespace NavisPropertyExport
             j.Property("displayName", item.DisplayName);
             j.Property("classDisplayName", item.ClassDisplayName);
             j.Property("hasGeometry", item.HasGeometry);
+            if (item.NodeId >= 0) j.Property("node", item.NodeId);
+            if (item.ModelIndex >= 0) j.Property("model", item.ModelIndex);
+            if (item.Guid != null) j.Property("guid", item.Guid);
+            if (item.HasColor)
+            {
+                // 顏色寫成 #rrggbb；透明度 0＝不透明、1＝全透明（與 Navisworks 相同）
+                j.Property("color", Hex(item.Color));
+                j.Property("transparency", Math.Round(item.Transparency, 4));
+                if (item.OriginalColor != null)
+                {
+                    j.Property("originalColor", Hex(item.OriginalColor));
+                    j.Property("originalTransparency", Math.Round(item.OriginalTransparency, 4));
+                }
+            }
 
             j.Name("boundingBox");
             if (item.HasBoundingBox)
@@ -238,6 +252,18 @@ namespace NavisPropertyExport
             j.EndArray();
 
             j.EndObject();
+        }
+
+        /// <summary>0～1 的 RGB → "#rrggbb"。</summary>
+        public static string Hex(double[] rgb)
+        {
+            StringBuilder sb = new StringBuilder("#", 7);
+            for (int i = 0; i < 3; i++)
+            {
+                int v = (int)Math.Round(Math.Max(0, Math.Min(1, rgb[i])) * 255);
+                sb.Append(v.ToString("x2", CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
         }
 
         private static void WriteProperty(JsonWriter j, PropertyRecord p)

@@ -1,6 +1,7 @@
 ﻿// 把一個 ModelItem 讀成 ItemRecord。唯讀。
 // 任何單一欄位讀取失敗都只記錄在 Error，不中斷整個匯出。
 using System;
+using System.Collections.Generic;
 using Autodesk.Navisworks.Api;
 
 namespace NavisPropertyExport
@@ -11,6 +12,9 @@ namespace NavisPropertyExport
 
         private int _errorCount;
         public int ErrorCount { get { return _errorCount; } }
+
+        /// <summary>模型樹與來源檔（可為 null：不記錄）。</summary>
+        public TreeBuilder Tree;
 
         // 內部名稱；以「類別內部名稱」比對，不受介面語言影響。
         private const string Sp3dCategoryName = "SP3D";
@@ -36,6 +40,8 @@ namespace NavisPropertyExport
             try { r.HasGeometry = item.HasGeometry; } catch (Exception ex) { AddError(r, "HasGeometry: " + ex.Message); }
 
             ReadPath(item, r);
+            ReadGuid(item, r);
+            ReadColor(item, r);
             ReadBoundingBox(item, r);
             ReadCategories(item, r, options);
             return r;
@@ -70,6 +76,7 @@ namespace NavisPropertyExport
 
         private void ReadPath(ModelItem item, ItemRecord r)
         {
+            List<ModelItem> chain = new List<ModelItem>();
             try
             {
                 // 從該物件往上走到根，再反轉成「根 → 物件」
@@ -77,16 +84,96 @@ namespace NavisPropertyExport
                 int depth = 0;
                 while (cur != null && depth < MaxDepth)
                 {
+                    chain.Add(cur);
                     r.Path.Add(cur.DisplayName ?? "");
                     cur = cur.Parent;
                     depth++;
                 }
                 r.Path.Reverse();
+                chain.Reverse();
             }
             catch (Exception ex)
             {
                 AddError(r, "Path: " + ex.Message);
+                return;
             }
+            if (Tree == null) return;
+            try
+            {
+                int model;
+                r.NodeId = Tree.Add(chain, out model);
+                r.ModelIndex = model;
+                Tree.Nodes[r.NodeId].ItemIndex = r.Index;
+            }
+            catch (Exception ex)
+            {
+                AddError(r, "Tree: " + ex.Message);
+            }
+        }
+
+        private void ReadGuid(ModelItem item, ItemRecord r)
+        {
+            try
+            {
+                Guid g = item.InstanceGuid;
+                if (g != Guid.Empty) r.Guid = g.ToString();
+            }
+            catch (Exception)
+            {
+                // 沒有 InstanceGuid 不算錯誤
+            }
+        }
+
+        /// <summary>
+        /// 顏色與透明度：物件本身有幾何就用它的，否則用第一個有幾何的子孫（SP3D 節點的幾何通常在子節點）。
+        /// ActiveColor＝畫面上目前的顏色（含外觀設定的覆寫），OriginalColor＝檔案原本的顏色。
+        /// </summary>
+        private void ReadColor(ModelItem item, ItemRecord r)
+        {
+            try
+            {
+                ModelGeometry g = GeometryOf(item);
+                if (g == null) return;
+                r.HasColor = true;
+                r.Color = Rgb(g.ActiveColor);
+                r.Transparency = g.ActiveTransparency;
+                double[] oc = Rgb(g.OriginalColor);
+                double ot = g.OriginalTransparency;
+                if (oc != null && (!SameColor(oc, r.Color) || Math.Abs(ot - r.Transparency) > 1e-4))
+                {
+                    r.OriginalColor = oc;
+                    r.OriginalTransparency = ot;
+                }
+                if (r.Color == null) r.HasColor = false;
+            }
+            catch (Exception ex)
+            {
+                AddError(r, "Color: " + ex.Message);
+            }
+        }
+
+        /// <summary>物件本身或第一個有幾何的子孫的 ModelGeometry；沒有為 null。</summary>
+        public static ModelGeometry GeometryOf(ModelItem item)
+        {
+            if (item.HasGeometry) return item.Geometry;
+            foreach (ModelItem d in item.Descendants)
+            {
+                if (d.HasGeometry) return d.Geometry;
+            }
+            return null;
+        }
+
+        public static double[] Rgb(Color c)
+        {
+            if (c == null) return null;
+            return new double[] { c.R, c.G, c.B };
+        }
+
+        private static bool SameColor(double[] a, double[] b)
+        {
+            if (a == null || b == null) return a == b;
+            for (int i = 0; i < 3; i++) if (Math.Abs(a[i] - b[i]) > 1e-4) return false;
+            return true;
         }
 
         private void ReadBoundingBox(ModelItem item, ItemRecord r)

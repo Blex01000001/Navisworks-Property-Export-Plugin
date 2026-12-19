@@ -58,6 +58,15 @@ namespace NavisPropertyExport
         public int FloatCount { get { return _vn; } }
         public int IndexCount { get { return _in; } }
 
+        /// <summary>
+        /// 開始另一種顏色的幾何：之後的頂點不和前面的共用（檢視器依頂點上色，共用頂點會讓交界的三角形顏色錯）。
+        /// 同色的幾何仍共用頂點，保溫殼辨識用的連通性不變。
+        /// </summary>
+        public void BreakVertexSharing()
+        {
+            _map.Clear();
+        }
+
         /// <summary>清空內容給下一個物件重複使用（保留已配置的陣列）。</summary>
         public void Reset()
         {
@@ -162,7 +171,14 @@ namespace NavisPropertyExport
         private sealed class Entry
         {
             public int Item; public long Offset; public int VertexCount; public int TriangleCount; public bool Truncated;
+            /// <summary>顏色分段（只有物件內有不只一種顏色時才有）：起始三角形、#rrggbb、透明度。</summary>
+            public List<int> SegStart; public List<string> SegColor; public List<double> SegTrans;
         }
+
+        // 目前物件的顏色分段（CollectItem 填入）
+        private readonly List<int> _segStart = new List<int>();
+        private readonly List<string> _segColor = new List<string>();
+        private readonly List<double> _segTrans = new List<double>();
 
         private readonly string _binTmp;
         private readonly string _jsonTmp;
@@ -242,6 +258,12 @@ namespace NavisPropertyExport
                 e.VertexCount = col.VertexCount;
                 e.TriangleCount = col.TriangleCount;
                 e.Truncated = col.Truncated;
+                if (_segStart.Count > 1)
+                {
+                    e.SegStart = new List<int>(_segStart);
+                    e.SegColor = new List<string>(_segColor);
+                    e.SegTrans = new List<double>(_segTrans);
+                }
                 WriteBlock(col.Vertices, col.FloatCount);
                 WriteBlock(col.Indices, col.IndexCount);   // int 與 uint 位元相同，索引不會是負數
                 _entries.Add(e);
@@ -264,15 +286,38 @@ namespace NavisPropertyExport
         {
             col.Reset();
             col.Origin = _origin != null ? _origin : new double[3];
-            if (item.HasGeometry) Collect(item, col);
+            _segStart.Clear(); _segColor.Clear(); _segTrans.Clear();
+            if (item.HasGeometry) { Segment(item, col); Collect(item, col); }
             else if (includeDescendantGeometry)
             {
                 foreach (ModelItem d in item.DescendantsAndSelf)
                 {
-                    if (d.HasGeometry) Collect(d, col);
+                    if (d.HasGeometry) { Segment(d, col); Collect(d, col); }
                     if (col.Truncated) break;
                 }
             }
+        }
+
+        // 這段幾何的顏色和上一段不同時開新的分段（顏色讀不到就沿用上一段）
+        private void Segment(ModelItem geomItem, MeshCollector col)
+        {
+            string hex; double tr;
+            try
+            {
+                ModelGeometry g = geomItem.Geometry;
+                hex = ItemJson.Hex(ItemReader.Rgb(g.ActiveColor));
+                tr = Math.Round(g.ActiveTransparency, 4);
+            }
+            catch (Exception) { return; }
+            int n = _segColor.Count;
+            if (n > 0 && _segColor[n - 1] == hex && _segTrans[n - 1] == tr) return;
+            if (n > 0 && _segStart[n - 1] == col.TriangleCount)
+            {
+                _segColor[n - 1] = hex; _segTrans[n - 1] = tr;   // 上一段沒有三角形：直接改顏色
+                return;
+            }
+            if (n > 0) col.BreakVertexSharing();
+            _segStart.Add(col.TriangleCount); _segColor.Add(hex); _segTrans.Add(tr);
         }
 
         // 整塊複製成位元組再寫（Windows 為小端序，與檔案格式相同），比逐個數值 BinaryWriter.Write 快很多
@@ -332,6 +377,7 @@ namespace NavisPropertyExport
                 j.Property("format", "navis-mesh-v1");
                 j.Property("binFile", System.IO.Path.GetFileName(_binPath));
                 j.Property("modelUnits", ctx.ModelUnits);
+                if (ctx.UnitsToMeters > 0) j.Property("unitsToMeters", ctx.UnitsToMeters);
                 j.Name("origin");
                 j.WritePoint(_origin != null ? _origin : new double[] { 0, 0, 0 });
                 j.Property("layout", "每個物件一段：vertexCount*3 個 float32（相對 origin 的世界座標）接 triangleCount*3 個 uint32 索引（物件內編號），小端序");
@@ -346,6 +392,19 @@ namespace NavisPropertyExport
                     j.Property("v", e.VertexCount);
                     j.Property("t", e.TriangleCount);
                     if (e.Truncated) j.Property("truncated", true);
+                    if (e.SegStart != null)
+                    {
+                        // 顏色分段：[起始三角形, "#rrggbb", 透明度]，到下一段起點為止
+                        j.Name("c");
+                        j.BeginArray(true);
+                        for (int k = 0; k < e.SegStart.Count; k++)
+                        {
+                            j.BeginArray(true);
+                            j.Int(e.SegStart[k]); j.String(e.SegColor[k]); j.Number(e.SegTrans[k]);
+                            j.EndArray();
+                        }
+                        j.EndArray();
+                    }
                     j.EndObject();
                 }
                 j.EndArray();

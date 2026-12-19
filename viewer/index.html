@@ -114,6 +114,35 @@
   #viewBar label.tbtn:hover { border-color: var(--accent); }
   #viewBar label.tbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   #viewBar input { display: none; }
+  /* 模型樹、來源檔、集合清單 */
+  .tree { max-height: 42vh; overflow: auto; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 0; }
+  .tree .tn { display: flex; align-items: center; gap: 3px; padding: 1px 4px; white-space: nowrap; cursor: pointer; }
+  .tree .tn:hover { background: rgba(37,99,235,.10); }
+  .tree .tn.sel { background: rgba(255,204,0,.25); }
+  .tree .tw { width: 12px; flex: none; color: var(--muted); font-size: 10px; text-align: center; }
+  .tree .tn input { margin: 0; flex: none; }
+  .tree .tl { overflow: hidden; text-overflow: ellipsis; }
+  .tree .tc { margin-left: auto; padding-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tree .tn.off .tl { opacity: .5; }
+  .tree .tf { color: var(--muted); font-size: 11px; padding: 0 0 0 4px; }
+  .srch { display: flex; gap: 4px; margin: 4px 0; }
+  .srch input { flex: 1; min-width: 0; font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  .srch button { padding: 2px 8px; font-size: 12px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  .btns button { padding: 3px 8px; font-size: 12px; }
+  #info td.r { text-align: right; font-variant-numeric: tabular-nums; }
+  #batchMsg { color: var(--muted); font-size: 12px; margin: 4px 0; }
+  table.bt td:first-child { width: 26%; }
+  table.bt td:last-child { white-space: nowrap; }
+  table.bt select { margin-left: 0; padding: 1px 4px; }
+  table.bt input[type=number] { width: 54px; }
+  table.bt button { padding: 1px 7px; font-size: 12px; }
+  /* 框選矩形、量距標籤 */
+  #boxSel { position: absolute; border: 1px dashed var(--accent); background: rgba(37,99,235,.12); pointer-events: none; display: none; z-index: 4; }
+  #measLbl { position: absolute; pointer-events: none; display: none; z-index: 4; font: 600 12px/1.3 system-ui, sans-serif; padding: 3px 7px; border-radius: 5px;
+             background: rgba(17,24,39,.85); color: #fff; white-space: nowrap; transform: translate(-50%, -130%); }
+  #loading.mini { inset: auto 10px 28px auto; background: none; pointer-events: none; }
+  #loading.mini .box { width: 260px; padding: 8px 10px; }
 </style>
 </head>
 <body>
@@ -126,6 +155,15 @@
   <input id="file" type="file" accept=".json,.bin,application/json" multiple hidden>
   <span class="help" tabindex="0">?<span class="tip"><b>要看真實形狀</b>：同時選 <code>名稱.properties.json</code>、<code>名稱.meshes.json</code>、<code>名稱.meshes.bin</code> 三個檔（可一起拖放），或用「匯入資料夾」／直接拖放資料夾（會自動配對最新的一組）。只選屬性檔時是用外框與屬性推測的形狀，管件可能對不齊。</span></span></div>
   <div id="meshStat" class="hint"></div>
+  <details class="sec" id="secTree" open><summary><h2>模型樹</h2><span class="help" tabindex="0">?<span class="tip">和 Navisworks 一樣的樹狀結構（檔案 › 區域 › 管線號 › 管件）。<br>・勾選框：顯示／隱藏該節點底下所有物件。<br>・點名稱：選取整組（右側可只顯示、隱藏、批次調整管徑與保溫厚度，並統計數量與管長）；點單一物件看屬性。<br>・舊版外掛匯出的檔案沒有節點編號，改依路徑名稱建樹（同名節點會合併）。</span></span><button id="showAll" title="清除所有隱藏與「只顯示」" style="margin-left:auto;padding:1px 8px;font-size:12px">全部顯示</button></summary>
+  <div class="tree" id="tree"><div class="tf">尚未載入。</div></div>
+  <h2>來源檔</h2>
+  <div class="tree" id="models"><div class="tf">尚未載入。</div></div>
+  </details>
+  <details class="sec" id="secSets" open><summary><h2>集合</h2><span class="help" tabindex="0">?<span class="tip">Navisworks 的選集與搜尋集（外掛勾選「同時匯出選集與搜尋集的成員」才有）。<br>・點名稱：選取整組，右側可只顯示、隱藏、<b>批次調整管徑、保溫厚度、位移</b>，並統計。<br>・搜尋：名稱、路徑或任何屬性值包含輸入的文字（空白分隔＝全部都要符合），結果可「存成集合」（只存在這個分頁）。</span></span></summary>
+  <div class="srch"><input id="q" type="search" placeholder="搜尋名稱或屬性值…" disabled><button id="qGo" disabled>搜尋</button></div>
+  <div class="tree" id="sets"><div class="tf">尚未載入。</div></div>
+  </details>
   <details class="sec" id="secShow"><summary><h2>顯示</h2></summary>
   <div id="kinds"></div>
   <div class="row"><label><input type="checkbox" id="useMesh" checked> 使用真實網格（有載入時）</label></div>
@@ -157,9 +195,10 @@
   <div class="row"><button id="reset" disabled>重設視角</button>
   <button id="fitAll" style="display:none" title="含座標異常遠的離群物件">全部顯示</button>
   <button id="export" disabled>匯出重建參數</button></div>
-  <div class="row"><button id="exportDxf" disabled>匯出 DXF</button>
-  <select id="dxfUnit" title="DXF 的長度單位"><option value="mm" selected>公釐</option><option value="m">公尺</option></select>
-  <span class="help" tabindex="0">?<span class="tip">匯出目前畫面上的模型給 AutoCAD（DXF R12，開啟後可另存 DWG）。<br>・有網格用真實網格，否則用擬合形狀；<b>包含檢視器裡的調整</b>（閥門 Face to Face、管徑、位移、部件）。<br>・圖層依類別（NW-PIPE、NW-VALVE…），保溫層另放 NW-類別-INSUL。<br>・每個物件一個圖塊，屬性寫成隱藏的圖塊屬性（可用 ATTEXT／資料擷取讀出），有調整的物件另有 NW_EDIT 屬性。<br>・只匯出開著的類別；關掉「顯示保溫層」就不匯出保溫殼。<br>・要轉成 3D 實體：在 AutoCAD 載入 repo 裡的 <code>tools/nw-mesh2solid.lsp</code>，執行 <code>NWSOLID</code>（封閉的網格才轉得成實體）。<br>・不直接輸出 DWG：DWG 是封閉格式，要用付費函式庫（ODA／RealDWG）。</span></span></div>
+  <div class="row" style="gap:5px"><button id="exportDxf" disabled style="white-space:nowrap;padding:6px 8px">匯出 DXF</button>
+  <select id="dxfUnit" title="DXF 的長度單位（寫入 $INSUNITS）"><option value="mm" selected>mm</option><option value="m">m</option></select>
+  <select id="dxfLayer" title="DXF 圖層依據" style="margin-left:0"><option value="kind" selected>類別</option><option value="model">來源檔</option><option value="line">管線號</option></select>
+  <span class="help" tabindex="0">?<span class="tip">匯出目前畫面上的模型給 AutoCAD（DXF R12，開啟後可另存 DWG）。<br>・有網格用真實網格，否則用擬合形狀；<b>包含檢視器裡的調整</b>（閥門 Face to Face、管徑、位移、部件）。<br>・圖層可選依類別（NW-PIPE、NW-VALVE…）、依來源檔（NW-檔名）或依管線號（NW-Pipeline，沒有管線號的物件用類別），保溫層另放「圖層-INSUL」。<br>・開著「原色」時，每個物件帶 Navisworks 顏色（最接近的 AutoCAD 色號）；否則顏色隨圖層。<br>・單位寫入 $INSUNITS（公釐／公尺），插入其他圖面時 AutoCAD 會自動換算。<br>・每個物件一個圖塊，屬性寫成隱藏的圖塊屬性（可用 ATTEXT／資料擷取讀出），有調整的物件另有 NW_EDIT 屬性。<br>・只匯出畫面上看得到的物件（類別開著、沒被模型樹／來源檔／集合隱藏）；關掉「顯示保溫層」就不匯出保溫殼。<br>・要轉成 3D 實體：在 AutoCAD 載入 repo 裡的 <code>tools/nw-mesh2solid.lsp</code>，執行 <code>NWSOLID</code>（封閉的網格才轉得成實體）。<br>・不直接輸出 DWG：DWG 是封閉格式，要用付費函式庫（ODA／RealDWG）。</span></span></div>
   <div id="dxfMsg" class="hint"></div>
   </details>
 </aside>
@@ -173,7 +212,12 @@
   <div id="viewBar">
     <label class="tbtn" title="只畫線框（切換）"><input type="checkbox" id="wire">只畫線框</label>
     <label class="tbtn on" title="顯示半透明保溫層（切換）"><input type="checkbox" id="insul" checked>顯示保溫層</label>
+    <label class="tbtn" title="用 Navisworks 的原始顏色與透明度（關掉＝依類別上色）"><input type="checkbox" id="nwColor">原色</label>
+    <label class="tbtn" title="框選：在畫面上拖曳出矩形，選取中心落在框內的物件（右側可批次調整、統計）"><input type="checkbox" id="boxMode">框選</label>
+    <label class="tbtn" title="量距：在物件表面點兩下量距離（Esc 清除）"><input type="checkbox" id="measMode">量距</label>
   </div>
+  <div id="boxSel"></div>
+  <div id="measLbl"></div>
 </main>
 <div id="tip" role="tooltip"></div>
 
@@ -1315,7 +1359,10 @@
   var scene = null;   // { items: [], center, radius, scale }
 
   function buildScene(data) {
-    var scale = MODEL_UNITS_TO_M[data.meta && data.meta.modelUnits] || 1;
+    // 模型單位 → 公尺：新版外掛直接寫 unitsToMeters；舊檔依單位名稱換算，不認得時當作公尺（並在左側提示）
+    var meta = data.meta || {}, scale = meta.unitsToMeters > 0 ? meta.unitsToMeters : MODEL_UNITS_TO_M[meta.modelUnits];
+    var unitsKnown = scale > 0;
+    if (!unitsKnown) scale = 1;
     var items = [];
     var min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     var skippedNoBox = 0;
@@ -1439,8 +1486,344 @@
     var center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
     items.forEach(function (o) { o.faces = makeFaces(o, center); });
     var radius = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1;
-    return { items: items, center: center, radius: radius, scale: scale, skippedNoBox: skippedNoBox, pipeStat: stat,
-             meta: data.meta, total: data.items.length };
+    var sc = { items: items, center: center, radius: radius, scale: scale, unitsKnown: unitsKnown, skippedNoBox: skippedNoBox, pipeStat: stat,
+             meta: data.meta || {}, total: data.items.length };
+    buildStructure(data, sc);
+    return sc;
+  }
+
+
+  // ------------------------------------------------------------
+  // 模型樹、來源檔、集合（formatVersion 2 的 tree／models／selectionSets；舊檔依 path 推出樹與來源檔）
+  //   scene.tree.nodes[id] = { id, p, name, cls, item（scene.items 編號或 -1）, model, ch[], cnt, off }
+  //   scene.models[i] = { name, file, source, units, cnt, off }；scene.sets[i] = { name, folder, type, idx[], unmatched }
+  //   物件：o.sid（scene.items 編號）、o.node、o.model、o.ncol（Navisworks 顏色 0～255）、o.ntr（透明度 0～1）、o.hid（目前被隱藏）
+  // ------------------------------------------------------------
+  var FILE_RE = /\.(nwc|nwd|nwf|dwg|dxf|dgn|rvt|ifc|vue|zvf|rvm|3ds|fbx|stp|step|sat|skp|obj|nwc_[0-9]+)$/i;
+  function hexRGB(s) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(s || "");
+    if (!m) return null;
+    var v = parseInt(m[1], 16);
+    return [v >> 16 & 255, v >> 8 & 255, v & 255];
+  }
+  function fileBase(f) { return String(f || "").split(/[\\/]/).pop(); }
+  function buildStructure(data, sc) {
+    var bySrc = {}, nodes = [], models = [];
+    sc.items.forEach(function (o, i) {
+      o.sid = i; bySrc[o.src.index] = i;
+      o.ncol = hexRGB(o.src.color); o.ntr = Math.max(0, Math.min(1, +o.src.transparency || 0));
+      o.hid = false;
+    });
+    sc.bySrc = bySrc;
+    if (data.tree && data.tree.length) {
+      data.tree.forEach(function (t) {
+        nodes[t.id] = { id: t.id, p: t.p, name: t.name || "", cls: t.cls || "", item: t.item != null && bySrc[t.item] != null ? bySrc[t.item] : -1,
+                        model: t.model != null ? t.model : -1, off: !!t.hidden, ch: [], cnt: 0 };
+      });
+      (data.models || []).forEach(function (m, i) {
+        models.push({ name: fileBase(m.fileName || m.sourceFileName) || ("檔案 " + (i + 1)), file: m.fileName, source: m.sourceFileName, units: m.units, node: m.node, cnt: 0, off: false });
+      });
+      sc.items.forEach(function (o) { o.node = o.src.node != null && nodes[o.src.node] ? o.src.node : -1; o.model = o.src.model != null ? o.src.model : -1; });
+    } else {
+      // 舊檔：依路徑名稱建樹（同一父節點下同名的群組合併；物件本身一定是自己的節點），路徑上最內層的檔案名稱當來源檔
+      var key = {}, modelOf = {};
+      sc.items.forEach(function (o) {
+        var path = o.src.path && o.src.path.length ? o.src.path : [o.src.displayName || "?"], parent = -1, mi = -1;
+        for (var j = 0; j < path.length; j++) {
+          var last = j === path.length - 1, k = parent + "\u0001" + path[j], id = last ? null : key[k];
+          if (id == null) {
+            id = nodes.length;
+            nodes.push({ id: id, p: parent, name: path[j], cls: last ? (o.src.classDisplayName || "") : "", item: last ? o.sid : -1, model: -1, off: false, ch: [], cnt: 0 });
+            if (!last) key[k] = id;
+            if (!last && j > 0 && FILE_RE.test(path[j])) {
+              if (modelOf[k] == null) { modelOf[k] = models.length; models.push({ name: path[j], file: path[j], source: null, units: null, node: id, cnt: 0, off: false }); }
+              nodes[id].model = modelOf[k];
+            }
+          }
+          if (nodes[id].model >= 0) mi = nodes[id].model;
+          parent = id;
+        }
+        o.node = parent; o.model = mi;
+      });
+    }
+    // 子節點清單與數量（節點編號一定是父節點在前）
+    for (var i = 0; i < nodes.length; i++) { var n = nodes[i]; if (n && n.p >= 0 && nodes[n.p]) nodes[n.p].ch.push(i); }
+    sc.items.forEach(function (o) {
+      if (o.node >= 0) for (var q = o.node; q >= 0 && nodes[q]; q = nodes[q].p) nodes[q].cnt++;
+      if (o.model >= 0 && models[o.model]) models[o.model].cnt++;
+    });
+    if (!(data.tree && data.tree.length) && models.some(function (m) { return !m.cnt; })) {   // 舊檔：外層的 NWD 等沒有直接物件的檔案不列
+      var remap = [], kept = [];
+      models.forEach(function (m, i) { remap[i] = m.cnt ? kept.length : -1; if (m.cnt) kept.push(m); });
+      nodes.forEach(function (n) { if (n.model >= 0) n.model = remap[n.model]; });
+      sc.items.forEach(function (o) { if (o.model >= 0) o.model = remap[o.model]; });
+      models = kept;
+    }
+    sc.tree = { nodes: nodes, roots: nodes.filter(function (x) { return x && (x.p < 0 || !nodes[x.p]); }).map(function (x) { return x.id; }) };
+    sc.models = models;
+    sc.sets = (data.selectionSets || []).map(function (s) {
+      return { name: s.name || "（未命名）", folder: s.folder || [], type: s.type || "selection", unmatched: s.unmatched || 0, error: s.error,
+               idx: (s.items || []).map(function (k) { return bySrc[k]; }).filter(function (k) { return k != null; }) };
+    });
+    sc.hasColor = sc.items.some(function (o) { return o.ncol; });
+  }
+  function nodeItems(id) {                          // 節點底下（含自己）的物件編號
+    var out = [], st = [id], N = scene.tree.nodes;
+    while (st.length) {
+      var n = N[st.pop()]; if (!n) continue;
+      if (n.item >= 0) out.push(n.item);
+      for (var i = n.ch.length - 1; i >= 0; i--) st.push(n.ch[i]);
+    }
+    return out;
+  }
+
+  // ---------- 顯示／隱藏：類別開關之外，再加模型樹節點、來源檔、手動隱藏、只顯示（isolate） ----------
+  var isolate = null, manHid = {};                  // isolate：{ sid: 1 } 或 null
+  function vis(o) { return KIND_BY_ID[o.kind].on && !o.hid; }
+  function applyVisibility() {
+    if (!scene) return;
+    var N = scene.tree.nodes, eff = [], changed = false;
+    for (var i = 0; i < N.length; i++) { var n = N[i]; if (n) eff[i] = n.off || (n.p >= 0 && !!eff[n.p]); }
+    scene.items.forEach(function (o) {
+      var h = !!((o.node >= 0 && eff[o.node]) || (o.model >= 0 && scene.models[o.model] && scene.models[o.model].off) || manHid[o.sid] || (isolate && !isolate[o.sid]));
+      if (h !== o.hid) { o.hid = h; changed = true; }
+    });
+    if (changed) { geoDirty = true; if (selected && selected.hid) { selected = null; showInfo(null); } }
+    requestDraw();
+  }
+
+  // ---------- 群組選取（集合、樹節點、來源檔、框選、搜尋結果）：右側顯示群組面板 ----------
+  var group = null;                                 // { label, idx: [sid…], src: 說明 }
+  function selectGroup(g) {
+    group = g && g.idx ? g : null;
+    selected = null; selPart = -1; panelObj = null;
+    if (group) showGroup(); else showInfo(null);
+    markTreeSel(); requestDraw();
+  }
+  function groupStats(idx) {
+    var kinds = {}, byNps = {}, total = 0, vcount = 0;
+    idx.forEach(function (i) {
+      var o = scene.items[i];
+      kinds[o.kind] = (kinds[o.kind] || 0) + 1; total++;
+      if (!o.hid && KIND_BY_ID[o.kind].on) vcount++;
+      if (o.kind === "pipe") {
+        var npd = parseNpd(o.sp.NPD), L = parseLengthM(o.sp.Length != null ? o.sp.Length : o.sp["Cut length"]);
+        if (L == null && o.prim.type === "cylinder") L = o.prim.length;
+        var k = npd ? npd.mainIn : "?";
+        var b = byNps[k] || (byNps[k] = { n: 0, L: 0 });
+        b.n++; b.L += L || 0;
+      }
+    });
+    return { kinds: kinds, byNps: byNps, total: total, visible: vcount };
+  }
+  function editable(o) { return isValveKind(o.kind) || pipeEditable(o) || insEditable(o); }
+  function showGroup(msg) {
+    var el = document.getElementById("info"), g = group;
+    if (!g) return;
+    var st = groupStats(g.idx), h = "<p><span class='tag'>" + esc(g.src || "群組") + "</span> <b>" + esc(g.label) + "</b></p>";
+    h += "<table><tr><td>物件數</td><td>" + st.total + (st.visible !== st.total ? "（顯示中 " + st.visible + "）" : "") + (g.unmatched ? "；另有 " + g.unmatched + " 個成員不在這次匯出內" : "") + "</td></tr></table>";
+    h += "<div class='btns'><button id='gIso' title='隱藏其他所有物件'>只顯示這組</button><button id='gHide'>隱藏這組</button><button id='gFit' title='把這組物件縮放到畫面中'>聚焦</button>" +
+      (isolate || Object.keys(manHid).length ? "<button id='gAll'>全部顯示</button>" : "") +
+      ((g.src === "搜尋結果" || g.src === "框選") && g.idx.length ? "<button id='gSave' title='加到左側集合清單（只存在這個分頁）'>存成集合</button>" : "") + "</div>";
+    // 批次調整：管徑（可只改某個原管徑）、保溫厚度、整體移動；只套用到可調整的物件（直管、彎頭、法蘭、三通、閥門、有保溫的管件）
+    var npsSet = {};
+    g.idx.forEach(function (i) { var o = scene.items[i], n = parseNpd(o.sp.NPD); if (n && n.mainIn > 0 && editable(o)) npsSet[n.mainIn] = 1; });
+    var npsList = Object.keys(npsSet).map(Number).sort(function (a, b) { return a - b; });
+    h += "<h2 class='edh'>批次調整<span class='help' tabindex='0'>?<span class='tip'>套用到這組裡可以調整的物件（直管、彎頭、法蘭、三通、閥門與有保溫的管件），和單選物件時的「調整」相同，只存在畫面，DXF 會帶出調整後的形狀。<br>管徑：可只改原管徑為某個尺寸的物件（例如把 2\" 全改成 3\"）；彎頭保持 D 數。<br>保溫厚度：只改有保溫的物件，0＝不畫保溫。<br>移動：設定每個物件的整體位移（不是累加）。</span></span><button id='gReset' title='清除這組物件的所有調整'>清除調整</button></h2><table class='bt'>";
+    if (npsList.length) h += "<tr><td>管徑</td><td><select id='gFrom'><option value=''>全部</option>" + npsList.map(function (x) { return "<option value='" + x + "'>原 " + x + "\"</option>"; }).join("") +
+      "</select> → " + npsSelect("gNps", npsList[0], null) + "\" <button id='gNpsGo'>套用</button></td></tr>";
+    h += "<tr><td>保溫厚度</td><td><input type='number' id='gIns' value='50' step='10' min='0'> mm <button id='gInsGo'>套用</button></td></tr>";
+    h += "<tr><td>移動 (mm)</td><td><input type='number' id='gDx' value='0' step='10' title='ΔX'> <input type='number' id='gDy' value='0' step='10' title='ΔY'> <input type='number' id='gDz' value='0' step='10' title='ΔZ'> <button id='gMoveGo'>套用</button></td></tr></table>";
+    h += "<div id='batchMsg'>" + esc(msg || "") + "</div>";
+    // 統計：各類別數量、各管徑的直管數量與長度
+    h += "<h2>統計</h2><table>";
+    KINDS.forEach(function (k) { if (st.kinds[k.id]) h += "<tr><td><span class='sw' style='display:inline-block;vertical-align:-1px;margin-right:4px;background:rgb(" + k.color.join(",") + ")'></span>" + esc(k.label) + "</td><td class='r'>" + st.kinds[k.id] + "</td></tr>"; });
+    h += "</table>";
+    var nk = Object.keys(st.byNps);
+    if (nk.length) {
+      h += "<h2>直管長度（依管徑）</h2><table><tr><td>管徑</td><td class='r'>支數</td><td class='r'>長度 (m)</td></tr>";
+      var sumN = 0, sumL = 0;
+      nk.sort(function (a, b) { return (+a || 1e9) - (+b || 1e9); }).forEach(function (k) {
+        var b = st.byNps[k]; sumN += b.n; sumL += b.L;
+        h += "<tr><td>" + (k === "?" ? "（未知）" : k + "\"") + "</td><td class='r'>" + b.n + "</td><td class='r'>" + fmt(b.L, 2) + "</td></tr>";
+      });
+      h += "<tr><td><b>合計</b></td><td class='r'><b>" + sumN + "</b></td><td class='r'><b>" + fmt(sumL, 2) + "</b></td></tr></table>";
+    }
+    el.className = ""; el.innerHTML = h;
+    var $ = function (id) { return document.getElementById(id); };
+    $("gIso").addEventListener("click", function () { isolate = {}; g.idx.forEach(function (i) { isolate[i] = 1; delete manHid[i]; }); applyVisibility(); showGroup(); });
+    $("gHide").addEventListener("click", function () { g.idx.forEach(function (i) { manHid[i] = 1; }); applyVisibility(); showGroup(); });
+    $("gFit").addEventListener("click", function () { fitItems(g.idx.map(function (i) { return scene.items[i]; })); });
+    if ($("gAll")) $("gAll").addEventListener("click", function () { showAll(); showGroup(); });
+    if ($("gSave")) $("gSave").addEventListener("click", function () {
+      var nm = prompt("集合名稱", g.label); if (!nm) return;
+      scene.sets.push({ name: nm, folder: [], type: "viewer", idx: g.idx.slice(), unmatched: 0 });
+      g.src = "集合"; g.label = nm; buildSetList(); showGroup("已加到集合清單。");
+    });
+    function report(r, what) {
+      showGroup("已套用到 " + r.done + " 個物件" + (r.skip ? "；略過 " + r.skip + " 個（" + what + "）" : "") + "。");
+    }
+    if ($("gNpsGo")) $("gNpsGo").addEventListener("click", function () {
+      var to = parseFloat($("gNps").value), from = $("gFrom").value === "" ? null : parseFloat($("gFrom").value);
+      if (to > 0) report(batchEdit(g.idx, "nps", to, from), "不能改管徑，例如沒有中心線或沒有 NPD");
+    });
+    $("gInsGo").addEventListener("click", function () {
+      var v = parseFloat($("gIns").value);
+      if (v >= 0) report(batchEdit(g.idx, "ins", v / 1000), "沒有保溫或不能調整");
+    });
+    $("gMoveGo").addEventListener("click", function () {
+      var d = ["gDx", "gDy", "gDz"].map(function (id) { return (parseFloat($(id).value) || 0) / 1000; });
+      report(batchEdit(g.idx, "move", d), "不能調整的類別");
+    });
+    $("gReset").addEventListener("click", function () { report(batchEdit(g.idx, "reset"), "沒有調整"); });
+  }
+  // 批次調整；回傳 { done, skip }（管徑只改原管徑＝from 的物件，其他不算略過）
+  function batchEdit(idx, what, val, from) {
+    var r = { done: 0, skip: 0 };
+    idx.forEach(function (i) {
+      var o = scene.items[i];
+      if (what === "reset") { if (o.edit) { o.edit = null; applyEdit(o); r.done++; } else r.skip++; return; }
+      if (!editable(o)) { r.skip++; return; }
+      var e = getEdit(o);
+      if (what === "nps") {
+        if (e.gen || e.nps0 == null || (e.pipe && !e.sk)) { r.skip++; return; }
+        if (from != null && e.nps0 !== from) return;
+        e.nps = val;
+        if (e.pipe) { if (e.R != null) e.R = e.bk * val * 0.0254; }
+        else e.sD = odRatio(e);
+      } else if (what === "ins") {
+        if (!(e.ins0 > 0)) { r.skip++; return; }
+        e.ins = val;
+      } else if (what === "move") {
+        e.d = val.slice();
+      }
+      applyEdit(o); r.done++;
+    });
+    return r;
+  }
+  function showAll() {
+    isolate = null; manHid = {};
+    if (scene) { scene.tree.nodes.forEach(function (n) { if (n) n.off = false; }); scene.models.forEach(function (m) { m.off = false; }); }
+    applyVisibility(); renderTree(); buildModelList();
+  }
+
+  // ---------- 左側清單：模型樹（展開時才建子節點）、來源檔、集合 ----------
+  var treeOpen = {}, treeSel = null;               // treeSel：目前選取的清單列（"n:12"、"m:0"、"s:3"）
+  var TREE_MAX = 400;                               // 一層最多先列出幾個子節點
+  function renderTree() {
+    var box = document.getElementById("tree");
+    if (!scene) return;
+    var N = scene.tree.nodes, h = [];
+    // 只有一條路徑的上層（NWD → NWC → 專案…）一開始就展開到第一個分岔
+    if (!treeOpen.__init) {
+      treeOpen.__init = 1;
+      var r = scene.tree.roots.length === 1 ? N[scene.tree.roots[0]] : null;
+      while (r && r.ch.length >= 1 && r.item < 0) { treeOpen[r.id] = 1; if (r.ch.length !== 1) break; r = N[r.ch[0]]; }
+    }
+    (function walk(ids, depth) {
+      ids.slice(0, TREE_MAX).forEach(function (id) {
+        var n = N[id]; if (!n) return;
+        var leaf = !n.ch.length, open = treeOpen[id], o = n.item >= 0 ? scene.items[n.item] : null;
+        var col = o ? "rgb(" + KIND_BY_ID[o.kind].color.join(",") + ")" : "";
+        h.push("<div class='tn" + (n.off ? " off" : "") + (treeSel === "n:" + id ? " sel" : "") + "' data-n='" + id + "' style='padding-left:" + (2 + depth * 8) + "px' title='" + esc(n.name + (n.cls ? "（" + n.cls + "）" : "")) + "'>" +
+          "<span class='tw'>" + (leaf ? "" : open ? "▾" : "▸") + "</span><input type='checkbox'" + (n.off ? "" : " checked") + " title='顯示／隱藏'>" +
+          (o ? "<span class='sw' style='width:8px;height:8px;background:" + col + "'></span>" : "") +
+          "<span class='tl'>" + esc(n.name || "（無名稱）") + "</span>" + (leaf ? "" : "<span class='tc'>" + n.cnt + "</span>") + "</div>");
+        if (!leaf && open) {
+          walk(n.ch, depth + 1);
+          if (n.ch.length > TREE_MAX) h.push("<div class='tf' style='padding-left:" + (14 + depth * 8) + "px'>…另有 " + (n.ch.length - TREE_MAX) + " 個（請用搜尋）</div>");
+        }
+      });
+    })(scene.tree.roots, 0);
+    box.innerHTML = h.join("") || "<div class='tf'>沒有節點。</div>";
+  }
+  function markTreeSel() {
+    var cur = group ? group.key : (selected && selected.node >= 0 ? "n:" + selected.node : null);
+    treeSel = cur;
+    ["tree", "models", "sets"].forEach(function (b) {
+      var rows = document.getElementById(b).querySelectorAll(".tn");
+      for (var i = 0; i < rows.length; i++) {
+        var k = rows[i].getAttribute("data-n") != null ? "n:" + rows[i].getAttribute("data-n") : rows[i].getAttribute("data-k");
+        rows[i].classList.toggle("sel", k === cur);
+      }
+    });
+  }
+  document.getElementById("tree").addEventListener("click", function (e) {
+    var row = e.target.closest(".tn"); if (!row || !scene) return;
+    var id = +row.getAttribute("data-n"), n = scene.tree.nodes[id];
+    if (e.target.tagName === "INPUT") { n.off = !e.target.checked; row.classList.toggle("off", n.off); applyVisibility(); return; }
+    if (e.target.classList.contains("tw")) { if (n.ch.length) { treeOpen[id] = !treeOpen[id]; renderTree(); } return; }
+    if (n.item >= 0 && !n.ch.length) { group = null; selectObject(scene.items[n.item]); return; }
+    if (n.ch.length && !treeOpen[id]) { treeOpen[id] = 1; renderTree(); }
+    selectGroup({ key: "n:" + id, label: n.name || "（無名稱）", src: "模型樹", idx: nodeItems(id) });
+  });
+  document.getElementById("tree").addEventListener("dblclick", function (e) {
+    var row = e.target.closest(".tn"); if (!row || !scene || e.target.tagName === "INPUT") return;
+    fitItems(nodeItems(+row.getAttribute("data-n")).map(function (i) { return scene.items[i]; }));
+  });
+  function buildModelList() {
+    var box = document.getElementById("models");
+    if (!scene) return;
+    box.innerHTML = scene.models.length ? scene.models.map(function (m, i) {
+      return "<div class='tn" + (m.off ? " off" : "") + "' data-k='m:" + i + "' title='" + esc((m.source || m.file || m.name) + (m.units ? "\n單位：" + m.units : "")) + "'><input type='checkbox'" + (m.off ? "" : " checked") + " title='顯示／隱藏這個檔案的物件'>" +
+        "<span class='tl'>" + esc(m.name) + "</span><span class='tc'>" + m.cnt + "</span></div>";
+    }).join("") : "<div class='tf'>沒有來源檔資訊。</div>";
+  }
+  document.getElementById("models").addEventListener("click", function (e) {
+    var row = e.target.closest(".tn"); if (!row || !scene) return;
+    var i = +row.getAttribute("data-k").slice(2), m = scene.models[i];
+    if (e.target.tagName === "INPUT") { m.off = !e.target.checked; row.classList.toggle("off", m.off); applyVisibility(); return; }
+    selectGroup({ key: "m:" + i, label: m.name, src: "來源檔", idx: scene.items.filter(function (o) { return o.model === i; }).map(function (o) { return o.sid; }) });
+  });
+  function buildSetList() {
+    var box = document.getElementById("sets");
+    if (!scene) return;
+    var h = scene.sets.map(function (s, i) {
+      var tag = s.type === "search" ? "搜尋集" : s.type === "viewer" ? "自建" : "選集";
+      return "<div class='tn' data-k='s:" + i + "' title='" + esc((s.folder.length ? s.folder.join(" / ") + " / " : "") + s.name + "（" + tag + "）" + (s.unmatched ? "\n" + s.unmatched + " 個成員不在這次匯出內" : "")) + "'>" +
+        "<span class='tw'>" + (s.type === "search" ? "🔍" : "▣") + "</span><span class='tl'>" + esc((s.folder.length ? s.folder.join(" / ") + " / " : "") + s.name) + "</span><span class='tc'>" + s.idx.length + "</span></div>";
+    }).join("");
+    box.innerHTML = h || "<div class='tf'>" + (scene.meta && scene.meta.formatVersion >= 2 ? "這次匯出沒有選集或搜尋集。" : "舊版匯出沒有集合；可用上方搜尋建立。") + "</div>";
+    markTreeSel();
+  }
+  document.getElementById("sets").addEventListener("click", function (e) {
+    var row = e.target.closest(".tn"); if (!row || !scene) return;
+    var i = +row.getAttribute("data-k").slice(2), s = scene.sets[i];
+    selectGroup({ key: "s:" + i, label: s.name, src: s.type === "search" ? "搜尋集" : "集合", idx: s.idx, unmatched: s.unmatched });
+  });
+  // 搜尋：名稱、路徑、屬性值都比對；空白分隔的每個詞都要符合（不分大小寫）
+  function searchItems(q) {
+    var terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return [];
+    return scene.items.filter(function (o) {
+      if (o.hay == null) {
+        var a = [o.src.displayName, (o.src.path || []).join("/"), KIND_BY_ID[o.kind].label];
+        (o.src.categories || []).forEach(function (c) { (c.properties || []).forEach(function (p) { if (p.displayValue) a.push(p.displayValue); }); });
+        o.hay = a.join("\n").toLowerCase();
+      }
+      return terms.every(function (t) { return o.hay.indexOf(t) >= 0; });
+    }).map(function (o) { return o.sid; });
+  }
+  function runSearch() {
+    var q = document.getElementById("q").value.trim();
+    if (!scene || !q) return;
+    var r = searchItems(q);
+    selectGroup({ key: "q", label: "「" + q + "」（" + r.length + " 個）", src: "搜尋結果", idx: r });
+  }
+  document.getElementById("qGo").addEventListener("click", runSearch);
+  document.getElementById("q").addEventListener("keydown", function (e) { if (e.key === "Enter") runSearch(); });
+  document.getElementById("showAll").addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); showAll(); if (group) showGroup(); });
+
+  // 縮放到一組物件（依外框）
+  function fitItems(list) {
+    list = list.filter(function (o) { return o && o.bmin; });
+    if (!list.length) return;
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    list.forEach(function (o) { for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], o.bmin[k]); hi[k] = Math.max(hi[k], o.bmax[k]); } });
+    cam.target = [(lo[0] + hi[0]) / 2 - scene.center[0], (lo[1] + hi[1]) / 2 - scene.center[1], (lo[2] + hi[2]) / 2 - scene.center[2]];
+    var r = Math.sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[1] - lo[1]) * (hi[1] - lo[1]) + (hi[2] - lo[2]) * (hi[2] - lo[2])) / 2;
+    cam.dist = Math.max(0.5, r / Math.sin(Math.atan(TAN)) * 1.1);
+    requestDraw();
   }
 
   // 每個面 = { pts: [[x,y,z]...], n: [nx,ny,nz], obj }，座標已減去場景中心（避免大座標精度問題）
@@ -1750,7 +2133,7 @@
     "  if (dot(n, u_cam - v_pos) < 0.0) n = -n;\n" +
     "  float s = u_shade > 0.5 ? 0.55 + 0.45 * max(0.0, dot(n, u_light)) : 1.0;\n" +
     "  vec3 c = u_tint > 1.5 ? mix(v_col.rgb * s, vec3(0.1, 0.85, 1.0) * s, 0.75) : mix(v_col.rgb * s, vec3(1.0, 0.8, 0.0), u_tint * 0.6);\n" +   // u_tint 2：滑過部件（青色）
-    "  o = vec4(c, u_alpha);\n}";
+    "  o = vec4(c, u_alpha * v_col.a);\n}";
   var progMain = null, progLine = null, progMesh = null;
   function initGL() {
     if (progMain || !gl) return;
@@ -1817,11 +2200,13 @@
       var nf = 0;
       list.forEach(function (idx) {
         var o = scene.items[idx], s0 = {};
+        if (o.hid) return;                              // 模型樹／來源檔／集合隱藏的物件不建
         Object.keys(sets).forEach(function (s) { s0[s] = sets[s].a.length / STRIDE; });
-        (useMeshes && o.mesh ? [] : o.faces).forEach(function (f) {
+        var rgb = objRGB(o), oa = objAlpha(o);
+        (useMeshes && o.mesh && !meshLoading ? [] : o.faces).forEach(function (f) {
           nf++;
-          var alpha = f.ins ? insAlpha : f.alpha || (kd.id === "volume" ? 0.18 : 1);
-          var col = [kd.color[0] / 255, kd.color[1] / 255, kd.color[2] / 255, alpha];
+          var alpha = f.ins ? insAlpha : f.alpha || (kd.id === "volume" ? 0.18 : oa);
+          var col = [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, alpha];
           if (f.ins && insHidden(o)) return;            // 保溫厚度調成 0：不畫保溫殼
           var pts = o.edit ? editPts(o, f.pts, f.ins) : f.pts;
           if (f.line) {                                  // 線段（兩點相同時是點）
@@ -2989,62 +3374,67 @@
   // 真實網格：每個有網格的物件換成世界座標（公尺、減去場景中心）後依類別排序，合成一個頂點緩衝＋兩組索引緩衝：
   // opq＝一般三角形、shell＝保溫殼（半透明；「顯示保溫層」取消時不建）
   function buildMeshGeo(buckets, kindFaces) {
-    if (!useMeshes) return null;
+    if (!useMeshes || meshLoading) return null;
     var order = [], tv = 0, showIns = document.getElementById("insul").checked;
+    scene.items.forEach(function (o) { if (o.mesh) o.mesh.vbase = null; });   // 隱藏的物件不在緩衝區內
     KINDS.forEach(function (kd) {
       (buckets[kd.id] || []).forEach(function (idx) {
         var o = scene.items[idx];
-        if (o.mesh) { order.push(idx); tv += o.mesh.vcount; }
+        if (o.mesh && !o.hid) { order.push(idx); tv += o.mesh.vcount; }
       });
     });
     if (!order.length) return null;
     var buf = new ArrayBuffer(tv * 20), f32 = new Float32Array(buf), u8 = new Uint8Array(buf), vpos = [0, 0, 0];
-    var vc = 0, c = scene.center, sc = scene.scale, org = meshData.origin;
-    var nOpq = 0, nShell = 0, masks = {};
+    var vc = 0, nOpq = 0, nShell = 0, nTrn = 0, masks = {}, cols = {};
     order.forEach(function (idx) {
-      var o = scene.items[idx], m = o.mesh, nt = m.idx.length / 3, mask = insOf(o.sp) > 0 ? findShell(o) : null;
-      masks[idx] = mask;
+      var o = scene.items[idx], m = o.mesh, nt = m.idx.length / 3, mask = insOf(o.sp) > 0 ? findShell(o) : null, vcol = meshVColor(o);
+      masks[idx] = mask; cols[idx] = vcol;
       if (o.edit) meshInsV(o);
-      var ns = 0; if (mask) for (var t = 0; t < nt; t++) ns += mask[t];
-      if (mask && (!showIns || insHidden(o))) { nOpq += nt - ns; } else { nOpq += nt - ns; nShell += ns; }
+      var dropShell = mask && (!showIns || insHidden(o));
+      for (var t = 0; t < nt; t++) {
+        if (mask && mask[t]) { if (!dropShell) nShell++; }
+        else if (vcol.tt ? vcol.tt[t] : vcol.a < 255) nTrn++;
+        else nOpq++;
+      }
     });
-    var P = { opq: { arr: new Uint32Array(nOpq * 3), n: 0, kind: {}, item: {}, curKind: null, kStart: 0 },
-              shell: { arr: new Uint32Array(nShell * 3), n: 0, kind: {}, item: {}, curKind: null, kStart: 0 } };
+    function mk(n) { return { arr: new Uint32Array(n * 3), n: 0, kind: {}, item: {}, curKind: null, kStart: 0 }; }
+    var P = { opq: mk(nOpq), shell: mk(nShell), trn: mk(nTrn) }, PN = ["opq", "shell", "trn"];
     function closeKind(part) { if (part.curKind) part.kind[part.curKind] = [part.kStart, part.n - part.kStart]; }
     function enter(part, o) { if (part.curKind !== o.kind) { closeKind(part); part.curKind = o.kind; part.kStart = part.n; } }
     order.forEach(function (idx) {
-      var o = scene.items[idx], m = o.mesh, kd = KIND_BY_ID[o.kind], base = vc, k, mask = masks[idx];
+      var o = scene.items[idx], m = o.mesh, base = vc, k, mask = masks[idx], vcol = cols[idx], rgba = vcol.rgba;
       m.vbase = base;
       var xf = editXf(o), hidIns = insHidden(o);
       o.insHid = hidIns;
       for (k = 0; k < m.vcount; k++) {
-        var q = (vc + k) * 5;
+        var q = (vc + k) * 5, b4 = q * 4 + 12;
         meshVertex(o, k, xf, vpos);
         f32[q] = vpos[0]; f32[q + 1] = vpos[1]; f32[q + 2] = vpos[2];
         f32[q + 4] = idx;
-        u8[q * 4 + 12] = kd.color[0]; u8[q * 4 + 13] = kd.color[1]; u8[q * 4 + 14] = kd.color[2]; u8[q * 4 + 15] = 255;
+        if (rgba) { u8[b4] = rgba[k * 4]; u8[b4 + 1] = rgba[k * 4 + 1]; u8[b4 + 2] = rgba[k * 4 + 2]; u8[b4 + 3] = rgba[k * 4 + 3]; }
+        else { u8[b4] = vcol.c[0]; u8[b4 + 1] = vcol.c[1]; u8[b4 + 2] = vcol.c[2]; u8[b4 + 3] = vcol.a; }
       }
       vc += m.vcount;
-      enter(P.opq, o); enter(P.shell, o);
-      var o0 = P.opq.n, s0 = P.shell.n, nt = m.idx.length / 3;
+      PN.forEach(function (nm) { enter(P[nm], o); });
+      var s0 = {}, nt = m.idx.length / 3;
+      PN.forEach(function (nm) { s0[nm] = P[nm].n; });
       for (var t = 0; t < nt; t++) {
-        var part = mask && mask[t] ? (showIns && !hidIns ? P.shell : null) : P.opq;
+        var part = mask && mask[t] ? (showIns && !hidIns ? P.shell : null) : ((vcol.tt ? vcol.tt[t] : vcol.a < 255) ? P.trn : P.opq);
         if (!part) continue;
         part.arr[part.n * 3] = base + m.idx[t * 3]; part.arr[part.n * 3 + 1] = base + m.idx[t * 3 + 1]; part.arr[part.n * 3 + 2] = base + m.idx[t * 3 + 2];
         part.n++;
       }
-      if (P.opq.n > o0) P.opq.item[idx] = [o0 * 3, (P.opq.n - o0) * 3];
-      if (P.shell.n > s0) P.shell.item[idx] = [s0 * 3, (P.shell.n - s0) * 3];
+      PN.forEach(function (nm) { if (P[nm].n > s0[nm]) P[nm].item[idx] = [s0[nm] * 3, (P[nm].n - s0[nm]) * 3]; });
       kindFaces[o.kind] = (kindFaces[o.kind] || 0) + nt;
     });
-    closeKind(P.opq); closeKind(P.shell);
-    ["opq", "shell"].forEach(function (nm) {   // kind／item 範圍改成以索引個數（×3）計
+    PN.forEach(function (nm) {                       // kind 範圍改成以索引個數（×3）計
       var part = P[nm];
+      closeKind(part);
       Object.keys(part.kind).forEach(function (kk) { part.kind[kk] = [part.kind[kk][0] * 3, part.kind[kk][1] * 3]; });
     });
-    var M = { opq: P.opq, shell: P.shell, buf: buf, f32: f32 };
+    var M = { opq: P.opq, shell: P.shell, trn: P.trn, buf: buf, f32: f32 };
     M.vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
-    ["opq", "shell"].forEach(function (nm) {
+    PN.forEach(function (nm) {
       var part = P[nm];
       part.vao = gl.createVertexArray(); gl.bindVertexArray(part.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, M.vbo);
@@ -3055,6 +3445,26 @@
     });
     gl.bindVertexArray(null);
     return M;
+  }
+  // 物件顏色：預設依類別；切到「原色」時用 Navisworks 的顏色與透明度（沒有顏色資料的物件仍用類別色）
+  var nwColor = false;
+  function objRGB(o) { return nwColor && o.ncol ? o.ncol : KIND_BY_ID[o.kind].color; }
+  function objAlpha(o) { return nwColor && o.ntr > 0 ? Math.max(0.05, 1 - o.ntr) : 1; }
+  // 網格頂點顏色：{ c, a }＝整個物件同一色；原色模式且網格有顏色分段（meshes.json 的 c）時另給每個頂點的 rgba 與每個三角形是否透明（tt）。
+  // 外掛在顏色不同的分段之間不共用頂點，所以依三角形所屬分段給頂點上色不會衝突。
+  function meshVColor(o) {
+    var c = objRGB(o), a = Math.round(objAlpha(o) * 255), m = o.mesh, sg = m.segs;
+    if (!nwColor || !sg || sg.length < 2) return { c: c, a: a };
+    var nt = m.idx.length / 3, rgba = new Uint8Array(m.vcount * 4), tt = new Uint8Array(nt), k;
+    for (k = 0; k < m.vcount; k++) { rgba[k * 4] = c[0]; rgba[k * 4 + 1] = c[1]; rgba[k * 4 + 2] = c[2]; rgba[k * 4 + 3] = a; }
+    sg.forEach(function (s, si) {
+      var end = Math.min(nt, si + 1 < sg.length ? sg[si + 1][0] : nt), sc = hexRGB(s[1]) || c, sa = Math.round(Math.max(0.05, 1 - (+s[2] || 0)) * 255);
+      for (var t = Math.max(0, s[0]); t < end; t++) {
+        tt[t] = sa < 255 ? 1 : 0;
+        for (var j = 0; j < 3; j++) { var v = m.idx[t * 3 + j] * 4; rgba[v] = sc[0]; rgba[v + 1] = sc[1]; rgba[v + 2] = sc[2]; rgba[v + 3] = sa; }
+      }
+    });
+    return { c: c, a: a, rgba: rgba, tt: tt };
   }
   // 線框用索引（每個三角形 3 條邊），第一次切到線框時才建
   function ensureMeshWire(part, vbo) {
@@ -3104,7 +3514,7 @@
     var M = geo.mesh;
     if (M) {
       gl.deleteBuffer(M.vbo);
-      ["opq", "shell"].forEach(function (nm) {
+      ["opq", "shell", "trn"].forEach(function (nm) {
         var part = M[nm];
         gl.deleteBuffer(part.ibo); gl.deleteVertexArray(part.vao);
         if (part.wvao) { gl.deleteBuffer(part.wibo); gl.deleteVertexArray(part.wvao); }
@@ -3156,7 +3566,7 @@
   // slot "hl" 是點選的部件（黃）；"hlHov" 是滑鼠停在清單上的部件（青），關閉深度測試畫在最上層，被本體擋住也看得到
   function drawPartHL(vp, b, part, slot, onTop) {
     var o = selected;
-    if (part < 0 || !o || !o.mesh || o.mesh.vbase == null || !KIND_BY_ID[o.kind].on || !geo.mesh) return;
+    if (part < 0 || !o || !o.mesh || o.mesh.vbase == null || !vis(o) || !geo.mesh) return;
     var key = selIndex() + ":" + part, c = geo[slot];
     if (!c || c.key !== key) {
       if (c) { gl.deleteBuffer(c.ibo); gl.deleteVertexArray(c.vao); }
@@ -3252,12 +3662,25 @@
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
       setMain(vp, b, 0, false);
       drawKinds(S.opq, gl.TRIANGLES);
-      if (si >= 0 && S.opq.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progMain.u.u_tint, 1); drawKinds(S.opq, gl.TRIANGLES, null, si); }
+      if (si >= 0 && S.opq.item[si] && vis(selected)) { gl.uniform1f(progMain.u.u_tint, 1); drawKinds(S.opq, gl.TRIANGLES, null, si); }
       var MG = geo.mesh;
       if (MG) {
         setMesh(vp, b, 0, false, 1);
         drawMesh(MG, MG.opq, gl.TRIANGLES, false, false);
-        if (si >= 0 && selPart < 0 && MG.opq.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progMesh.u.u_tint, 1); drawMesh(MG, MG.opq, gl.TRIANGLES, false, false, si); }
+        if (si >= 0 && selPart < 0 && vis(selected)) {
+          gl.uniform1f(progMesh.u.u_tint, 1);
+          if (MG.opq.item[si]) drawMesh(MG, MG.opq, gl.TRIANGLES, false, false, si);
+          if (MG.trn.item[si]) drawMesh(MG, MG.trn, gl.TRIANGLES, false, false, si);   // 透明物件選取時畫成不透明的黃色
+        }
+      }
+      if (group) {                                   // 群組選取（集合、樹節點、框選…）：每個成員畫成黃色
+        var gi = group.idx;
+        setMain(vp, b, 0, true);
+        for (var q = 0; q < gi.length; q++) if (S.opq.item[gi[q]]) drawKinds(S.opq, gl.TRIANGLES, null, gi[q]);
+        if (MG) {
+          setMesh(vp, b, 0, true, 1);
+          for (q = 0; q < gi.length; q++) { if (MG.opq.item[gi[q]]) drawMesh(MG, MG.opq, gl.TRIANGLES, false, false, gi[q]); if (MG.trn.item[gi[q]]) drawMesh(MG, MG.trn, gl.TRIANGLES, false, false, gi[q]); }
+        }
       }
       if (MG) { drawPartHL(vp, b, selPart, "hl", false); if (hovPart !== selPart) drawPartHL(vp, b, hovPart, "hlHov", true); }
       gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -3269,7 +3692,8 @@
     gl.uniform1f(progLine.u.u_width, 2 * dpr);
     gl.uniform1f(progLine.u.u_tint, 0);
     drawKinds(S.line, gl.TRIANGLES);
-    if (si >= 0 && S.line.item[si] && KIND_BY_ID[selected.kind].on) { gl.uniform1f(progLine.u.u_tint, 1); gl.uniform1f(progLine.u.u_width, 3 * dpr); drawKinds(S.line, gl.TRIANGLES, null, si); }
+    if (si >= 0 && S.line.item[si] && vis(selected)) { gl.uniform1f(progLine.u.u_tint, 1); gl.uniform1f(progLine.u.u_width, 3 * dpr); drawKinds(S.line, gl.TRIANGLES, null, si); }
+    if (group) { gl.uniform1f(progLine.u.u_tint, 1); gl.uniform1f(progLine.u.u_width, 3 * dpr); group.idx.forEach(function (i) { if (S.line.item[i]) drawKinds(S.line, gl.TRIANGLES, null, i); }); }
 
     gl.enable(gl.BLEND);
     if (!wireOnly) {
@@ -3279,10 +3703,10 @@
     } else {
       setMain(vp, b, 1, false);
       drawKinds(S.edgeAll, gl.LINES);
-      if (geo.mesh) { setMesh(vp, b, 1, false, 1); drawMesh(geo.mesh, geo.mesh.opq, gl.LINES, true, false); drawMesh(geo.mesh, geo.mesh.opq, gl.LINES, true, true); }
+      if (geo.mesh) { setMesh(vp, b, 1, false, 1); [geo.mesh.opq, geo.mesh.trn].forEach(function (pt) { drawMesh(geo.mesh, pt, gl.LINES, true, false); drawMesh(geo.mesh, pt, gl.LINES, true, true); }); }
     }
     // 4) 選取物件的黃色邊線
-    if (si >= 0 && S.edgeAll.item[si] && KIND_BY_ID[selected.kind].on) {
+    if (si >= 0 && S.edgeAll.item[si] && vis(selected)) {
       gl.disable(gl.BLEND);
       setMain(vp, b, 1, true);
       drawKinds(S.edgeAll, gl.LINES, null, si);
@@ -3300,8 +3724,11 @@
           if (r) gl.drawArrays(gl.TRIANGLES, r[0], r[1]);
         });
         if (geo.mesh) {
-          if (vol) { setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, geo.mesh.opq, gl.TRIANGLES, false, true); }
-          else { setMesh(vp, b, 0, false, insAlpha); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false); }   // 保溫殼
+          if (vol) { setMesh(vp, b, 0, false, 0.18); drawMesh(geo.mesh, geo.mesh.opq, gl.TRIANGLES, false, true); drawMesh(geo.mesh, geo.mesh.trn, gl.TRIANGLES, false, true); }
+          else {
+            setMesh(vp, b, 0, false, insAlpha); drawMesh(geo.mesh, geo.mesh.shell, gl.TRIANGLES, false, false);   // 保溫殼
+            setMesh(vp, b, 0, false, 1); drawMesh(geo.mesh, geo.mesh.trn, gl.TRIANGLES, false, false);           // 原色模式的透明物件（透明度在頂點色）
+          }
         }
       };
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
@@ -3315,6 +3742,7 @@
       gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     drawGizmo(vp);
+    drawMeasure(vp);
     var nf = 0; KINDS.forEach(function (kd) { if (kd.on) nf += geo.kindFaces[kd.id] || 0; });
     document.getElementById("status").textContent =
       "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　面數 " + nf + (clip.near === "fixed" ? "　近截面 " + clip.nearD + " m" : "") + (clip.far === "fixed" ? "　遠截面 " + clip.farD + " m" : "") + (fitOutliers ? "　（視野外離群物件 " + fitOutliers + " 個，可按「全部顯示」）" : "");
@@ -3347,7 +3775,7 @@
     drawKinds(S.trn, gl.TRIANGLES);
     if (geo.mesh) {
       setMesh(vp, b, 2, false, 1);
-      [geo.mesh.opq, geo.mesh.shell].forEach(function (pt) { drawMesh(geo.mesh, pt, gl.TRIANGLES, false, false); drawMesh(geo.mesh, pt, gl.TRIANGLES, false, true); });
+      [geo.mesh.opq, geo.mesh.shell, geo.mesh.trn].forEach(function (pt) { drawMesh(geo.mesh, pt, gl.TRIANGLES, false, false); drawMesh(geo.mesh, pt, gl.TRIANGLES, false, true); });
     }
     var px = new Uint8Array(4);
     gl.readPixels(Math.floor(x * dpr), Math.floor(cv.height - 1 - y * dpr), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -3364,7 +3792,7 @@
   function pickLine(x, y) {   // 線段很細，id 緩衝不易點中，另外用螢幕距離判斷
     var vp = viewProj(basis()), hit = null, best = 1e9;
     scene.items.forEach(function (o) {
-      if (!KIND_BY_ID[o.kind].on || !o.faces[0] || !o.faces[0].line) return;
+      if (!vis(o) || !o.faces[0] || !o.faces[0].line) return;
       var a = project(o.faces[0].pts[0], vp), c = project(o.faces[0].pts[1], vp);
       if (a && c && nearSeg(x, y, a, c, 5)) { var d = Math.hypot((a[0] + c[0]) / 2 - x, (a[1] + c[1]) / 2 - y); if (d < best) { best = d; hit = o; } }
     });
@@ -3381,7 +3809,7 @@
     cam.az = -0.9; cam.el = 0.55;
     var c = scene.center, items = [], k;
     scene.items.forEach(function (o) {
-      if (!KIND_BY_ID[o.kind].on || !o.bmin || !o.bmax) return;
+      if (!vis(o) || !o.bmin || !o.bmax) return;
       for (k = 0; k < 3; k++) if (!isFinite(o.bmin[k]) || !isFinite(o.bmax[k])) return;
       items.push(o);
     });
@@ -3442,13 +3870,21 @@
   cv.addEventListener("pointerdown", function (e) {
     cv.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1, moved: false };
-    if (!drag.pan && document.getElementById("pivotMark").checked) document.getElementById("pivotX").style.display = "block";   // 旋轉中顯示軸心（畫面中心）
+    drag.box = !drag.pan && e.button === 0 && document.getElementById("boxMode").checked && !!scene;   // 框選模式：左鍵拖曳畫矩形
+    if (!drag.pan && !drag.box && document.getElementById("pivotMark").checked) document.getElementById("pivotX").style.display = "block";   // 旋轉中顯示軸心（畫面中心）
   });
   cv.addEventListener("pointermove", function (e) {
     if (!drag) return;
     var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY;
     if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 4) drag.moved = true;
+    if (drag.box) {
+      var rb = cv.getBoundingClientRect(), bs = document.getElementById("boxSel").style;
+      bs.left = (Math.min(drag.sx, e.clientX) - rb.left) + "px"; bs.top = (Math.min(drag.sy, e.clientY) - rb.top) + "px";
+      bs.width = Math.abs(e.clientX - drag.sx) + "px"; bs.height = Math.abs(e.clientY - drag.sy) + "px";
+      bs.display = drag.moved ? "block" : "none";
+      return;
+    }
     if (drag.pan) {
       var b = basis(), s = cam.dist / ((H / 2) / TAN);
       for (var i = 0; i < 3; i++) cam.target[i] += (-dx * b.right[i] + dy * b.up[i]) * s;
@@ -3459,7 +3895,11 @@
     requestDraw();
   });
   cv.addEventListener("pointerup", function (e) {
-    if (drag && !drag.moved) pick(e.clientX, e.clientY, false);
+    var rc = cv.getBoundingClientRect();
+    if (drag && drag.box && drag.moved) boxSelect(drag.sx - rc.left, drag.sy - rc.top, e.clientX - rc.left, e.clientY - rc.top);
+    else if (drag && !drag.moved && document.getElementById("measMode").checked && scene) measureClick(e.clientX - rc.left, e.clientY - rc.top);
+    else if (drag && !drag.moved) pick(e.clientX, e.clientY, false);
+    document.getElementById("boxSel").style.display = "none";
     drag = null;
     document.getElementById("pivotX").style.display = "none";
   });
@@ -3501,14 +3941,117 @@
   function pick(cx, cy, quiet) {
     var r = cv.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, hit = null;
     if (gl && scene) hit = pickId(x, y) || pickLine(x, y);
-    if (!quiet || hit) {
-      selected = hit; showInfo(hit);
-      if (hit && document.getElementById("pivot").value === "follow") setPivot(hit);
-      document.getElementById("pivotSel").disabled = !hit;
-      requestDraw();
-    }
+    if (!quiet || hit) selectObject(hit);
     return hit;
   }
+  function selectObject(o) {
+    group = null; selected = o; showInfo(o);
+    if (o && document.getElementById("pivot").value === "follow") setPivot(o);
+    document.getElementById("pivotSel").disabled = !o;
+    if (o && o.node >= 0 && scene.tree) {          // 模型樹展開到這個物件並捲到可見處
+      var N = scene.tree.nodes, changed = false;
+      for (var q = N[o.node].p; q >= 0 && N[q]; q = N[q].p) if (!treeOpen[q]) { treeOpen[q] = 1; changed = true; }
+      if (changed) renderTree();
+    }
+    markTreeSel();
+    if (o && o.node >= 0) { var row = document.querySelector("#tree .tn[data-n='" + o.node + "']"); if (row) row.scrollIntoView({ block: "nearest" }); }
+    requestDraw();
+  }
+
+  // ---------- 框選與量距 ----------
+  // 框選：拖曳出矩形，外框中心投影在框內、且在相機前方的顯示中物件 → 群組選取
+  function boxSelect(x0, y0, x1, y1) {
+    var vp = viewProj(basis()), lx = Math.min(x0, x1), hx = Math.max(x0, x1), ly = Math.min(y0, y1), hy = Math.max(y0, y1), c = scene.center, out = [];
+    scene.items.forEach(function (o) {
+      if (!vis(o)) return;
+      var p = project([o.center[0] - c[0], o.center[1] - c[1], o.center[2] - c[2]], vp);
+      if (p && p[0] >= lx && p[0] <= hx && p[1] >= ly && p[1] <= hy) out.push(o.sid);
+    });
+    selectGroup({ key: "box", label: out.length + " 個物件", src: "框選", idx: out });
+  }
+  // 量距：點物件表面兩點。點到的物件用 id 緩衝找，再用射線和該物件的三角形求交點（真實網格用已套用調整的頂點）
+  var measure = { pts: [], vao: null, buf: null };
+  function rayAt(x, y) {
+    var b = basis(), nx = (x / W) * 2 - 1, ny = 1 - (y / H) * 2, asp = W / H, d = [0, 0, 0];
+    for (var k = 0; k < 3; k++) d[k] = b.f[k] + b.right[k] * nx * TAN * asp + b.up[k] * ny * TAN;
+    return { o: b.pos, d: norm(d) };
+  }
+  function rayTri(R, a, b, c) {                     // Möller–Trumbore，回傳距離或 -1
+    var e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    var p = cross(R.d, e2), det = dot(e1, p);
+    if (Math.abs(det) < 1e-12) return -1;
+    var inv = 1 / det, t0 = [R.o[0] - a[0], R.o[1] - a[1], R.o[2] - a[2]], u = dot(t0, p) * inv;
+    if (u < 0 || u > 1) return -1;
+    var q = cross(t0, e1), v = dot(R.d, q) * inv;
+    if (v < 0 || u + v > 1) return -1;
+    var t = dot(e2, q) * inv;
+    return t > 1e-6 ? t : -1;
+  }
+  function surfacePoint(x, y) {
+    var o = pickId(x, y);
+    if (!o) return null;
+    var R = rayAt(x, y), best = Infinity, M = geo && geo.mesh, k;
+    function test(a, b, c) { var t = rayTri(R, a, b, c); if (t > 0 && t < best) best = t; }
+    if (useMeshes && !meshLoading && o.mesh && M && o.mesh.vbase != null) {
+      var f = M.f32, ix = o.mesh.idx, vb = o.mesh.vbase;
+      var P = function (i) { var q = (vb + i) * 5; return [f[q], f[q + 1], f[q + 2]]; };
+      for (k = 0; k < ix.length; k += 3) test(P(ix[k]), P(ix[k + 1]), P(ix[k + 2]));
+    } else {
+      (o.faces || []).forEach(function (fc) {
+        if (fc.line || (fc.ins && !document.getElementById("insul").checked)) return;
+        var pts = o.edit ? editPts(o, fc.pts, fc.ins) : fc.pts, tri = triangulate(pts, fc.n);
+        for (var j = 0; j < tri.length; j += 3) test(pts[tri[j]], pts[tri[j + 1]], pts[tri[j + 2]]);
+      });
+    }
+    if (!isFinite(best)) return null;
+    return { p: [R.o[0] + R.d[0] * best, R.o[1] + R.d[1] * best, R.o[2] + R.d[2] * best], o: o };
+  }
+  function measureClick(x, y) {
+    var hit = surfacePoint(x, y);
+    if (!hit) return;
+    if (measure.pts.length >= 2) measure.pts = [];
+    measure.pts.push(hit.p);
+    requestDraw();
+  }
+  function drawMeasure(vp) {
+    var lbl = document.getElementById("measLbl"), P = measure.pts;
+    if (!P.length) { lbl.style.display = "none"; return; }
+    var a = [], cols = [1, 0.35, 0.1, 1];
+    function seg(A, B) { [[A, B, 1], [A, B, -1], [B, A, -1], [B, A, -1], [A, B, -1], [B, A, 1]].forEach(function (v) { a.push(v[0][0], v[0][1], v[0][2], v[1][0], v[1][1], v[1][2], v[2], cols[0], cols[1], cols[2], 1); }); }
+    var s = Math.max(0.02, cam.dist * 0.006);      // 端點的小十字
+    P.forEach(function (p) { for (var k = 0; k < 3; k++) { var A = p.slice(), B = p.slice(); A[k] -= s; B[k] += s; seg(A, B); } });
+    if (P.length === 2) seg(P[0], P[1]);
+    if (!measure.vao) { measure.vao = gl.createVertexArray(); measure.buf = gl.createBuffer(); }
+    gl.bindVertexArray(measure.vao); gl.bindBuffer(gl.ARRAY_BUFFER, measure.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 44, 24);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 44, 28);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.useProgram(progLine.p);
+    gl.uniformMatrix4fv(progLine.u.u_vp, false, vp);
+    gl.uniform2f(progLine.u.u_res, cv.width, cv.height);
+    gl.uniform1f(progLine.u.u_width, 2.5 * dpr); gl.uniform1f(progLine.u.u_tint, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, a.length / 11);
+    gl.enable(gl.DEPTH_TEST); gl.bindVertexArray(null);
+    if (P.length < 2) { lbl.style.display = "none"; return; }
+    var m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2, (P[0][2] + P[1][2]) / 2], sp = project(m, vp);
+    if (!sp) { lbl.style.display = "none"; return; }
+    var d = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], L = Math.sqrt(dot(d, d));
+    lbl.innerHTML = fmt(L * 1000, 1) + " mm<br><span style='font-weight:400;opacity:.85'>ΔX " + fmt(d[0] * 1000, 1) + "　ΔY " + fmt(d[1] * 1000, 1) + "　ΔZ " + fmt(d[2] * 1000, 1) + "</span>";
+    lbl.style.left = sp[0] + "px"; lbl.style.top = sp[1] + "px"; lbl.style.display = "block";
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && measure.pts.length && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) { measure.pts = []; requestDraw(); }
+  });
+  document.getElementById("measMode").addEventListener("change", function (e) {
+    if (e.target.checked) { var bm = document.getElementById("boxMode"); if (bm.checked) { bm.checked = false; bm.parentNode.classList.remove("on"); } }
+    else { measure.pts = []; requestDraw(); }
+  });
+  document.getElementById("boxMode").addEventListener("change", function (e) {
+    if (e.target.checked) { var mm = document.getElementById("measMode"); if (mm.checked) { mm.checked = false; mm.parentNode.classList.remove("on"); measure.pts = []; requestDraw(); } }
+  });
 
   // 旋轉軸心 = cam.target；只改軸心、不改距離與角度（畫面會平移到讓該點在中心）
   function setPivot(o) {
@@ -3666,6 +4209,10 @@
     if (p.pipeRun) h += "<tr><td>PipeRun</td><td>" + esc(p.pipeRun) + "</td></tr>";
     h += "<tr><td>外框中心 (m)</td><td>" + o.center.map(function (v) { return fmt(v, 2); }).join(", ") + "</td></tr>";
     h += "<tr><td>路徑</td><td>" + esc((o.src.path || []).slice(-4).join(" / ")) + "</td></tr>";
+    var md = o.model >= 0 ? scene.models[o.model] : null;
+    if (md) h += "<tr><td>來源檔</td><td title='" + esc(md.source || md.file || "") + "'>" + esc(md.name) + (md.source && fileBase(md.source) !== md.name ? "<br><span class='dim'>" + esc(fileBase(md.source)) + "</span>" : "") + "</td></tr>";
+    if (o.ncol) h += "<tr><td>Navisworks 顏色</td><td><span class='sw' style='display:inline-block;vertical-align:-1px;background:rgb(" + o.ncol.join(",") + ")'></span> " + esc(o.src.color) +
+      (o.ntr > 0 ? "，透明度 " + Math.round(o.ntr * 100) + "%" : "") + (o.src.originalColor ? "<br><span class='dim'>原始 " + esc(o.src.originalColor) + (o.src.originalTransparency ? "，透明度 " + Math.round(o.src.originalTransparency * 100) + "%" : "") + "（已被外觀設定覆寫）</span>" : "") + "</td></tr>";
     h += "</table>" + (isValveKind(o.kind) || pipeEditable(o) || insEditable(o) ? editPanel(o) : "") + "<h2>SP3D 屬性</h2><table>";
     Object.keys(o.sp).forEach(function (key) {
       if (o.sp[key] !== "" && o.sp[key] != null) h += "<tr><td>" + esc(key) + "</td><td>" + esc(o.sp[key]) + "</td></tr>";
@@ -3694,16 +4241,28 @@
         "<label for='" + id + "'><input type='checkbox' id='" + id + "'" + (k.on ? " checked" : "") + "> " + k.label + "</label>" +
         "<span class='n'>" + (counts[k.id] || 0) + "</span>";
       box.appendChild(row);
-      row.querySelector("input").addEventListener("change", function (e) { k.on = e.target.checked; requestDraw(); });
+      row.querySelector("input").addEventListener("change", function (e) { k.on = e.target.checked; if (group) showGroup(); requestDraw(); });
     });
   }
 
   document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
-  ["wire", "insul"].forEach(function (id) {          // 懸浮切換按鈕：按下時亮起
+  ["wire", "insul", "nwColor", "boxMode", "measMode"].forEach(function (id) {          // 懸浮切換按鈕：按下時亮起
     var cb = document.getElementById(id);
     cb.addEventListener("change", function () { cb.parentNode.classList.toggle("on", cb.checked); });
   });
   document.getElementById("shade").addEventListener("change", function (e) { useShade = e.target.checked; requestDraw(); });
+  // 原色（Navisworks 顏色與透明度）／類別色切換，記在 localStorage；預設類別色
+  function setNwColor(on, save) {
+    nwColor = !!on;
+    var cb = document.getElementById("nwColor");
+    cb.checked = nwColor; cb.parentNode.classList.toggle("on", nwColor);
+    if (save) try { localStorage.setItem("nwColor", nwColor ? "1" : "0"); } catch (e) {}
+    geoDirty = true; requestDraw();
+    if (scene && nwColor && !scene.hasColor) document.getElementById("meshStat").textContent = "⚠ 這份匯出沒有顏色資料（請用新版外掛重新匯出），仍用類別色。";
+    else if (scene) showMeshStat();
+  }
+  document.getElementById("nwColor").addEventListener("change", function (e) { setNwColor(e.target.checked, true); });
+  try { if (localStorage.getItem("nwColor") === "1") setNwColor(true, false); } catch (e) {}
   document.getElementById("useMesh").addEventListener("change", function (e) { useMeshes = e.target.checked; geoDirty = true; requestDraw(); });
   document.getElementById("insul").addEventListener("change", function () {
     if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; requestDraw(); }
@@ -3802,11 +4361,12 @@
   // 或 Autodesk RealDWG），授權費高，也不符合「單檔、離線、不用外部套件」的做法。DXF 是公開的文字格式，AutoCAD 開啟後另存 DWG 即可。
   // 選 R12：結構最簡單、所有 AutoCAD 版本都能開，不需要物件 handle。
   // 內容：
-  //  - 圖層依類別（NW-PIPE、NW-VALVE…），保溫殼另放 NW-<類別>-INSUL；顏色 BYLAYER（最接近類別色的 ACI 色號）。
+  //  - 圖層依類別（NW-PIPE、NW-VALVE…）／來源檔／管線號，保溫殼另放 <圖層>-INSUL；顏色 BYLAYER（最接近類別色的 ACI 色號），
+  //    「原色」模式下每個物件另帶 Navisworks 顏色（最接近的 ACI 色號）。單位寫入 $INSUNITS。
   //  - 每個物件一個圖塊（基準點＝外框中心），插入點放回原位置；屬性（SP3D 等類別）寫成隱藏的圖塊屬性。
   //  - 幾何：有網格用網格、否則用擬合形狀，都已套用檢視器裡的調整；寫成 Polyface Mesh，依連通區塊拆開
   //    （每塊封閉的部件可在 AutoCAD 用 tools/nw-mesh2solid.lsp 一次轉成 3D 實體）。
-  //  - 只匯出目前開著的類別；保溫層關掉時不匯出保溫殼。
+  //  - 只匯出畫面上看得到的物件；保溫層關掉時不匯出保溫殼。
   var DXF_LAYER_OF = { pipe: "PIPE", fitting: "FITTING", valve: "VALVE", cvalve: "CONTROL-VALVE", svalve: "SAFETY-VALVE",
     instrument: "INSTRUMENT", equipment: "EQUIPMENT", structure: "STRUCTURE", generic: "GENERIC", support: "SUPPORT",
     logical: "LOGICAL", port: "PORT", volume: "VOLUME", other: "OTHER" };
@@ -3908,9 +4468,9 @@
   };
   DxfWriter.prototype.flush = function () { if (this.buf.length) { this.parts.push(this.buf.join("")); this.buf = []; } this.n = 0; };
   // 寫一個 Polyface：P 為座標陣列 [[x,y,z]…]（已是相對圖塊基準點、DXF 單位），F 為三角形（P 的索引）
-  DxfWriter.prototype.polyface = function (layer, P, F, fmt) {
+  DxfWriter.prototype.polyface = function (layer, P, F, fmt, aci) {
     if (!F.length) return;
-    this.g(0, "POLYLINE"); this.g(8, layer); this.g(66, 1);
+    this.g(0, "POLYLINE"); this.g(8, layer); if (aci) this.g(62, aci); this.g(66, 1);
     this.g(10, 0); this.g(20, 0); this.g(30, 0); this.g(70, 64); this.g(71, P.length); this.g(72, F.length / 3);
     for (var i = 0; i < P.length; i++) {
       this.g(0, "VERTEX"); this.g(8, layer);
@@ -3923,7 +4483,7 @@
     this.g(0, "SEQEND"); this.g(8, layer);
   };
   // 一組三角形（世界座標點 W，三角形 T）→ 依頂點座標去重、依連通拆開、去掉退化三角形，再寫成 Polyface
-  DxfWriter.prototype.mesh = function (layer, W, T, base, u, fmt) {
+  DxfWriter.prototype.mesh = function (layer, W, T, base, u, fmt, aci) {
     var key = {}, P = [], loc = new Int32Array(W.length), i, k;
     for (i = 0; i < W.length; i++) {
       var p = [(W[i][0] - base[0]) * u, (W[i][1] - base[1]) * u, (W[i][2] - base[2]) * u];
@@ -3940,18 +4500,24 @@
     dxfComponents(tris, nt, P.length).forEach(function (g) {
       var map = {}, PP = [], FF = [];
       g.forEach(function (t) {
-        if (PP.length > 32760) { self.polyface(layer, PP, FF, fmt); map = {}; PP = []; FF = []; }
+        if (PP.length > 32760) { self.polyface(layer, PP, FF, fmt, aci); map = {}; PP = []; FF = []; }
         for (k = 0; k < 3; k++) {
           var v = tris[t * 3 + k];
           if (map[v] == null) { map[v] = PP.length; PP.push(P[v]); }
           FF.push(map[v]);
         }
       });
-      self.polyface(layer, PP, FF, fmt);
+      self.polyface(layer, PP, FF, fmt, aci);
     });
     return nt;
   };
-  function exportDxf(unit) {
+  // 圖層名稱：依類別（NW-PIPE…）、依來源檔（NW-<檔名>）、依管線號（NW-<Pipeline>，沒有管線號的用類別）
+  function dxfLayerOf(o, mode) {
+    if (mode === "model") { var m = scene.models[o.model]; return "NW-" + (m ? dxfName(m.name.replace(/\.[^.]+$/, ""), 28) || "FILE" + o.model : "NO-FILE"); }
+    if (mode === "line" && o.sp.Pipeline) return "NW-" + (dxfName(o.sp.Pipeline, 28) || "LINE");
+    return "NW-" + (DXF_LAYER_OF[o.kind] || "OTHER");
+  }
+  function exportDxf(unit, lmode) {
     if (!scene) return;
     var u = unit === "m" ? 1 : 1000, dec = unit === "m" ? 6 : 3, pw = Math.pow(10, dec);
     var fmt = function (v) { var r = Math.round(v * pw) / pw; return r === 0 ? "0" : String(r); };
@@ -3961,8 +4527,9 @@
     var usedBlk = {};
     scene.items.forEach(function (o, idx) {
       var kd = KIND_BY_ID[o.kind];
-      if (!kd || !kd.on) return;
-      var lay = "NW-" + (DXF_LAYER_OF[o.kind] || "OTHER"), layIns = lay + "-INSUL";
+      if (!kd || !vis(o)) return;                   // 只匯出畫面上看得到的（類別開著、沒被模型樹／來源檔／集合隱藏）
+      var lay = dxfLayerOf(o, lmode), layIns = lay + "-INSUL", aci = nwColor && o.ncol ? aciNearest(o.ncol) : 0;   // 原色模式：每個物件直接帶顏色
+      var lcol = lmode === "kind" ? kd.color : objRGB(o);
       var base = [Math.round(o.center[0] * 1000) / 1000, Math.round(o.center[1] * 1000) / 1000, Math.round(o.center[2] * 1000) / 1000];
       if (o.edit && !editIsId(o.edit)) for (var j = 0; j < 3; j++) base[j] += o.edit.d[j];
       var groups = { body: { W: [], T: [] }, ins: { W: [], T: [] } }, lines = [];
@@ -3995,11 +4562,11 @@
       var attrs = dxfAttribs(o, idx), h = u * 0.01;
       blocks.g(0, "BLOCK"); blocks.g(8, "0"); blocks.g(2, name); blocks.g(70, 2);
       blocks.g(10, 0); blocks.g(20, 0); blocks.g(30, 0); blocks.g(3, name);
-      var nb = blocks.mesh(lay, groups.body.W, groups.body.T, base, u, fmt);
-      var ni = blocks.mesh(layIns, groups.ins.W, groups.ins.T, base, u, fmt);
-      if (nb || lines.length) layers[lay] = kd; if (ni) layers[layIns] = kd;
+      var nb = blocks.mesh(lay, groups.body.W, groups.body.T, base, u, fmt, aci);
+      var ni = blocks.mesh(layIns, groups.ins.W, groups.ins.T, base, u, fmt, aci);
+      if ((nb || lines.length) && !layers[lay]) layers[lay] = lcol; if (ni && !layers[layIns]) layers[layIns] = lcol;
       lines.forEach(function (L) {
-        blocks.g(0, "LINE"); blocks.g(8, lay);
+        blocks.g(0, "LINE"); blocks.g(8, lay); if (aci) blocks.g(62, aci);
         blocks.g(10, fmt((L[0][0] - base[0]) * u)); blocks.g(20, fmt((L[0][1] - base[1]) * u)); blocks.g(30, fmt((L[0][2] - base[2]) * u));
         blocks.g(11, fmt((L[1][0] - base[0]) * u)); blocks.g(21, fmt((L[1][1] - base[1]) * u)); blocks.g(31, fmt((L[1][2] - base[2]) * u));
       });
@@ -4019,13 +4586,15 @@
       for (var e2 = 0; e2 < 3; e2++) { ext[0][e2] = Math.min(ext[0][e2], o.bmin[e2] * u); ext[1][e2] = Math.max(ext[1][e2], o.bmax[e2] * u); }
       stat.items++; stat.tris += nb + ni;
     });
-    if (!stat.items) { alert("沒有可匯出的物件（類別都關掉了？）"); return null; }
+    if (!stat.items) { alert("沒有可匯出的物件（類別都關掉了，或都被隱藏了？）"); return null; }
     W.g(0, "SECTION"); W.g(2, "HEADER");
     W.g(9, "$ACADVER"); W.g(1, "AC1009");
     W.g(9, "$INSBASE"); W.g(10, 0); W.g(20, 0); W.g(30, 0);
     W.g(9, "$EXTMIN"); W.g(10, fmt(ext[0][0])); W.g(20, fmt(ext[0][1])); W.g(30, fmt(ext[0][2]));
     W.g(9, "$EXTMAX"); W.g(10, fmt(ext[1][0])); W.g(20, fmt(ext[1][1])); W.g(30, fmt(ext[1][2]));
     W.g(9, "$ATTMODE"); W.g(70, 1);
+    W.g(9, "$INSUNITS"); W.g(70, unit === "m" ? 6 : 4);   // 插入單位：4＝公釐、6＝公尺（插入到其他圖面時 AutoCAD 會自動換算）
+    W.g(9, "$MEASUREMENT"); W.g(70, 1);
     W.g(0, "ENDSEC");
     W.g(0, "SECTION"); W.g(2, "TABLES");
     W.g(0, "TABLE"); W.g(2, "LTYPE"); W.g(70, 1);
@@ -4035,7 +4604,7 @@
     W.g(0, "TABLE"); W.g(2, "LAYER"); W.g(70, lnames.length + 1);
     W.g(0, "LAYER"); W.g(2, "0"); W.g(70, 0); W.g(62, 7); W.g(6, "CONTINUOUS");
     lnames.forEach(function (ln) {
-      W.g(0, "LAYER"); W.g(2, ln); W.g(70, 0); W.g(62, aciNearest(layers[ln].color)); W.g(6, "CONTINUOUS");
+      W.g(0, "LAYER"); W.g(2, ln); W.g(70, 0); W.g(62, aciNearest(layers[ln])); W.g(6, "CONTINUOUS");
     });
     W.g(0, "ENDTAB");
     W.g(0, "TABLE"); W.g(2, "STYLE"); W.g(70, 1);
@@ -4048,18 +4617,18 @@
   }
   document.getElementById("exportDxf").addEventListener("click", function () {
     if (!scene) return;
-    var btn = this, unit = document.getElementById("dxfUnit").value;
+    var btn = this, unit = document.getElementById("dxfUnit").value, lmode = document.getElementById("dxfLayer").value;
     btn.disabled = true; btn.textContent = "匯出中…";
     setTimeout(function () {
       try {
-        var r = exportDxf(unit);
+        var r = exportDxf(unit, lmode);
         if (!r) return;
         var blob = new Blob(r.parts, { type: "application/dxf" });
         var a = document.createElement("a");
         a.href = URL.createObjectURL(blob); a.download = (prefixOf(lastPropsName || "") || "model") + ".dxf";
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-        document.getElementById("dxfMsg").textContent = "已匯出 " + r.stat.items + " 個物件、" + r.stat.tris.toLocaleString() + " 個三角形（" + fmtMB(blob.size) + "）";
+        document.getElementById("dxfMsg").textContent = "已匯出 " + r.stat.items + " 個物件、" + r.stat.tris.toLocaleString() + " 個三角形（" + fmtMB(blob.size) + "，單位 " + (unit === "m" ? "公尺" : "公釐") + "）";
       } catch (err) { alert("匯出 DXF 失敗：" + err.message); }
       finally { btn.disabled = false; btn.textContent = "匯出 DXF"; }
     }, 30);
@@ -4072,14 +4641,17 @@
   var STAGES = { read: [0, 0.45], parse: [0.45, 0.55], scene: [0.55, 0.62], shell: [0.62, 0.95], gpu: [0.95, 1] };
   var loading = false;
   function fmtMB(b) { return (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB"; }
+  var miniLoad = false, meshLoading = false;          // miniLoad：網格在背景載入，進度框縮到右下角、不擋操作；meshLoading：還不能用網格畫
   function progress(stage, frac, msg, sub) {
     var r = STAGES[stage], el = document.getElementById("loading");
     el.classList.remove("hidden");
+    el.classList.toggle("mini", miniLoad);
+    if (miniLoad) msg = "背景載入網格：" + msg;
     document.getElementById("loadMsg").textContent = msg;
     document.getElementById("loadSub").textContent = sub || "";
     document.querySelector("#loadBar div").style.width = ((r[0] + (r[1] - r[0]) * Math.max(0, Math.min(1, frac))) * 100).toFixed(1) + "%";
   }
-  function endProgress() { loading = false; document.getElementById("loading").classList.add("hidden"); }
+  function endProgress() { loading = false; var el = document.getElementById("loading"); el.classList.add("hidden"); el.classList.remove("mini"); }
   // 讓瀏覽器先把進度畫出來再繼續（JSON.parse、建場景這類同步工作中間沒辦法更新畫面）
   function paint() { return new Promise(function (res) { requestAnimationFrame(function () { setTimeout(res, 0); }); }); }
   // 讀多個檔案並回報合計的已讀位元組
@@ -4129,7 +4701,7 @@
         var sc = buildScene(data);
         if (!sc) { alert("沒有可繪製的物件（都沒有外框）。"); return; }
         scene = sc; meshData = null;
-        selected = null; showInfo(null);
+        selected = null; group = null; isolate = null; manHid = {}; treeOpen = {}; measure.pts = []; showInfo(null);
         if (mesh) attachMeshes(mesh);
         return precomputeShells().then(function () {
           progress("gpu", 0, "建立繪圖資料…", meshData ? meshData.tris.toLocaleString() + " 個三角形" : "");
@@ -4142,6 +4714,10 @@
           document.getElementById("export").disabled = false;
           document.getElementById("exportDxf").disabled = false;
           buildKindList();
+          renderTree(); buildModelList(); buildSetList();
+          document.getElementById("q").disabled = document.getElementById("qGo").disabled = false;
+          applyVisibility();                       // Navisworks 裡隱藏的節點一開始也隱藏
+          if (nwColor) setNwColor(true, false);
           resetClip();   // 換模型時截面回到自動，避免沿用上一個模型的固定截面而整片黑
           fitView();
           requestAnimationFrame(function () { requestAnimationFrame(function () { if (scene) fitView(); }); });   // 版面穩定後再縮放一次
@@ -4181,24 +4757,21 @@
     if (!props && !scene) { alert("請同時選取屬性檔（.properties.json）。"); return; }
     if (loading) return;
     loading = true;
-    var list = [];
-    if (props) list.push({ file: props });
-    if (idxF && binF) list.push({ file: idxF }, { file: binF, bin: true });
-    var mesh = null;
-    readFiles(list).then(function (r) {
-      var text = props ? r[0] : null, off = props ? 1 : 0;
-      if (idxF && binF) {
-        var d; try { d = JSON.parse(r[off]); } catch (err) { alert(idxF.name + " 不是有效的 JSON：" + err.message); }
+    // 先只讀屬性檔：用外框與屬性擬合的形狀馬上畫出整廠，可以開始操作；網格在背景讀取、辨識保溫層後再換成真實形狀
+    var first = props ? readFiles([{ file: props }]).then(function (r) { lastPropsName = props.name; return loadData(r[0], props.name, null); }) : Promise.resolve();
+    first.then(function () {
+      if (!(idxF && binF) || !scene) return;
+      miniLoad = true; meshLoading = true; showMeshStat();
+      return readFiles([{ file: idxF }, { file: binF, bin: true }]).then(function (r) {
+        var d; try { d = JSON.parse(r[0]); } catch (err) { alert(idxF.name + " 不是有效的 JSON：" + err.message); }
         if (d && d.format !== "navis-mesh-v1") { alert(idxF.name + " 不是網格索引檔。"); d = null; }
-        if (d) mesh = { index: d, buf: r[off + 1] };
-      }
-      if (props) { lastPropsName = props.name; return loadData(text, props.name, mesh); }
-      if (mesh && scene) {   // 已載入屬性檔，只補網格
-        attachMeshes(mesh); geoDirty = true;
-        return precomputeShells().then(function () { progress("gpu", 0, "建立繪圖資料…"); return paint(); })
-          .then(function () { ensureGeo(); showMeshStat(); requestDraw(); });
-      }
-    }).catch(function (err) { alert("載入失敗：" + (err && err.message || err)); }).then(endProgress);
+        if (!d) return;
+        attachMeshes({ index: d, buf: r[1] });
+        return precomputeShells().then(function () { progress("gpu", 0, "建立繪圖資料…", meshData.tris.toLocaleString() + " 個三角形"); return paint(); })
+          .then(function () { meshLoading = false; geoDirty = true; ensureGeo(); showMeshStat(); if (selected) showInfo(selected); requestDraw(); });
+      });
+    }).catch(function (err) { alert("載入失敗：" + (err && err.message || err)); })
+      .then(function () { meshLoading = false; miniLoad = false; geoDirty = true; requestDraw(); endProgress(); });
   }
 
   // 資料夾：收集 json／bin 檔後交給 handleFiles 依前綴配對
@@ -4221,7 +4794,7 @@
     (d.items || []).forEach(function (e) {
       var o = byIndex[e.i];
       if (!o || e.o + e.v * 12 + e.t * 12 > buf.byteLength || e.o % 4) { bad++; return; }
-      o.mesh = { pos: new Float32Array(buf, e.o, e.v * 3), idx: new Uint32Array(buf, e.o + e.v * 12, e.t * 3), vcount: e.v };
+      o.mesh = { pos: new Float32Array(buf, e.o, e.v * 3), idx: new Uint32Array(buf, e.o + e.v * 12, e.t * 3), vcount: e.v, segs: e.c || null };
       ok++; tris += e.t;
     });
     meshData.count = ok; meshData.tris = tris; meshData.bad = bad;
@@ -4232,9 +4805,10 @@
     var old = /^properties\.json$/i.test(lastPropsName || "");   // 舊版固定檔名
     var idxName = meta && meta.meshIndexFile ? meta.meshIndexFile : (old || !pre ? "meshes.json" : pre + ".meshes.json");
     var binName = meta && meta.meshBinFile ? meta.meshBinFile : (old || !pre ? "meshes.bin" : pre + ".meshes.bin");
-    el.textContent = meshData ? (meshData.bad ? "⚠ 網格有 " + meshData.bad + " 筆對不上屬性檔而略過" : "")   // 正常載入時不顯示數量，只留警告
-      : (scene ? "⚠ 未載入網格：目前是推測的形狀，管件可能對不齊。" + (meta && meta.meshesExported === false ? "（這次匯出沒有勾選網格）" : "請連同 " + idxName + "、" + binName + " 一起選取，或用「匯入資料夾」。") : "");
-    el.style.color = (meshData && !meshData.bad) || !scene ? "" : "#d97706";
+    var unitWarn = scene && !scene.unitsKnown ? "⚠ 不認得模型單位「" + (meta && meta.modelUnits) + "」，暫時當作公尺。" : "";
+    el.textContent = unitWarn + (meshLoading ? "網格載入中，先顯示推測的形狀…" : meshData ? (meshData.bad ? "⚠ 網格有 " + meshData.bad + " 筆對不上屬性檔而略過" : "")   // 正常載入時不顯示數量，只留警告
+      : (scene ? "⚠ 未載入網格：目前是推測的形狀，管件可能對不齊。" + (meta && meta.meshesExported === false ? "（這次匯出沒有勾選網格）" : "請連同 " + idxName + "、" + binName + " 一起選取，或用「匯入資料夾」。") : ""));
+    el.style.color = (meshData && !meshData.bad && !unitWarn) || meshLoading || !scene ? "" : "#d97706";
   }
   // 選資料夾：Chrome／Edge 的 File System Access API，一次讀入固定檔名的三個檔案（資料仍只在本機瀏覽器內）
   if (window.showDirectoryPicker) {
