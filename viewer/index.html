@@ -199,6 +199,10 @@
   <select id="dxfUnit" title="DXF 的長度單位（寫入 $INSUNITS）"><option value="mm" selected>mm</option><option value="m">m</option></select>
   <select id="dxfLayer" title="DXF 圖層依據" style="margin-left:0"><option value="kind" selected>類別</option><option value="model">來源檔</option><option value="line">管線號</option></select>
   <span class="help" tabindex="0">?<span class="tip">匯出目前畫面上的模型給 AutoCAD（DXF R12，開啟後可另存 DWG）。<br>・有網格用真實網格，否則用擬合形狀；<b>包含檢視器裡的調整</b>（閥門 Face to Face、管徑、位移、部件）。<br>・圖層可選依類別（NW-PIPE、NW-VALVE…）、依來源檔（NW-檔名）或依管線號（NW-Pipeline，沒有管線號的物件用類別），保溫層另放「圖層-INSUL」。<br>・開著「原色」時，每個物件帶 Navisworks 顏色（最接近的 AutoCAD 色號）；否則顏色隨圖層。<br>・單位寫入 $INSUNITS（公釐／公尺），插入其他圖面時 AutoCAD 會自動換算。<br>・每個物件一個圖塊，屬性寫成隱藏的圖塊屬性（可用 ATTEXT／資料擷取讀出），有調整的物件另有 NW_EDIT 屬性。<br>・只匯出畫面上看得到的物件（類別開著、沒被模型樹／來源檔／集合隱藏）；關掉「顯示保溫層」就不匯出保溫殼。<br>・要轉成 3D 實體：在 AutoCAD 載入 repo 裡的 <code>tools/nw-mesh2solid.lsp</code>，執行 <code>NWSOLID</code>（封閉的網格才轉得成實體）。<br>・不直接輸出 DWG：DWG 是封閉格式，要用付費函式庫（ODA／RealDWG）。</span></span></div>
+  <div class="row" style="gap:5px"><button id="exportDxf2d" disabled style="white-space:nowrap;padding:6px 8px">匯出 2D DXF</button>
+  <select id="dxfView" title="投影方向"><option value="top" selected>上視圖</option><option value="south">南立面</option><option value="north">北立面</option><option value="east">東立面</option><option value="west">西立面</option><option value="cur">目前視角</option></select>
+  <label title="設備、結構、支撐等非管線物件畫投影外框"><input type="checkbox" id="dxfOthers">其他外框</label>
+  <span class="help" tabindex="0">?<span class="tip">把管線畫成 2D 平面／立面圖（DXF R12，Z＝0）：只有<b>雙線</b>（管外徑輪廓）和<b>中心線</b>。<br>・上視圖＝XY（東為右、北為上）；南立面＝從南往北看（東為右）、東立面＝從東往西看（北為右），北／西立面反過來；高程為上。「目前視角」用畫面方向做正投影。<br>・直管、彎頭、三通、法蘭、異徑管、閥門依中心線與外徑畫雙線；管軸垂直圖面時畫圓＋中心十字；彎頭平面與圖面平行時寫成圓弧。閥門只畫本體雙線（沒有閥門符號）。<br>・不畫保溫層。圖層：雙線放「圖層」、中心線放「圖層-CL」（CENTER 線型，LTSCALE 預設 10）；圖層依據、單位跟上面的 3D DXF 相同。<br>・包含檢視器裡的調整（管徑、位移、長度、彎曲半徑、Face to Face）。<br>・<b>不消除隱藏線</b>：被遮住的管也會畫出來；可先用模型樹／集合隱藏不要的物件。<br>・勾「其他外框」時，設備、結構、支撐等畫投影外框。</span></span></div>
   <div id="dxfMsg" class="hint"></div>
   </details>
 </aside>
@@ -4635,6 +4639,260 @@
   });
 
   // ============================================================
+  // 6c. 匯出 2D DXF（上視圖／立面，只畫雙線與中心線）
+  // ============================================================
+  // 管線元件（直管、彎頭、三通、法蘭、異徑管、閥門…）都化成「管段」：中心線上的取樣點＋每點的外徑半徑。
+  // 正投影下，等半徑的管（球沿中心線掃掠的包絡面）外形＝投影後的中心線往兩側平移半徑，所以雙線＝2D 偏移線；
+  //   端面圓投影成橢圓（管軸在圖面內時是一條直線、垂直圖面時是整圓）。圓弧平面與圖面平行時直接寫 ARC。
+  // 不畫保溫（只要雙線＋中心線）；不做隱藏線消除：被上方物件遮住的線也會畫出來。設備、結構等非管線物件可選擇畫投影外框。
+  var VIEWS_2D = {
+    top:   { h: [1, 0, 0],  v: [0, 1, 0], label: "上視圖" },
+    south: { h: [1, 0, 0],  v: [0, 0, 1], label: "南立面" },   // 從南往北看
+    north: { h: [-1, 0, 0], v: [0, 0, 1], label: "北立面" },
+    east:  { h: [0, 1, 0],  v: [0, 0, 1], label: "東立面" },   // 從東往西看
+    west:  { h: [0, -1, 0], v: [0, 0, 1], label: "西立面" }
+  };
+  function isPipingKind(k) { return k === "pipe" || k === "fitting" || isValveKind(k); }
+  function add3(a, b, s) { return [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]; }
+  // 物件 → 管段清單 [{ P: [世界座標點…], r: [管外半徑…], cap: [起端畫端面?, 終端畫端面?], arc: 彎頭圓弧（沒調整時） }]，世界座標（公尺）、已套用調整
+  function tubes2d(o) {
+    var npd = parseNpd(o.sp.NPD), main = npd && npd.mainIn > 0 ? npd.mainIn : null, e = o.edit && !editIsId(o.edit) ? o.edit : null;
+    var out = [], pr = o.prim || {}, k;
+    function tube(P, r, cap) { out.push({ P: P, r: r, cap: cap || [1, 1] }); }
+    function line(A, B, r0, r1, cap) { tube([A, B], [r0, r1 == null ? r0 : r1], cap); }
+    if (pipeEditable(o) && main) {
+      var sk = e && e.sk !== undefined ? e.sk : pipeSkel(o);
+      if (sk) {
+        var sR = e && e.nps0 ? odOfNps(e.nps) / odOfNps(e.nps0) : 1, R = sk.R0 * sR;
+        if (sk.arc) {
+          var g = sk.arc, n = Math.max(8, Math.ceil(g.theta / (Math.PI / 36))), P = [], rr = [];
+          for (k = 0; k <= n; k++) { P.push(elbowPoint(g, g.theta * k / n)); rr.push(R); }
+          tube(P, rr);
+          out[0].arc = g;
+        } else if (sk.branch) {
+          var tf = teeSpans(o, sk), C = sk.run.A, u = sk.run.u, bu = sk.branch.u;
+          var Rb = (e && e.nb0 != null ? odOfNps(e.nb) / odOfNps(e.nb0) : sR) * sk.branch.R0;
+          var hm = tf ? tf.hm : R * 2, hp = tf ? tf.hp : R * 2, M = tf ? tf.M0 : R * 2;
+          line(add3(C, u, -hm), add3(C, u, hp), R);
+          if (M > R) line(add3(C, bu, R), add3(C, bu, M), Rb, Rb, [0, 1]);   // 支管從主管表面畫起，接主管那端不畫端面
+        } else if (sk.run) {
+          var A = sk.run.A, u2 = sk.run.u, L = pr.length || 0;
+          if (/flange/i.test(o.part || "") && o.mesh) {          // 法蘭：法蘭盤用盤的外徑，頸部用管外徑
+            var fx = o.fl2d !== undefined ? o.fl2d : (o.fl2d = flangeAxial(o, sk));
+            if (fx && fx.s0 > 0) {
+              var rmax = 0;
+              bodyVerts(o).forEach(function (p) { var w = sub3(p, fx.F), t = dot(w, fx.u); rmax = Math.max(rmax, Math.hypot(w[0] - fx.u[0] * t, w[1] - fx.u[1] * t, w[2] - fx.u[2] * t)); });
+              line(fx.F, add3(fx.F, fx.u, fx.s0), Math.max(rmax, R));
+              if (fx.L0 - fx.s0 > 1e-3) line(add3(fx.F, fx.u, fx.s0), add3(fx.F, fx.u, fx.L0), R);
+              A = null;
+            }
+          }
+          if (A && L > 0) line(A, add3(A, u2, L), R);
+        }
+        if (out.length && e) {                                    // 管件調整（管徑以外的變形：位移、長度、彎曲半徑…）套用到中心線
+          var xf = editXf(o), q = [0, 0, 0];
+          if (xf) out.forEach(function (tb) { tb.arc = null; tb.P = tb.P.map(function (p) { xf(p, -1, q, null, false); return q.slice(); }); });
+        }
+        if (out.length) return out;
+      }
+    }
+    if (isValveKind(o.kind)) {
+      var vf = e && e.vf ? e.vf : valveFrame(o), od = main ? odOfNps(main) : null, ins0 = insOf(o.sp);
+      var Rv = od ? Math.min(Math.max(od / 2, vf.R0 - ins0), od * 0.8) : Math.max(0.005, vf.R0 - ins0);   // 閥體半徑：外徑～1.6 倍外徑之間
+      var F = vf.F0, d = [0, 0, 0];
+      if (e) { F *= e.sF; Rv *= e.sD; d = e.d; }
+      var c0 = vf.origin.slice(); c0[vf.f] = vf.cf;
+      c0 = add3(c0, d, 1);
+      var a0 = c0.slice(), a1 = c0.slice(); a0[vf.f] -= F / 2; a1[vf.f] += F / 2;
+      line(a0, a1, Rv);
+      return out;
+    }
+    if (pr.type === "reducer") {
+      var rIns = insOf(o.sp), dd = e ? e.d : [0, 0, 0];
+      line(add3(pr.start, dd, 1), add3(pr.end, dd, 1), Math.max(0.001, pr.r0 - rIns), Math.max(0.001, pr.r1 - rIns));
+      return out;
+    }
+    if (pr.type === "cylinder" && (o.kind === "pipe" || o.kind === "fitting")) {
+      var dir = norm(pr.dir), L2 = (pr.length || 0) / 2, cc = add3(o.center, e ? e.d : [0, 0, 0], 1);
+      var Rc = main ? odOfNps(main) / 2 : (pr.innerDiameter || pr.diameter) / 2;
+      if (L2 > 0) line(add3(cc, dir, -L2), add3(cc, dir, L2), Rc);
+      return out;
+    }
+    return out;
+  }
+  function exportDxf2d(unit, lmode, view, others) {
+    if (!scene) return null;
+    var V = view === "cur" ? (function () { var b = basis(); return { h: b.right, v: b.up, label: "目前視角" }; })() : VIEWS_2D[view];
+    var u = unit === "m" ? 1 : 1000, dec = unit === "m" ? 6 : 3, pw = Math.pow(10, dec);
+    var fmt = function (x) { var r = Math.round(x * pw) / pw; return r === 0 ? "0" : String(r); };
+    var dv = norm(cross(V.h, V.v));                                // 視線方向（圖面法線）
+    var ents = new DxfWriter(), layers = {}, seen = {}, stat = { items: 0, tubes: 0, boxes: 0, skipped: 0 };
+    var ext = [[Infinity, Infinity], [-Infinity, -Infinity]];
+    function pr2(p) { return [(p[0] * V.h[0] + p[1] * V.h[1] + p[2] * V.h[2]) * u, (p[0] * V.v[0] + p[1] * V.v[1] + p[2] * V.v[2]) * u]; }
+    function grow(q) { ext[0][0] = Math.min(ext[0][0], q[0]); ext[0][1] = Math.min(ext[0][1], q[1]); ext[1][0] = Math.max(ext[1][0], q[0]); ext[1][1] = Math.max(ext[1][1], q[1]); }
+    function head(type, lay, aci) { ents.g(0, type); ents.g(8, lay); if (aci) ents.g(62, aci); }
+    function LINE(lay, a, b, aci) {
+      var ka = fmt(a[0]) + "," + fmt(a[1]), kb = fmt(b[0]) + "," + fmt(b[1]);
+      if (ka === kb) return;
+      var key = lay + "|" + (ka < kb ? ka + "|" + kb : kb + "|" + ka);
+      if (seen[key]) return;                                       // 相接元件的端面線、重疊的中心線只寫一次
+      seen[key] = 1;
+      head("LINE", lay, aci);
+      ents.g(10, fmt(a[0])); ents.g(20, fmt(a[1])); ents.g(30, 0); ents.g(11, fmt(b[0])); ents.g(21, fmt(b[1])); ents.g(31, 0);
+      grow(a); grow(b);
+    }
+    function PLINE(lay, Q, closed, aci) {
+      if (Q.length === 2) return LINE(lay, Q[0], Q[1], aci);
+      head("POLYLINE", lay, aci); ents.g(66, 1); ents.g(10, 0); ents.g(20, 0); ents.g(30, 0); ents.g(70, closed ? 1 : 0);
+      Q.forEach(function (q) { ents.g(0, "VERTEX"); ents.g(8, lay); ents.g(10, fmt(q[0])); ents.g(20, fmt(q[1])); ents.g(30, 0); grow(q); });
+      ents.g(0, "SEQEND"); ents.g(8, lay);
+    }
+    function CIRCLE(lay, c, r, aci) {
+      var key = lay + "|C" + fmt(c[0]) + "," + fmt(c[1]) + "," + fmt(r);
+      if (seen[key]) return; seen[key] = 1;
+      head("CIRCLE", lay, aci); ents.g(10, fmt(c[0])); ents.g(20, fmt(c[1])); ents.g(30, 0); ents.g(40, fmt(r));
+      grow([c[0] - r, c[1] - r]); grow([c[0] + r, c[1] + r]);
+    }
+    function ARC(lay, c, r, a0, a1, aci) {                         // 逆時針，角度（度）
+      head("ARC", lay, aci); ents.g(10, fmt(c[0])); ents.g(20, fmt(c[1])); ents.g(30, 0); ents.g(40, fmt(r));
+      ents.g(50, fmt(a0)); ents.g(51, fmt(a1));
+      grow([c[0] - r, c[1] - r]); grow([c[0] + r, c[1] + r]);
+    }
+    function perp3(t) {                                            // 與 t 垂直的兩個單位向量
+      var a = Math.abs(t[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], e1 = norm(cross(t, a));
+      return [e1, cross(t, e1)];
+    }
+    // 端面：中心 p、管軸 t、半徑 r（公尺）→ 投影後的直線、橢圓或圓
+    function endCap(lay, p, t, r, aci) {
+      var c = Math.abs(dot(t, dv)), q = pr2(p), R = r * u;
+      if (c > 0.9999) return CIRCLE(lay, q, R, aci);
+      var n2 = [-(dot(t, V.v)), dot(t, V.h)], l = Math.hypot(n2[0], n2[1]);
+      if (c < 0.02 && l > 1e-9) return LINE(lay, [q[0] + n2[0] / l * R, q[1] + n2[1] / l * R], [q[0] - n2[0] / l * R, q[1] - n2[1] / l * R], aci);
+      var E = perp3(t), Q = [];
+      for (var i = 0; i < 36; i++) { var a = i / 36 * 2 * Math.PI; Q.push(pr2(add3(add3(p, E[0], r * Math.cos(a)), E[1], r * Math.sin(a)))); }
+      PLINE(lay, Q, true, aci);
+    }
+    function drawTube(tb, lay, layCL, aci) {
+      var P = tb.P, Q = P.map(pr2), n = Q.length, i, span = 0;
+      for (i = 1; i < n; i++) span += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]);
+      var rmax = Math.max.apply(null, tb.r) * u;
+      if (span < 1e-3 * Math.max(rmax, 1e-9)) {                     // 管軸垂直圖面：整圓＋中心十字
+        tb.r.forEach(function (r) { CIRCLE(lay, Q[0], r * u, aci); });
+        var x = rmax * 1.25;
+        LINE(layCL, [Q[0][0] - x, Q[0][1]], [Q[0][0] + x, Q[0][1]]); LINE(layCL, [Q[0][0], Q[0][1] - x], [Q[0][0], Q[0][1] + x]);
+        return;
+      }
+      // 每個取樣點的 2D 法線（投影後切線轉 90°）；切線退化（該點的管軸剛好垂直圖面）時借用相鄰點
+      var N = [];
+      for (i = 0; i < n; i++) {
+        var a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+        N.push(l > 1e-9 ? [-dy / l, dx / l] : null);
+      }
+      for (i = 1; i < n; i++) if (!N[i]) N[i] = N[i - 1];
+      for (i = n - 2; i >= 0; i--) if (!N[i]) N[i] = N[i + 1];
+      var g = tb.arc, flat = g && Math.abs(dot(g.bn, dv)) > 0.9999;
+      function sides(L) {
+        if (flat) {                                                // 彎頭平面平行圖面：寫成 ARC
+          var O = pr2(g.O), q0 = Q[0], q1 = Q[n - 1], s0 = Math.atan2(q0[1] - O[1], q0[0] - O[0]) * 180 / Math.PI, s1 = Math.atan2(q1[1] - O[1], q1[0] - O[0]) * 180 / Math.PI;
+          var ccw = (q0[0] - O[0]) * (Q[1][1] - q0[1]) - (q0[1] - O[1]) * (Q[1][0] - q0[0]) > 0;
+          var Rr = g.R * u, rr = tb.r[0] * u;
+          [Rr + rr, Rr - rr].forEach(function (rad) { if (rad > 1e-9) ARC(L, O, rad, ccw ? s0 : s1, ccw ? s1 : s0, aci); });
+          return;
+        }
+        [1, -1].forEach(function (sg) {
+          PLINE(L, Q.map(function (q, j) { var r = tb.r[j] * u; return [q[0] + N[j][0] * r * sg, q[1] + N[j][1] * r * sg]; }), false, aci);
+        });
+      }
+      sides(lay);
+      [0, n - 1].forEach(function (j, e) {
+        if (!tb.cap[e]) return;
+        var t = e ? sub3(P[n - 1], P[n - 2]) : sub3(P[1], P[0]);
+        t = norm(t);
+        endCap(lay, P[j], t, tb.r[j], aci);
+      });
+      if (flat) {
+        var O2 = pr2(g.O), a0 = Math.atan2(Q[0][1] - O2[1], Q[0][0] - O2[0]) * 180 / Math.PI, a1 = Math.atan2(Q[n - 1][1] - O2[1], Q[n - 1][0] - O2[0]) * 180 / Math.PI;
+        var ccw2 = (Q[0][0] - O2[0]) * (Q[1][1] - Q[0][1]) - (Q[0][1] - O2[1]) * (Q[1][0] - Q[0][0]) > 0;
+        ARC(layCL, O2, g.R * u, ccw2 ? a0 : a1, ccw2 ? a1 : a0);
+      } else PLINE(layCL, Q, false);
+    }
+    scene.items.forEach(function (o) {
+      var kd = KIND_BY_ID[o.kind];
+      if (!kd || !vis(o)) return;
+      var lay = dxfLayerOf(o, lmode), aci = nwColor && o.ncol ? aciNearest(o.ncol) : 0, lcol = lmode === "kind" ? kd.color : objRGB(o);
+      var T = isPipingKind(o.kind) ? tubes2d(o) : [];
+      if (T.length) {
+        T.forEach(function (tb) { drawTube(tb, lay, lay + "-CL", aci); });
+        layers[lay] = lcol; layers[lay + "-CL"] = lcol;
+        stat.items++; stat.tubes += T.length;
+        return;
+      }
+      if (!others || o.kind === "port" || o.kind === "logical" || o.kind === "volume") { if (isPipingKind(o.kind)) stat.skipped++; return; }
+      var lo = [Infinity, Infinity], hi = [-Infinity, -Infinity], d = o.edit && !editIsId(o.edit) ? o.edit.d : [0, 0, 0];
+      for (var c = 0; c < 8; c++) {                                // 其他物件：外框八個角投影後的範圍
+        var q = pr2([(c & 1 ? o.bmax[0] : o.bmin[0]) + d[0], (c & 2 ? o.bmax[1] : o.bmin[1]) + d[1], (c & 4 ? o.bmax[2] : o.bmin[2]) + d[2]]);
+        lo = [Math.min(lo[0], q[0]), Math.min(lo[1], q[1])]; hi = [Math.max(hi[0], q[0]), Math.max(hi[1], q[1])];
+      }
+      if (hi[0] - lo[0] < 1e-6 && hi[1] - lo[1] < 1e-6) return;
+      PLINE(lay, [lo, [hi[0], lo[1]], hi, [lo[0], hi[1]]], true, aci);
+      layers[lay] = lcol; stat.items++; stat.boxes++;
+    });
+    if (!stat.items) { alert("沒有可匯出的管線（類別都關掉了，或都被隱藏了？）"); return null; }
+    var mm = unit === "m" ? 0.001 : 1, W = new DxfWriter();
+    W.g(0, "SECTION"); W.g(2, "HEADER");
+    W.g(9, "$ACADVER"); W.g(1, "AC1009");
+    W.g(9, "$INSBASE"); W.g(10, 0); W.g(20, 0); W.g(30, 0);
+    W.g(9, "$EXTMIN"); W.g(10, fmt(ext[0][0])); W.g(20, fmt(ext[0][1])); W.g(30, 0);
+    W.g(9, "$EXTMAX"); W.g(10, fmt(ext[1][0])); W.g(20, fmt(ext[1][1])); W.g(30, 0);
+    W.g(9, "$LTSCALE"); W.g(40, 10);                               // 線型以公釐定義（acadiso），×10：中心線一個循環約 0.5 m
+    W.g(9, "$INSUNITS"); W.g(70, unit === "m" ? 6 : 4);
+    W.g(9, "$MEASUREMENT"); W.g(70, 1);
+    W.g(0, "ENDSEC");
+    W.g(0, "SECTION"); W.g(2, "TABLES");
+    W.g(0, "TABLE"); W.g(2, "LTYPE"); W.g(70, 2);
+    W.g(0, "LTYPE"); W.g(2, "CONTINUOUS"); W.g(70, 0); W.g(3, "Solid line"); W.g(72, 65); W.g(73, 0); W.g(40, 0);
+    [["CENTER", "Center ____ _ ____ _", [31.75, -6.35, 6.35, -6.35]]].forEach(function (lt) {
+      W.g(0, "LTYPE"); W.g(2, lt[0]); W.g(70, 0); W.g(3, lt[1]); W.g(72, 65); W.g(73, lt[2].length);
+      W.g(40, fmt(lt[2].reduce(function (s, x) { return s + Math.abs(x); }, 0) * mm));
+      lt[2].forEach(function (x) { W.g(49, fmt(x * mm)); });
+    });
+    W.g(0, "ENDTAB");
+    var lnames = Object.keys(layers);
+    W.g(0, "TABLE"); W.g(2, "LAYER"); W.g(70, lnames.length + 1);
+    W.g(0, "LAYER"); W.g(2, "0"); W.g(70, 0); W.g(62, 7); W.g(6, "CONTINUOUS");
+    lnames.forEach(function (ln) {
+      W.g(0, "LAYER"); W.g(2, ln); W.g(70, 0); W.g(62, aciNearest(layers[ln]));
+      W.g(6, /-CL$/.test(ln) ? "CENTER" : "CONTINUOUS");
+    });
+    W.g(0, "ENDTAB");
+    W.g(0, "ENDSEC");
+    W.g(0, "SECTION"); W.g(2, "ENTITIES");
+    W.flush(); ents.flush();
+    var parts = W.parts.concat(ents.parts, ["0\nENDSEC\n0\nEOF\n"]);
+    return { parts: parts, stat: stat, label: V.label };
+  }
+  document.getElementById("exportDxf2d").addEventListener("click", function () {
+    if (!scene) return;
+    var btn = this, unit = document.getElementById("dxfUnit").value, lmode = document.getElementById("dxfLayer").value;
+    var view = document.getElementById("dxfView").value, others = document.getElementById("dxfOthers").checked;
+    btn.disabled = true; btn.textContent = "匯出中…";
+    setTimeout(function () {
+      try {
+        var r = exportDxf2d(unit, lmode, view, others);
+        if (!r) return;
+        var blob = new Blob(r.parts, { type: "application/dxf" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = (prefixOf(lastPropsName || "") || "model") + "." + view + ".2d.dxf";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        document.getElementById("dxfMsg").textContent = "已匯出" + r.label + "：" + r.stat.items + " 個物件（" + r.stat.tubes + " 段管" +
+          (r.stat.boxes ? "、" + r.stat.boxes + " 個外框" : "") + (r.stat.skipped ? "，" + r.stat.skipped + " 個管件推不出中心線略過" : "") + "，" + fmtMB(blob.size) + "）";
+      } catch (err) { alert("匯出 2D DXF 失敗：" + err.message); }
+      finally { btn.disabled = false; btn.textContent = "匯出 2D DXF"; }
+    }, 30);
+  });
+
+  // ============================================================
   // 7. 檔案載入
   // ============================================================
   // ---------- 載入進度：各階段占總進度的比例（讀檔最久，其次是保溫殼辨識） ----------
@@ -4713,6 +4971,7 @@
           document.getElementById("reset").disabled = false;
           document.getElementById("export").disabled = false;
           document.getElementById("exportDxf").disabled = false;
+          document.getElementById("exportDxf2d").disabled = false;
           buildKindList();
           renderTree(); buildModelList(); buildSetList();
           document.getElementById("q").disabled = document.getElementById("qGo").disabled = false;

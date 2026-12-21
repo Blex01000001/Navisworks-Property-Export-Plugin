@@ -4,21 +4,22 @@
 
 ## 目前狀態
 - 外掛（屬性＋選用網格匯出，formatVersion 2：顏色、模型樹、來源檔、選集）與離線檢視器 `viewer/index.html` 都已合併到 `main`；目前沒有開著的 PR。
-- 檢視器功能：網格／擬合形狀顯示、保溫半透明、閥門與管件調整（管徑、Face to Face、保溫厚度）、模型樹／集合／群組批次調整、框選、量距、匯出 DXF。
+- 檢視器功能：網格／擬合形狀顯示、保溫半透明、閥門與管件調整（管徑、Face to Face、保溫厚度）、模型樹／集合／群組批次調整、框選、量距、匯出 DXF（3D 網格；2D 上視／立面雙線＋中心線）。
 - formatVersion 2 外掛、網格匯出加速、DXF＋`NWSOLID` 都還沒在實機驗證；下一步是取得使用者實機回報（待辦 1～4），再依結果修正。
 
 ## 待辦
 1. 【使用者】實機匯出 formatVersion 2：確認 `ModelItem.HasModel/Model`、`Model.SourceFileName/Units`、`SelectionSets.RootItem`、`Search.FindAll(doc,false)`、`ModelGeometry.ActiveColor/OriginalColor` 正常、樹沒有重複中間層、大模型搜尋集耗時；把新的 `*.properties.json`／`*.meshes.*` 上傳，供容器內用真實 v2 資料測檢視器（顏色分段後保溫殼辨識是否仍正常）。
 2. 【使用者】網格匯出耗時：同一批物件用改版前後的外掛各匯出一次，回報結果對話框的「其中網格 N 秒」與 meshes.bin 大小。
 3. 【使用者】在公司電腦確認：Navisworks 程序名稱是否為 `Roamer.exe`（`update.bat`）、`build.bat install` 的 bundle 能被 Manage 2023 載入、Add-ins 頁籤按鈕位置、外掛 ID `NPEX`（`src/ExportPlugin.cs`）不與其他外掛衝突。
-4. 【使用者】AutoCAD 實機：開檢視器匯出的 DXF、執行 `tools/nw-mesh2solid.lsp` 的 `NWSOLID`，回報轉實體成功比例；整廠 DXF（估計約 120 MB）的瀏覽器記憶體與開檔時間。
+4. 【使用者】AutoCAD 實機：開檢視器匯出的 DXF、執行 `tools/nw-mesh2solid.lsp` 的 `NWSOLID`，回報轉實體成功比例；整廠 DXF（估計約 120 MB）的瀏覽器記憶體與開檔時間；開「匯出 2D DXF」的上視圖／立面，確認雙線、中心線線型比例（`$LTSCALE` 10）是否合用。
 5. 【使用者】驗證外掛細節：`DoubleLength`／`DoubleAngle` 的 `ToDouble()` 單位（模型單位、弧度）；同時選父子節點並勾「含子物件」是否重複（`ItemCollector.cs` 以 `HashSet<ModelItem>` 去重）；數萬物件的效能與取消。
 6. 【直接做】保溫殼辨識補 Coupling、Blind Flange、1 吋彎頭、部分小閥門：在 `findShell` 的方法鏈（`shellBySkeleton`／`shellByRadius`…）加判斷；用 LNG-12514 測試資料（見專案記憶 test-data）以 Playwright 檢查 `m.shellMask`，且不可讓已辨識的物件退步。
 7. 【直接做】擬合形狀的三通主管軸選錯（支管藏在保溫裡，如 LNG-12514 16"×8" 變徑三通）：`fitTee` 改用 `teeSkel` 的做法（另兩邊 ≈ 外徑＋2×保溫的軸當主管、Location 當中心）；驗證擬合端點與相鄰直管端點誤差 < 1e-5 m。
 8. 【直接做】45° 彎頭加 1.5D／2.0D 選項：`pipeEditPanel`／`pipeXf`，比照 90° 彎頭保持 D 數（以名義管徑計）、交點固定；用 LNG-12514 的 45° 彎頭量兩端面位置驗證。
 9. 【直接做】部件清單自動標手輪（`meshParts`／`partName`）：閥桿頂端、垂直流向軸的薄圓環判為手輪；在閥門調整面板確認名稱。
 10. 【先討論】把檢視器調整（`o.edit`）與自建集合存成 JSON、可再載入：會新增檔案格式，需先定欄位。
-11. 【先討論】改 Face to Face 時讓相鄰管件跟著延伸／縮短：需決定連接關係怎麼找、是否連鎖影響整條管線。
+11. 【先討論】2D DXF 下一步：隱藏線消除（依視線深度把被前方管段遮住的線切斷或改 HIDDEN 線型，`exportDxf2d`／`drawTube`）、三通主管雙線在支管開口斷開、Sweepolet 依 Location＋支管方向補中心線、是否加閥門符號；用 LNG-12514 以 ezdxf 讀回並出圖檢查。
+12. 【先討論】改 Face to Face 時讓相鄰管件跟著延伸／縮短：需決定連接關係怎麼找、是否連鎖影響整條管線。
 
 ## 已知問題／限制
 - 屬性中沒有旋轉或端點資訊，彎頭／三通／閥門方向由相鄰物件推算，推不出時畫外框方塊。
@@ -28,6 +29,7 @@
 - 調整：相鄰管件不跟著動；尺寸不依規格表自動變（法蘭盤外徑以平移近似）；1 吋承插彎頭擬合不出中心線只能移動；沒中心線的物件改保溫厚度結果不規則；沒有網格時沒有部件清單；調整只存在畫面。
 - 巢狀 SP3D 節點的網格會在父子重複（只多檔案大小）。
 - 外掛：進度視窗用 `DoEvents`，主視窗會短暫無回應；展開子物件階段沒有進度與取消；摘要「出現次數」會重複計同物件內的同名屬性。
+- 2D DXF：不消除隱藏線；三通主管雙線穿過支管開口；閥門只畫本體雙線；斜向端面畫整個橢圓；推不出中心線的管件（Sweepolet、少數彎頭）略過。
 - DXF：R12 只有 AutoCAD 色號；不封閉網格（多數保溫殼）轉不成實體；每個 Polyface 上限 32767 頂點，超過會切塊；相同形狀不共用圖塊。不直接寫 DWG（需 ODA SDK／RealDWG 付費原生函式庫）。
 - S3D 端無法溝通，不期待額外屬性；`instanceGuid` 全為零，識別用 `SP3d Moniker`／`Object OID`。
 
