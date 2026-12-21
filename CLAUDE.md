@@ -30,7 +30,7 @@ Navisworks Manage 2023 外掛「匯出屬性」＋離線網頁檢視器。用於
 - `src/*.cs`：外掛（C# 5、csc v4.0.30319、**不用 NuGet**）。`ExportPlugin.cs`（命令、選檔、覆寫確認）、`Exporter.cs`（檔名 `名稱.properties.json／.summary.csv／.meshes.json／.meshes.bin`）、`MeshExporter.cs`（COM API：`ComApiBridge.ToInwOaPath` → `Fragments()` → `GenerateSimplePrimitives`）、`Forms.cs`、`Models.cs`、`ItemCollector/ItemReader/JsonWriter/CsvWriter/SummaryBuilder.cs`。
 - `build.bat`（`build.bat install` 編譯並安裝到 bundle）、`bundle/PackageContents.xml`、`meshtest/`（COM 網格 API 小實驗）、`tools/dump-api.ps1`。
 - `update.bat`：雙擊更新（git pull --ff-only main；原始碼變更才重裝外掛；Navisworks（`Roamer.exe`，待確認）執行中則跳過；最後開啟檢視器）。`.gitattributes` 設 `*.bat eol=crlf`。**bat 內不要在括號區塊的 echo 放未跳脫的 `)`**，用 goto 標籤。
-- `viewer/index.html`：單檔、純 WebGL2、離線。`README.md`：功能與使用說明（改功能時一起更新）。`docs/TODO.md`：目前狀態、待辦、已知問題、想法（每次 commit 時同步更新）。
+- `viewer/index.html`：單檔、純 WebGL2、離線。`README.md`：功能與使用說明（改功能時一起更新）；`README.en.md`：英文功能概覽（新增或移除主要功能時同步）。`docs/TODO.md`：目前狀態、待辦、已知問題、想法（每次 commit 時同步更新）。
 
 ## 匯出格式
 - `properties.json`：`meta`（含 `meshIndexFile/meshBinFile/meshesExported`；v2 起 `formatVersion:2`、`unitsToMeters`、`scope`）、`items[]`（path、displayName、boundingBox、categories…；v2 起 `node`、`model`、`guid`、`color`＝#rrggbb、`transparency`）。v2 在 items 之後另有 `bounds`、`models[]`（來源檔）、`tree[]`（`{id,p,name,cls,item,model,hidden}`，父節點在前）、`selectionSets[]`（`{name,folder,type,items:[index]}`）。外掛端在 `ModelTree.cs`（TreeBuilder、UnitScale）、`SetReader.cs`。

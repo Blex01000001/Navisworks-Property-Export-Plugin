@@ -1,5 +1,7 @@
 # Navisworks Property Export Plugin
 
+**繁體中文** | [English](README.en.md)
+
 把 Navisworks Manage 2023 中**選取物件**的所有屬性匯出成 `properties.json`（完整資料）與
 `summary.csv`（屬性結構摘要）。用途是探索 Intergraph Smart 3D 發佈的模型裡實際有哪些屬性。
 
