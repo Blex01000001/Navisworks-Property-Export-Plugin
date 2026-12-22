@@ -29,7 +29,7 @@
   body {
     background: var(--bg); color: var(--text);
     font: 14px/1.5 system-ui, "Segoe UI", "Microsoft JhengHei", sans-serif;
-    display: grid; grid-template-columns: 260px 1fr 320px; grid-template-rows: 100%;
+    display: grid; grid-template-columns: 260px minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr);
   }
   aside { background: var(--panel); border-color: var(--line); border-style: solid; border-width: 0 1px 0 0; padding: 16px; overflow-y: auto; }
   aside.right { border-width: 0 0 0 1px; }
@@ -74,26 +74,21 @@
   td { border-top: 1px solid var(--line); padding: 3px 4px; vertical-align: top; word-break: break-word; }
   td:first-child { color: var(--muted); width: 42%; }
   .tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); font-size: 12px; }
-  /* 左側欄：標題與匯入按鈕固定在上方，只有 .navBody 捲動；預留捲軸寬度，展開模型樹出現捲軸時排版不變 */
-  aside.left { display: flex; flex-direction: column; overflow: hidden; padding: 16px 0 0 16px; }
-  aside.left > * { flex: none; margin-right: 16px; }
-  aside.left > .navBody { flex: 1 1 auto; min-height: 0; margin-right: 0; padding: 0 5px 16px 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-gutter: stable; }
-  .navBody .tree { scrollbar-width: thin; }
-  #tree { scrollbar-gutter: stable; }
-  .navBody h2.edh .help { font-weight: 700; }
-  .row.opt { font-size: 13px; gap: 6px; }
-  .row.opt label { flex: none; white-space: nowrap; }
-  .row.opt select { margin-left: 0; padding: 3px 4px; min-width: 0; }
-  .row.opt select + label { margin-left: auto; }
+  /* 左側欄：整欄給選集樹，標題固定、只有樹捲動 */
+  aside.left { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+  aside.left > * { flex: none; }
+  aside.left > #secSets { padding: 0 8px; }
+  #tree { flex: 1 1 auto; min-height: 0; max-height: none; border-width: 1px 0 0; border-radius: 0; scrollbar-width: thin; scrollbar-gutter: stable; }
   /* 左側導覽列收折：只留一條窄欄與展開按鈕 */
-  .navHead { display: flex; align-items: flex-start; gap: 6px; }
-  .navHead h1 { flex: 1; }
+  .navHead { display: flex; align-items: center; gap: 4px; padding: 6px 8px; }
+  .navHead h1 { font-size: 14px; margin: 0; }
+  #showAll { margin-left: auto; padding: 1px 8px; font-size: 12px; }
   #navToggle { flex: none; padding: 0 7px; line-height: 22px; font-size: 13px; }
-  body.navCollapsed { grid-template-columns: 36px 1fr 320px; }
+  body.navCollapsed { grid-template-columns: 36px minmax(0, 1fr) 320px; }
   body.navCollapsed aside.left { padding: 8px 4px; }
-  body.navCollapsed .navHead { margin-right: 0; }
+  body.navCollapsed .navHead { padding: 0; justify-content: center; }
   body.navCollapsed aside.left > :not(.navHead), body.navCollapsed .navHead > :not(#navToggle) { display: none; }
-  /* 可收折的區段（統計／顯示／操作） */
+  /* 可收折的區段 */
   details.sec > summary { list-style: none; cursor: pointer; user-select: none; display: flex; align-items: center; margin: 18px 0 6px; }
   details.sec > summary h2 { margin: 0; }
   details.sec > summary::-webkit-details-marker { display: none; }
@@ -109,41 +104,60 @@
          background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(0,0,0,.18); display: none; }
   #tip code { font-size: 11px; }
   @media (max-width: 900px) {
-    body { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; height: auto; }
-    body.navCollapsed { grid-template-columns: 1fr; }
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 60vh auto; height: auto; }
+    body.navCollapsed { grid-template-columns: minmax(0, 1fr); }
+    #tree { max-height: 42vh; }
+    .tabBar h1 span { display: none; }
     aside, aside.right { border-width: 1px 0; }
   }
-  /* 標題列：圖示＋名稱 */
-  .navHead h1 { display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 1.25; }
-  .appIcon { width: 26px; height: 26px; flex: none; }
-  .fileRow { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-top: 8px; }
-  .fileRow .btn, .fileRow button { padding: 5px 9px; white-space: nowrap; }
-  /* 畫面上方的懸浮切換按鈕 */
-  #viewBar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: calc(100% - 20px); z-index: 5;
-             padding: 4px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line);
-             box-shadow: 0 2px 10px rgba(0,0,0,.18); }
-  #viewBar .tbtn { font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); user-select: none; white-space: nowrap; }
-  #viewBar .tbtn:hover { border-color: var(--accent); }
-  #viewBar .tbtn.on, #viewBar .tbtn[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  #viewBar input { display: none; }
-  /* 畫面右上角的齒輪與設定面板，以及「顯示」按鈕的下拉面板（同一時間只開一個，點面板外就關閉） */
-  main { container-type: inline-size; }
-  #setBtn { position: absolute; top: 10px; right: 10px; z-index: 6; display: flex; padding: 8px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
-  #setBtn[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  #setPanel { right: 10px; width: 290px; }
-  #showPanel { width: 230px; }
-  .pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
-  .pop { position: absolute; top: 54px; z-index: 6; max-width: calc(100% - 20px); max-height: calc(100% - 64px); overflow-y: auto;
-         padding: 10px 14px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  /* 上方工具列：分頁列＋功能頁（每頁由數個群組組成，群組名稱在下方）；太窄時功能頁可左右捲動 */
+  #ribbon { grid-column: 1 / -1; min-width: 0; background: var(--panel); border-bottom: 1px solid var(--line); user-select: none; }
+  .tabBar { display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .tabBar h1 { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 0; min-width: 0; white-space: nowrap; }
+  .tabBar h1 span { overflow: hidden; text-overflow: ellipsis; }
+  .appIcon { width: 20px; height: 20px; flex: none; }
+  .tabs { display: flex; flex: none; margin-left: 12px; align-self: stretch; }
+  .tabs button { border: 0; border-radius: 0; background: none; padding: 5px 16px; border-top: 2px solid transparent; white-space: nowrap; }
+  .tabs button:hover { color: var(--accent); }
+  .tabs button[aria-selected="true"] { background: var(--panel); border-top-color: var(--accent); font-weight: 600; margin-bottom: -1px; }
+  .opHelp { margin-left: auto; flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #ribToggle { flex: none; padding: 0 7px; line-height: 20px; font-size: 12px; margin-left: 6px; }
+  .page { display: flex; height: 104px; overflow: auto hidden; scrollbar-width: thin; }
+  .page[hidden], #ribbon.min .page { display: none; }
+  .grp { flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); padding: 4px 8px 2px; }
+  .gb { flex: 1; display: flex; align-items: center; gap: 4px; }
+  .gt { display: flex; align-items: center; justify-content: center; height: 18px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .gt .help { width: 14px; height: 14px; font-size: 10px; }
+  .rb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 62px; height: 72px; padding: 4px 6px;
+        border: 1px solid transparent; border-radius: 6px; background: none; font-size: 12px; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+  .rb:not(:disabled):hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .rb.on, .rb[aria-expanded="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  .ic { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .ic .a { stroke: var(--accent); }
+  .gb { position: relative; }
+  .rb input, #file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .rb:has(input:focus-visible), .gb:has(#file:focus-visible) label[for="file"] { outline: 2px solid var(--accent); }
+  .st + .st { margin-left: 10px; }
+  .st { display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
+  .page .row { height: 24px; padding: 0; gap: 6px; font-size: 12px; white-space: nowrap; }
+  .page select, .page input[type=number], .page .row button { padding: 1px 4px; font-size: 12px; }
+  .page .row label { display: flex; align-items: center; gap: 4px; }
+  .page .row input[type=checkbox] { margin: 0; }
+  .page input[type=number] { width: 60px; }
+  .page input[type=range] { width: 150px; margin: 0; }
+  #pivot { margin-left: 0; }
+  #kinds { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 24px); column-gap: 14px; }
+  #dxfMsg { align-self: center; max-width: 240px; min-width: 180px; padding: 0 10px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  #dxfMsg:empty { display: none; }
+  /* 畫面上方的警告（未載入網格等） */
+  #meshStat { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); padding: 4px 10px; border-radius: 6px; z-index: 4;
+              font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.18); pointer-events: none; }
+  #meshStat:empty { display: none; }
+  /* 下拉面板：位置由按鈕算出，點面板外就關閉 */
+  .pop { position: fixed; z-index: 20; max-width: calc(100% - 20px); padding: 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
   .pop[hidden] { display: none; }
-  #setPanel h2 { margin: 10px 0 4px; }
-  #setPanel .row button { padding: 5px 9px; font-size: 13px; }
-  .setHead { display: flex; align-items: center; justify-content: space-between; }
-  .setHead button { padding: 0 7px; line-height: 22px; }
-  /* 畫面太窄時齒輪移到懸浮按鈕列下方，避免重疊 */
-  @container (max-width: 600px) { #setBtn { top: 60px; } #setPanel { top: 104px; max-height: calc(100% - 114px); } }
-  @container (max-width: 430px) { #setBtn { top: 96px; } #setPanel { top: 140px; max-height: calc(100% - 150px); } #showPanel { top: 92px; max-height: calc(100% - 102px); } }
-  /* 模型樹、來源檔、集合清單 */
+  #modelsPanel { width: 340px; }
+  /* 選集樹、來源檔、集合清單 */
   .tree { max-height: 42vh; overflow: auto; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 0; }
   .tree .tn { display: flex; align-items: center; gap: 3px; padding: 1px 4px; white-space: nowrap; cursor: pointer; }
   .tree .tn:hover { background: rgba(37,99,235,.10); }
@@ -176,20 +190,125 @@
 </head>
 <body>
 
+<header id="ribbon">
+  <div class="tabBar">
+    <h1 title="Navisworks Model Review/Revise"><svg class="appIcon" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#1f2937"/><path d="M32 10 52 21v22L32 54 12 43V21z" fill="#2563eb"/><path d="M32 10 52 21 32 32 12 21z" fill="#93c5fd"/><path d="M32 32v22L12 43V21z" fill="#1d4ed8"/><path d="M32 32 52 21v22L32 54z" fill="#3b82f6"/><circle cx="32" cy="32" r="5" fill="#fbbf24"/></svg><span>Navisworks Model Review/Revise</span></h1><span class="help" tabindex="0">?<span class="tip">載入 Navisworks 外掛匯出的 properties.json，用外框與屬性畫出粗略 3D 模型。離線執行，資料不會離開這個瀏覽器分頁。</span></span>
+    <div class="tabs" role="tablist" aria-label="功能頁">
+      <button role="tab" id="tab-file" aria-controls="page-file" aria-selected="true">檔案</button>
+      <button role="tab" id="tab-home" aria-controls="page-home" aria-selected="false" tabindex="-1">常用</button>
+      <button role="tab" id="tab-show" aria-controls="page-show" aria-selected="false" tabindex="-1">顯示</button>
+    </div>
+    <span class="opHelp">操作說明<span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>雙擊：聚焦並設為軸心；軸心在「常用」頁、近／遠截面在「顯示」頁設定</span></span></span>
+    <button id="ribToggle" title="收合工具列" aria-label="收合工具列" aria-expanded="true">▴</button>
+  </div>
+  <div class="page" id="page-file" role="tabpanel" aria-labelledby="tab-file">
+    <div class="grp">
+      <div class="gb">
+        <label class="rb" for="file" title="可多選：properties.json、meshes.json、meshes.bin"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z M14 3v4h4"/><path class="a" d="M12 18v-7 M9 14l3-3 3 3"/></svg><span class="bl">匯入檔案</span></label>
+        <input id="file" type="file" accept=".json,.bin,application/json" multiple>
+        <button class="rb" id="pickDir" title="自動讀取資料夾內的 properties.json、meshes.json、meshes.bin" style="display:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h6l2 3h10v11z"/><path class="a" d="M12 17v-6 M9.5 13.5 12 11l2.5 2.5"/></svg><span class="bl">匯入資料夾</span></button>
+      </div>
+      <div class="gt">匯入<span class="help" tabindex="0">?<span class="tip"><b>要看真實形狀</b>：同時選 <code>名稱.properties.json</code>、<code>名稱.meshes.json</code>、<code>名稱.meshes.bin</code> 三個檔（可一起拖放），或用「匯入資料夾」／直接拖放資料夾（會自動配對最新的一組）。只選屬性檔時是用外框與屬性推測的形狀，管件可能對不齊。</span></span></div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <button class="rb" id="exportDxf" title="把畫面上的模型匯出成 3D DXF" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path class="a" d="M4 7.5l8 4.5 8-4.5 M12 12v9"/></svg><span class="bl">3D DXF</span></button>
+        <div class="st">
+          <div class="row"><label for="dxfUnit">單位</label><select id="dxfUnit" title="DXF 的長度單位（寫入 $INSUNITS，3D 與 2D 共用）"><option value="mm" selected>mm</option><option value="m">m</option></select></div>
+          <div class="row"><label for="dxfLayer">圖層</label><select id="dxfLayer" title="DXF 圖層依據（3D 與 2D 共用）"><option value="kind" selected>類別</option><option value="model">來源檔</option><option value="line">管線號</option></select></div></div>
+      </div>
+      <div class="gt">匯出 3D DXF<span class="help" tabindex="0">?<span class="tip">匯出目前畫面上的模型給 AutoCAD（DXF R12，開啟後可另存 DWG）。<br>・有網格用真實網格，否則用擬合形狀；<b>包含檢視器裡的調整</b>（閥門 Face to Face、管徑、位移、部件）。<br>・圖層可選依類別（NW-PIPE、NW-VALVE…）、依來源檔（NW-檔名）或依管線號（NW-Pipeline，沒有管線號的物件用類別），保溫層另放「圖層-INSUL」。<br>・開著「原色」時，每個物件帶 Navisworks 顏色（最接近的 AutoCAD 色號）；否則顏色隨圖層。<br>・單位寫入 $INSUNITS（公釐／公尺），插入其他圖面時 AutoCAD 會自動換算。<br>・每個物件一個圖塊，屬性寫成隱藏的圖塊屬性（可用 ATTEXT／資料擷取讀出），有調整的物件另有 NW_EDIT 屬性。<br>・只匯出畫面上看得到的物件（類別開著、沒被選集樹／來源檔／集合隱藏）；關掉「顯示保溫層」就不匯出保溫殼。<br>・要轉成 3D 實體：在 AutoCAD 載入 repo 裡的 <code>tools/nw-mesh2solid.lsp</code>，執行 <code>NWSOLID</code>（封閉的網格才轉得成實體）。<br>・不直接輸出 DWG：DWG 是封閉格式，要用付費函式庫（ODA／RealDWG）。</span></span></div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <button class="rb" id="exportDxf2d" title="把管線匯出成 2D 雙線＋中心線圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 9h7v11 M15 20V5H4"/><path class="a" d="M4 7h9v13" stroke-dasharray="3 1.5"/></svg><span class="bl">2D DXF</span></button>
+        <div class="st">
+          <div class="row"><label for="dxfView">視圖</label><select id="dxfView" title="投影方向"><option value="top" selected>上視圖</option><option value="south">南立面</option><option value="north">北立面</option><option value="east">東立面</option><option value="west">西立面</option><option value="cur">目前視角</option></select></div>
+          <div class="row"><label title="設備、結構、支撐等非管線物件畫投影外框"><input type="checkbox" id="dxfOthers"> 其他外框</label></div></div>
+      </div>
+      <div class="gt">匯出 2D DXF<span class="help" tabindex="0">?<span class="tip">把管線畫成 2D 平面／立面圖（DXF R12，Z＝0）：只有<b>雙線</b>（管外徑輪廓）和<b>中心線</b>。<br>・上視圖＝XY（東為右、北為上）；南立面＝從南往北看（東為右）、東立面＝從東往西看（北為右），北／西立面反過來；高程為上。「目前視角」用畫面方向做正投影。<br>・直管、彎頭、三通、法蘭、異徑管、閥門依中心線與外徑畫雙線；管軸垂直圖面時畫圓＋中心十字；彎頭平面與圖面平行時寫成圓弧。閥門只畫本體雙線（沒有閥門符號）。<br>・不畫保溫層。圖層：雙線放「圖層」、中心線放「圖層-CL」（CENTER 線型，LTSCALE 預設 10）；圖層依據、單位跟上面的 3D DXF 相同。<br>・包含檢視器裡的調整（管徑、位移、長度、彎曲半徑、Face to Face）。<br>・<b>不消除隱藏線</b>：被遮住的管也會畫出來；可先用選集樹隱藏不要的物件。<br>・勾「其他外框」時，設備、結構、支撐等畫投影外框。</span></span></div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <button class="rb" id="export" title="匯出重建參數 reconstruction.json" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H7v6l-2 2 2 2v6h2 M15 4h2v6l2 2-2 2v6h-2"/><path class="a" d="M12 9v.1 M12 15v.1"/></svg><span class="bl">重建參數</span></button>
+      </div>
+      <div class="gt">匯出資料</div>
+    </div>
+    <div id="dxfMsg" role="status"></div>
+  </div>
+  <div class="page" id="page-home" role="tabpanel" aria-labelledby="tab-home" hidden>
+    <div class="grp">
+      <div class="gb">
+        <button class="rb" id="reset" title="回到預設視角，截面也切回自動" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7 M6 10v10h12V10"/><path class="a" d="M10 20v-6h4v6"/></svg><span class="bl">重設視角</span></button>
+        <button class="rb" id="fitAll" title="含座標異常遠的離群物件" style="display:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/><path class="a" d="M9 9h6v6H9z"/></svg><span class="bl">縮放至全部</span></button>
+      </div>
+      <div class="gt">視角</div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <button class="rb" id="pivotSel" title="以選取物件為軸心" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4 M12 17v4 M3 12h4 M17 12h4"/><circle class="a" cx="12" cy="12" r="3.5"/></svg><span class="bl">設為軸心</span></button>
+        <div class="st">
+          <div class="row"><select id="pivot" aria-label="軸心位置" title="軸心位置"><option value="fixed">固定（目前位置）</option><option value="follow">點選物件時設為軸心</option></select></div>
+          <div class="row"><button id="pivotCenter" disabled>軸心回場景中心</button></div>
+          <div class="row"><label title="拖曳旋轉時在畫面中心顯示紅色十字"><input type="checkbox" id="pivotMark" checked> 拖曳時顯示軸心</label></div></div>
+      </div>
+      <div class="gt">旋轉軸心</div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <label class="rb tbtn" title="框選：在畫面上拖曳出矩形，選取中心落在框內的物件（右側可批次調整、統計）"><input type="checkbox" id="boxMode"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v12H4z" stroke-dasharray="3 2"/><path class="a" d="M12 11l9 4-4 1.5L15.5 21z"/></svg><span class="bl">框選</span></label>
+        <label class="rb tbtn" title="量距：在物件表面點兩下量距離（Esc 清除）"><input type="checkbox" id="measMode"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15L15 3l6 6L9 21z"/><path class="a" d="M7 11l2 2 M10 8l3 3 M13 5l2 2"/></svg><span class="bl">量距</span></label>
+      </div>
+      <div class="gt">選取與量測</div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <label class="rb tbtn" title="只畫線框（切換）"><input type="checkbox" id="wire"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z M4 7.500l8 4.5 8-4.5 M12 12v9"/><path class="a" d="M12 3v9 M4 16.500l8-4.5 8 4.5" stroke-dasharray="2 2"/></svg><span class="bl">只畫線框</span></label>
+        <label class="rb tbtn on" title="顯示半透明保溫層（切換）"><input type="checkbox" id="insul" checked><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle class="a" cx="12" cy="12" r="9" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="5"/></svg><span class="bl">顯示保溫層</span></label>
+        <label class="rb tbtn" title="用 Navisworks 的原始顏色與透明度（關掉＝依類別上色）"><input type="checkbox" id="nwColor"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.5 1.5-2.5-.6-1.3.2-2.5 1.5-2.500h2.500A3.5 3.5 0 0 0 21 12.500C21 7 17 3 12 3z"/><path class="a" d="M7.5 12v.1 M9.5 7.500v.1 M14.5 7.500v.1" stroke-width="2.5"/></svg><span class="bl">原色</span></label>
+      </div>
+      <div class="gt">快速切換</div>
+    </div>
+  </div>
+  <div class="page" id="page-show" role="tabpanel" aria-labelledby="tab-show" hidden>
+    <div class="grp">
+      <div class="gb">
+        <div id="kinds"></div>
+      </div>
+      <div class="gt">類別</div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <div class="st">
+          <div class="row"><label><input type="checkbox" id="useMesh" checked> 使用真實網格</label></div>
+          <div class="row"><label><input type="checkbox" id="shade" checked> 光影</label></div></div>
+        <div class="st">
+          <div class="row"><label for="insA">保溫不透明度 <span id="insAv">0.28</span></label></div>
+          <div class="row"><input type="range" id="insA" min="0.05" max="1" step="0.01" value="0.28"></div>
+          <div class="row"><label for="seg">圓周分段</label><select id="seg"><option value="12">低（12）</option><option value="24" selected>中（24）</option><option value="48">高（48）</option><option value="96">極高（96）</option></select></div></div>
+      </div>
+      <div class="gt">外觀</div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <div class="st">
+          <div class="row"><label for="nearMode">近截面</label><select id="nearMode"><option value="auto">自動</option><option value="fixed">固定</option></select><input type="number" id="nearDist" min="0.01" step="0.1" value="1" title="近截面距離（公尺）" disabled></div>
+          <div class="row"><label for="farMode">遠截面</label><select id="farMode"><option value="auto">自動</option><option value="fixed">固定</option></select><input type="number" id="farDist" min="0.1" step="5" value="200" title="遠截面距離（公尺）" disabled></div></div>
+      </div>
+      <div class="gt">截面<span class="help" tabindex="0">?<span class="tip">跟 Navisworks「檔案選項 › 剔除 › 截面」相同。<br><b>自動</b>：依視距自動調整，幾乎不會截到東西。<br><b>固定</b>：離相機比「距離」（公尺）近的部分都會被截掉，用來看穿平台、樓板、牆等遮住的物件。距離可直接輸入，或把滑鼠移到欄位上用滾輪調整。<br><b>遠截面固定</b>：比距離遠的部分不畫，可去掉背景雜物。<br>放大到很近時，滾輪會繼續往前「穿過」物件（軸心跟著往前移），不會卡在物件表面。設定會記在這個瀏覽器。</span></span></div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <button class="rb" id="modelsBtn" title="依來源檔（NWC／DWG）顯示或隱藏" aria-expanded="false" aria-controls="modelsPanel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l4 4v10H8z"/><path class="a" d="M4 7v14h12"/></svg><span class="bl">來源檔 ▾</span></button>
+      </div>
+      <div class="gt">篩選</div>
+    </div>
+  </div>
+</header>
+
 <aside class="left">
-  <div class="navHead"><h1><svg class="appIcon" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#1f2937"/><path d="M32 10 52 21v22L32 54 12 43V21z" fill="#2563eb"/><path d="M32 10 52 21 32 32 12 21z" fill="#93c5fd"/><path d="M32 32v22L12 43V21z" fill="#1d4ed8"/><path d="M32 32 52 21v22L32 54z" fill="#3b82f6"/><circle cx="32" cy="32" r="5" fill="#fbbf24"/></svg><span>Navisworks Model Review/Revise</span><span class="help" tabindex="0">?<span class="tip">載入 Navisworks 外掛匯出的 properties.json，用外框與屬性畫出粗略 3D 模型。離線執行，資料不會離開這個瀏覽器分頁。</span></span></h1>
+  <div class="navHead"><h1>選集樹</h1><span class="help" tabindex="0">?<span class="tip">和 Navisworks 一樣的樹狀結構（檔案 › 區域 › 管線號 › 管件）。<br>・勾選框：顯示／隱藏該節點底下所有物件。<br>・點名稱：選取整組（右側可只顯示、隱藏、批次調整管徑與保溫厚度，並統計數量與管長）；點單一物件看屬性。<br>・按「全部顯示」清除所有隱藏與「只顯示」。<br>・舊版外掛匯出的檔案沒有節點編號，改依路徑名稱建樹（同名節點會合併）。</span></span><button id="showAll" title="清除所有隱藏與「只顯示」">全部顯示</button>
     <button id="navToggle" title="收合側欄" aria-label="收合側欄" aria-expanded="true">«</button></div>
-  <div class="fileRow"><label class="btn primary" for="file" title="可多選：properties.json、meshes.json、meshes.bin">匯入檔案</label>
-  <button id="pickDir" style="display:none" title="自動讀取資料夾內的 properties.json、meshes.json、meshes.bin">匯入資料夾</button>
-  <input id="file" type="file" accept=".json,.bin,application/json" multiple hidden>
-  <span class="help" tabindex="0">?<span class="tip"><b>要看真實形狀</b>：同時選 <code>名稱.properties.json</code>、<code>名稱.meshes.json</code>、<code>名稱.meshes.bin</code> 三個檔（可一起拖放），或用「匯入資料夾」／直接拖放資料夾（會自動配對最新的一組）。只選屬性檔時是用外框與屬性推測的形狀，管件可能對不齊。</span></span></div>
-  <div id="meshStat" class="hint"></div>
-  <div class="navBody">
-  <details class="sec" id="secTree" open><summary><h2>模型樹</h2><span class="help" tabindex="0">?<span class="tip">和 Navisworks 一樣的樹狀結構（檔案 › 區域 › 管線號 › 管件）。<br>・勾選框：顯示／隱藏該節點底下所有物件。<br>・點名稱：選取整組（右側可只顯示、隱藏、批次調整管徑與保溫厚度，並統計數量與管長）；點單一物件看屬性。<br>・舊版外掛匯出的檔案沒有節點編號，改依路徑名稱建樹（同名節點會合併）。</span></span><button id="showAll" title="清除所有隱藏與「只顯示」" style="margin-left:auto;padding:1px 8px;font-size:12px">全部顯示</button></summary>
-  <div class="tree" id="tree"><div class="tf">尚未載入。</div></div>
-  <h2>來源檔</h2>
-  <div class="tree" id="models"><div class="tf">尚未載入。</div></div>
-  </details>
   <!-- 搜尋暫不顯示：拿掉 secSets 的 hidden 即恢復 -->
   <details class="sec" id="secSets" open hidden><summary><h2>搜尋</h2><span class="help" tabindex="0">?<span class="tip">找出名稱、路徑或任何屬性值包含輸入文字的物件（空白分隔＝全部都要符合）。結果選取成一組，右側可只顯示、隱藏、<b>批次調整管徑、保溫厚度、位移</b>，並統計。</span></span></summary>
   <div class="srch"><input id="q" type="search" placeholder="搜尋名稱或屬性值…" disabled><button id="qGo" disabled>搜尋</button></div>
@@ -197,73 +316,20 @@
   <div id="setsBox" hidden><h2>集合</h2>
   <div class="tree" id="sets"><div class="tf">尚未載入。</div></div></div>
   </details>
-  <details class="sec" open><summary><h2>操作</h2><span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>雙擊：聚焦並設為軸心；軸心與近／遠截面在畫面右上角的齒輪「設定」裡</span></span></summary>
-  <div class="row" style="flex-wrap:wrap"><button id="reset" disabled>重設視角</button>
-  <button id="fitAll" style="display:none" title="含座標異常遠的離群物件">全部顯示</button>
-  <button id="export" disabled>匯出重建參數</button></div>
-  <h2 class="edh">匯出 DXF<span class="help" tabindex="0">?<span class="tip">匯出目前畫面上的模型給 AutoCAD（DXF R12，開啟後可另存 DWG）。<br>・有網格用真實網格，否則用擬合形狀；<b>包含檢視器裡的調整</b>（閥門 Face to Face、管徑、位移、部件）。<br>・圖層可選依類別（NW-PIPE、NW-VALVE…）、依來源檔（NW-檔名）或依管線號（NW-Pipeline，沒有管線號的物件用類別），保溫層另放「圖層-INSUL」。<br>・開著「原色」時，每個物件帶 Navisworks 顏色（最接近的 AutoCAD 色號）；否則顏色隨圖層。<br>・單位寫入 $INSUNITS（公釐／公尺），插入其他圖面時 AutoCAD 會自動換算。<br>・每個物件一個圖塊，屬性寫成隱藏的圖塊屬性（可用 ATTEXT／資料擷取讀出），有調整的物件另有 NW_EDIT 屬性。<br>・只匯出畫面上看得到的物件（類別開著、沒被模型樹／來源檔／集合隱藏）；關掉「顯示保溫層」就不匯出保溫殼。<br>・要轉成 3D 實體：在 AutoCAD 載入 repo 裡的 <code>tools/nw-mesh2solid.lsp</code>，執行 <code>NWSOLID</code>（封閉的網格才轉得成實體）。<br>・不直接輸出 DWG：DWG 是封閉格式，要用付費函式庫（ODA／RealDWG）。</span></span><button id="exportDxf" disabled>匯出</button></h2>
-  <div class="row opt"><label for="dxfUnit">單位</label><select id="dxfUnit" title="DXF 的長度單位（寫入 $INSUNITS）"><option value="mm" selected>mm</option><option value="m">m</option></select>
-  <label for="dxfLayer">圖層</label><select id="dxfLayer" title="DXF 圖層依據"><option value="kind" selected>類別</option><option value="model">來源檔</option><option value="line">管線號</option></select></div>
-  <h2 class="edh">匯出 2D DXF<span class="help" tabindex="0">?<span class="tip">把管線畫成 2D 平面／立面圖（DXF R12，Z＝0）：只有<b>雙線</b>（管外徑輪廓）和<b>中心線</b>。<br>・上視圖＝XY（東為右、北為上）；南立面＝從南往北看（東為右）、東立面＝從東往西看（北為右），北／西立面反過來；高程為上。「目前視角」用畫面方向做正投影。<br>・直管、彎頭、三通、法蘭、異徑管、閥門依中心線與外徑畫雙線；管軸垂直圖面時畫圓＋中心十字；彎頭平面與圖面平行時寫成圓弧。閥門只畫本體雙線（沒有閥門符號）。<br>・不畫保溫層。圖層：雙線放「圖層」、中心線放「圖層-CL」（CENTER 線型，LTSCALE 預設 10）；圖層依據、單位跟上面的 3D DXF 相同。<br>・包含檢視器裡的調整（管徑、位移、長度、彎曲半徑、Face to Face）。<br>・<b>不消除隱藏線</b>：被遮住的管也會畫出來；可先用模型樹／集合隱藏不要的物件。<br>・勾「其他外框」時，設備、結構、支撐等畫投影外框。</span></span><button id="exportDxf2d" disabled>匯出</button></h2>
-  <div class="row opt"><select id="dxfView" title="投影方向"><option value="top" selected>上視圖</option><option value="south">南立面</option><option value="north">北立面</option><option value="east">東立面</option><option value="west">西立面</option><option value="cur">目前視角</option></select>
-  <label title="設備、結構、支撐等非管線物件畫投影外框"><input type="checkbox" id="dxfOthers"> 其他外框</label></div>
-  <div id="dxfMsg" class="hint"></div>
-  </details>
-  </div>
+  <div class="tree" id="tree"><div class="tf">尚未載入。</div></div>
 </aside>
 
 <main>
   <canvas id="cv"></canvas>
-  <div id="drop"><div>把匯出的資料夾（或 .properties.json、.meshes.json、.meshes.bin 三個檔）拖放到這裡<br>或按左側「匯入檔案」／「匯入資料夾」<br><small>只給屬性檔也能看，但形狀是推測的，管件可能對不齊</small></div></div>
+  <div id="drop"><div>把匯出的資料夾（或 .properties.json、.meshes.json、.meshes.bin 三個檔）拖放到這裡<br>或按上方「檔案」頁的「匯入檔案」／「匯入資料夾」<br><small>只給屬性檔也能看，但形狀是推測的，管件可能對不齊</small></div></div>
   <div id="pivotX"></div>
   <div id="loading" class="hidden"><div class="box"><div id="loadMsg">載入中…</div><div id="loadBar"><div></div></div><div id="loadSub"></div></div></div>
   <div id="status"></div>
-  <div id="viewBar">
-    <button class="tbtn" id="showBtn" title="選擇要顯示的類別、真實網格與光影" aria-expanded="false" aria-controls="showPanel">顯示 ▾</button>
-    <label class="tbtn" title="只畫線框（切換）"><input type="checkbox" id="wire">只畫線框</label>
-    <label class="tbtn on" title="顯示半透明保溫層（切換）"><input type="checkbox" id="insul" checked>顯示保溫層</label>
-    <label class="tbtn" title="用 Navisworks 的原始顏色與透明度（關掉＝依類別上色）"><input type="checkbox" id="nwColor">原色</label>
-    <label class="tbtn" title="框選：在畫面上拖曳出矩形，選取中心落在框內的物件（右側可批次調整、統計）"><input type="checkbox" id="boxMode">框選</label>
-    <label class="tbtn" title="量距：在物件表面點兩下量距離（Esc 清除）"><input type="checkbox" id="measMode">量距</label>
-  </div>
-  <button id="setBtn" title="設定" aria-label="設定" aria-expanded="false" aria-controls="setPanel"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.26l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
-  <div id="setPanel" class="pop" role="dialog" aria-label="設定" hidden>
-    <div class="setHead"><b>設定</b><button id="setClose" title="關閉" aria-label="關閉設定">×</button></div>
-    <h2>外觀</h2>
-    <div class="row"><label for="insA">保溫不透明度 <span id="insAv">0.28</span></label>
-      <input type="range" id="insA" min="0.05" max="1" step="0.01" value="0.28"></div>
-    <div class="row"><label for="seg">圓周分段</label>
-      <select id="seg">
-        <option value="12">低（12）</option>
-        <option value="24" selected>中（24）</option>
-        <option value="48">高（48）</option>
-        <option value="96">極高（96）</option>
-      </select></div>
-    <h2>截面</h2>
-    <div class="row"><label for="nearMode">近截面</label><span class="help" tabindex="0">?<span class="tip">跟 Navisworks「檔案選項 › 剔除 › 截面」相同。<br><b>自動</b>：依視距自動調整，幾乎不會截到東西。<br><b>固定</b>：離相機比「距離」（公尺）近的部分都會被截掉，用來看穿平台、樓板、牆等遮住的物件。距離可直接輸入，或把滑鼠移到欄位上用滾輪調整。<br><b>遠截面固定</b>：比距離遠的部分不畫，可去掉背景雜物。<br>放大到很近時，滾輪會繼續往前「穿過」物件（軸心跟著往前移），不會卡在物件表面。設定會記在這個瀏覽器。</span></span>
-      <select id="nearMode"><option value="auto">自動</option><option value="fixed">固定</option></select>
-      <input type="number" id="nearDist" min="0.01" step="0.1" value="1" title="近截面距離（公尺）" disabled></div>
-    <div class="row"><label for="farMode">遠截面</label>
-      <select id="farMode"><option value="auto">自動</option><option value="fixed">固定</option></select>
-      <input type="number" id="farDist" min="0.1" step="5" value="200" title="遠截面距離（公尺）" disabled></div>
-    <h2>旋轉軸心</h2>
-    <div class="row"><label>軸心位置 <select id="pivot">
-        <option value="fixed">固定（目前位置）</option>
-        <option value="follow">點選物件時設為軸心</option>
-      </select></label></div>
-    <div class="row"><button id="pivotSel" disabled>以選取物件為軸心</button>
-    <button id="pivotCenter" disabled>軸心回場景中心</button></div>
-    <div class="row"><label><input type="checkbox" id="pivotMark" checked> 顯示軸心十字（拖曳時）</label></div>
-  </div>
-  <div id="showPanel" class="pop" role="dialog" aria-label="顯示" hidden>
-    <div id="kinds"></div>
-    <hr>
-    <div class="row"><label><input type="checkbox" id="useMesh" checked> 使用真實網格（有載入時）</label></div>
-    <div class="row"><label><input type="checkbox" id="shade" checked> 光影</label></div>
-  </div>
+  <div id="meshStat" role="status"></div>
   <div id="boxSel"></div>
   <div id="measLbl"></div>
 </main>
+<div id="modelsPanel" class="pop" role="dialog" aria-label="來源檔" hidden><div class="tree" id="models"><div class="tf">尚未載入。</div></div></div>
 <div id="tip" role="tooltip"></div>
 
 <aside class="right">
@@ -1404,7 +1470,7 @@
   var scene = null;   // { items: [], center, radius, scale }
 
   function buildScene(data) {
-    // 模型單位 → 公尺：新版外掛直接寫 unitsToMeters；舊檔依單位名稱換算，不認得時當作公尺（並在左側提示）
+    // 模型單位 → 公尺：新版外掛直接寫 unitsToMeters；舊檔依單位名稱換算，不認得時當作公尺（並在畫面上方提示）
     var meta = data.meta || {}, scale = meta.unitsToMeters > 0 ? meta.unitsToMeters : MODEL_UNITS_TO_M[meta.modelUnits];
     var unitsKnown = scale > 0;
     if (!unitsKnown) scale = 1;
@@ -1539,7 +1605,7 @@
 
 
   // ------------------------------------------------------------
-  // 模型樹、來源檔、集合（formatVersion 2 的 tree／models／selectionSets；舊檔依 path 推出樹與來源檔）
+  // 選集樹、來源檔、集合（formatVersion 2 的 tree／models／selectionSets；舊檔依 path 推出樹與來源檔）
   //   scene.tree.nodes[id] = { id, p, name, cls, item（scene.items 編號或 -1）, model, ch[], cnt, off }
   //   scene.models[i] = { name, file, source, units, cnt, off }；scene.sets[i] = { name, folder, type, idx[], unmatched }
   //   物件：o.sid（scene.items 編號）、o.node、o.model、o.ncol（Navisworks 顏色 0～255）、o.ntr（透明度 0～1）、o.hid（目前被隱藏）
@@ -1622,7 +1688,7 @@
     return out;
   }
 
-  // ---------- 顯示／隱藏：類別開關之外，再加模型樹節點、來源檔、手動隱藏、只顯示（isolate） ----------
+  // ---------- 顯示／隱藏：類別開關之外，再加選集樹節點、來源檔、手動隱藏、只顯示（isolate） ----------
   var isolate = null, manHid = {};                  // isolate：{ sid: 1 } 或 null
   function vis(o) { return KIND_BY_ID[o.kind].on && !o.hid; }
   function applyVisibility() {
@@ -1789,7 +1855,7 @@
     applyVisibility(); renderTree(); buildModelList();
   }
 
-  // ---------- 左側清單：模型樹（展開時才建子節點）、來源檔、集合 ----------
+  // ---------- 選集樹（展開時才建子節點）、來源檔、集合 ----------
   var treeOpen = {}, treeSel = null;               // treeSel：目前選取的清單列（"n:12"、"m:0"、"s:3"）
   var TREE_MAX = 400;                               // 一層最多先列出幾個子節點
   function renderTree() {
@@ -1837,7 +1903,7 @@
     if (e.target.classList.contains("tw")) { if (n.ch.length) { treeOpen[id] = !treeOpen[id]; renderTree(); } return; }
     if (n.item >= 0 && !n.ch.length) { group = null; selectObject(scene.items[n.item]); return; }
     if (n.ch.length && !treeOpen[id]) { treeOpen[id] = 1; renderTree(); }
-    selectGroup({ key: "n:" + id, label: n.name || "（無名稱）", src: "模型樹", idx: nodeItems(id) });
+    selectGroup({ key: "n:" + id, label: n.name || "（無名稱）", src: "選集樹", idx: nodeItems(id) });
   });
   document.getElementById("tree").addEventListener("dblclick", function (e) {
     var row = e.target.closest(".tn"); if (!row || !scene || e.target.tagName === "INPUT") return;
@@ -2282,7 +2348,7 @@
       var nf = 0;
       list.forEach(function (idx) {
         var o = scene.items[idx], s0 = {};
-        if (o.hid) return;                              // 模型樹／來源檔／集合隱藏的物件不建
+        if (o.hid) return;                              // 選集樹／來源檔／集合隱藏的物件不建
         Object.keys(sets).forEach(function (s) { s0[s] = sets[s].a.length / STRIDE; });
         var rgb = objRGB(o), oa = objAlpha(o);
         (useMeshes && o.mesh && !meshLoading ? [] : o.faces).forEach(function (f) {
@@ -3840,7 +3906,7 @@
     drawMeasure(vp);
     var nf = 0; KINDS.forEach(function (kd) { if (kd.on) nf += geo.kindFaces[kd.id] || 0; });
     document.getElementById("status").textContent =
-      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　面數 " + nf + (clip.near === "fixed" ? "　近截面 " + clip.nearD + " m" : "") + (clip.far === "fixed" ? "　遠截面 " + clip.farD + " m" : "") + (fitOutliers ? "　（視野外離群物件 " + fitOutliers + " 個，可按「全部顯示」）" : "");
+      "方位 " + Math.round(cam.az * 180 / Math.PI) + "°　仰角 " + Math.round(cam.el * 180 / Math.PI) + "°　面數 " + nf + (clip.near === "fixed" ? "　近截面 " + clip.nearD + " m" : "") + (clip.far === "fixed" ? "　遠截面 " + clip.farD + " m" : "") + (fitOutliers ? "　（視野外離群物件 " + fitOutliers + " 個，可按「縮放至全部」）" : "");
   }
 
   // ---------- 拾取：把物件編號畫到離屏緩衝，再讀回點擊處的像素 ----------
@@ -4043,7 +4109,7 @@
     group = null; selected = o; showInfo(o);
     if (o && document.getElementById("pivot").value === "follow") setPivot(o);
     document.getElementById("pivotSel").disabled = !o;
-    if (o && o.node >= 0 && scene.tree) {          // 模型樹展開到這個物件並捲到可見處
+    if (o && o.node >= 0 && scene.tree) {          // 選集樹展開到這個物件並捲到可見處
       var N = scene.tree.nodes, changed = false;
       for (var q = N[o.node].p; q >= 0 && N[q]; q = N[q].p) if (!treeOpen[q]) { treeOpen[q] = 1; changed = true; }
       if (changed) renderTree();
@@ -4341,7 +4407,7 @@
   }
 
   document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
-  ["wire", "insul", "nwColor", "boxMode", "measMode"].forEach(function (id) {          // 懸浮切換按鈕：按下時亮起
+  ["wire", "insul", "nwColor", "boxMode", "measMode"].forEach(function (id) {          // 工具列切換按鈕：開啟時亮起
     var cb = document.getElementById(id);
     cb.addEventListener("change", function () { cb.parentNode.classList.toggle("on", cb.checked); });
   });
@@ -4622,7 +4688,7 @@
     var usedBlk = {};
     scene.items.forEach(function (o, idx) {
       var kd = KIND_BY_ID[o.kind];
-      if (!kd || !vis(o)) return;                   // 只匯出畫面上看得到的（類別開著、沒被模型樹／來源檔／集合隱藏）
+      if (!kd || !vis(o)) return;                   // 只匯出畫面上看得到的（類別開著、沒被選集樹／來源檔／集合隱藏）
       var lay = dxfLayerOf(o, lmode), layIns = lay + "-INSUL", aci = nwColor && o.ncol ? aciNearest(o.ncol) : 0;   // 原色模式：每個物件直接帶顏色
       var lcol = lmode === "kind" ? kd.color : objRGB(o);
       var base = [Math.round(o.center[0] * 1000) / 1000, Math.round(o.center[1] * 1000) / 1000, Math.round(o.center[2] * 1000) / 1000];
@@ -4713,7 +4779,7 @@
   document.getElementById("exportDxf").addEventListener("click", function () {
     if (!scene) return;
     var btn = this, unit = document.getElementById("dxfUnit").value, lmode = document.getElementById("dxfLayer").value;
-    btn.disabled = true; btn.textContent = "匯出中…";
+    btn.disabled = true; btn.querySelector(".bl").textContent = "匯出中…";
     setTimeout(function () {
       try {
         var r = exportDxf(unit, lmode);
@@ -4725,7 +4791,7 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
         document.getElementById("dxfMsg").textContent = "已匯出 " + r.stat.items + " 個物件、" + r.stat.tris.toLocaleString() + " 個三角形（" + fmtMB(blob.size) + "，單位 " + (unit === "m" ? "公尺" : "公釐") + "）";
       } catch (err) { alert("匯出 DXF 失敗：" + err.message); }
-      finally { btn.disabled = false; btn.textContent = "匯出"; }
+      finally { btn.disabled = false; btn.querySelector(".bl").textContent = "3D DXF"; }
     }, 30);
   });
 
@@ -4966,7 +5032,7 @@
     if (!scene) return;
     var btn = this, unit = document.getElementById("dxfUnit").value, lmode = document.getElementById("dxfLayer").value;
     var view = document.getElementById("dxfView").value, others = document.getElementById("dxfOthers").checked;
-    btn.disabled = true; btn.textContent = "匯出中…";
+    btn.disabled = true; btn.querySelector(".bl").textContent = "匯出中…";
     setTimeout(function () {
       try {
         var r = exportDxf2d(unit, lmode, view, others);
@@ -4979,7 +5045,7 @@
         document.getElementById("dxfMsg").textContent = "已匯出" + r.label + "：" + r.stat.items + " 個物件（" + r.stat.tubes + " 段管" +
           (r.stat.boxes ? "、" + r.stat.boxes + " 個外框" : "") + (r.stat.skipped ? "，" + r.stat.skipped + " 個管件推不出中心線略過" : "") + "，" + fmtMB(blob.size) + "）";
       } catch (err) { alert("匯出 2D DXF 失敗：" + err.message); }
-      finally { btn.disabled = false; btn.textContent = "匯出"; }
+      finally { btn.disabled = false; btn.querySelector(".bl").textContent = "2D DXF"; }
     }, 30);
   });
 
@@ -5194,7 +5260,7 @@
   navBtn.addEventListener("click", function () { setNav(!document.body.classList.contains("navCollapsed")); });
   try { if (localStorage.getItem("navCollapsed") === "1") setNav(true); } catch (e) {}
 
-  // 彈出面板（右上角齒輪「設定」、上方「顯示」）：再按按鈕、點面板外任何地方，或焦點在面板內時按 Esc 關閉
+  // 下拉面板（工具列「來源檔」）：再按按鈕、點面板外任何地方，或焦點在面板內時按 Esc 關閉
   function setupPopup(btn, panel, place) {
     function show(on) {
       panel.hidden = !on;
@@ -5216,13 +5282,47 @@
     if (place) window.addEventListener("resize", function () { if (!panel.hidden) place(); });
     return show;
   }
-  var setBtn = document.getElementById("setBtn"), showBtn = document.getElementById("showBtn"), showPanel = document.getElementById("showPanel");
-  var showSettings = setupPopup(setBtn, document.getElementById("setPanel"));
-  document.getElementById("setClose").addEventListener("click", function () { showSettings(false); setBtn.focus(); });
-  setupPopup(showBtn, showPanel, function () {        // 對齊按鈕左緣，不超出畫面
-    var m = showPanel.parentNode.getBoundingClientRect(), x = showBtn.getBoundingClientRect().left - m.left;
-    showPanel.style.left = Math.max(10, Math.min(x, m.width - showPanel.offsetWidth - 10)) + "px";
+  var modelsBtn = document.getElementById("modelsBtn"), modelsPanel = document.getElementById("modelsPanel");
+  var showModels = setupPopup(modelsBtn, modelsPanel, function () {   // 放在按鈕正下方，不超出視窗
+    var r = modelsBtn.getBoundingClientRect();
+    modelsPanel.style.left = Math.max(10, Math.min(r.left, window.innerWidth - modelsPanel.offsetWidth - 10)) + "px";
+    modelsPanel.style.top = r.bottom + 4 + "px";
   });
+
+  // 上方工具列：點分頁切換功能頁（左右方向鍵也可）；「▴」或雙擊分頁收合成只剩分頁列，收合時點分頁會展開
+  var ribbon = document.getElementById("ribbon"), ribBtn = document.getElementById("ribToggle");
+  var tabBtns = Array.prototype.slice.call(ribbon.querySelectorAll("[role=tab]"));
+  function setRibbon(min) {
+    ribbon.classList.toggle("min", min);
+    ribBtn.textContent = min ? "▾" : "▴";
+    ribBtn.title = min ? "展開工具列" : "收合工具列";
+    ribBtn.setAttribute("aria-label", ribBtn.title);
+    ribBtn.setAttribute("aria-expanded", String(!min));
+    showModels(false);
+    try { localStorage.setItem("ribbonMin", min ? "1" : "0"); } catch (e) {}
+  }
+  function showTab(btn) {
+    tabBtns.forEach(function (b) {
+      var on = b === btn;
+      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+      document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
+    });
+    showModels(false);
+  }
+  tabBtns.forEach(function (b, i) {
+    b.addEventListener("click", function (e) {
+      showTab(b);
+      if (e.detail < 2 && ribbon.classList.contains("min")) { setRibbon(false); b.justOpened = true; } else if (e.detail < 2) b.justOpened = false;
+    });
+    b.addEventListener("dblclick", function () { if (!b.justOpened) setRibbon(true); });   // 收合時雙擊：第一下已展開，不再收回
+    b.addEventListener("keydown", function (e) {
+      var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (d) { var t = tabBtns[(i + d + tabBtns.length) % tabBtns.length]; showTab(t); t.focus(); }
+    });
+  });
+  ribBtn.addEventListener("click", function () { setRibbon(!ribbon.classList.contains("min")); });
+  ribbon.addEventListener("scroll", function () { showModels(false); }, true);   // 功能頁左右捲動時按鈕會移開
+  try { if (localStorage.getItem("ribbonMin") === "1") setRibbon(true); } catch (e) {}
 
   // 說明圖示（圓圈問號）：滑過或聚焦時顯示，點擊可固定；點其他地方或 Esc 關閉
   var tipEl = document.getElementById("tip"), tipFor = null, tipPinned = false;
@@ -5267,7 +5367,7 @@
     requestDraw();
     panRaf = requestAnimationFrame(panStep);
   }
-  function typingIn(t) { return t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable); }
+  function typingIn(t) { return t && ((t.tagName === "INPUT" && !/^(checkbox|range|file)$/.test(t.type)) || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable); }
   document.addEventListener("keydown", function (e) {
     var k = (e.key || "").toLowerCase();
     if (k === "shift") { panKeys.shift = true; return; }
