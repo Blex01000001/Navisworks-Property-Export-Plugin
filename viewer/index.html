@@ -74,12 +74,24 @@
   td { border-top: 1px solid var(--line); padding: 3px 4px; vertical-align: top; word-break: break-word; }
   td:first-child { color: var(--muted); width: 42%; }
   .tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); font-size: 12px; }
+  /* 左側欄：標題與匯入按鈕固定在上方，只有 .navBody 捲動；預留捲軸寬度，展開模型樹出現捲軸時排版不變 */
+  aside.left { display: flex; flex-direction: column; overflow: hidden; padding: 16px 0 0 16px; }
+  aside.left > * { flex: none; margin-right: 16px; }
+  aside.left > .navBody { flex: 1 1 auto; min-height: 0; margin-right: 0; padding: 0 5px 16px 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-gutter: stable; }
+  .navBody .tree { scrollbar-width: thin; }
+  #tree { scrollbar-gutter: stable; }
+  .navBody h2.edh .help { font-weight: 700; }
+  .row.opt { font-size: 13px; gap: 6px; }
+  .row.opt label { flex: none; white-space: nowrap; }
+  .row.opt select { margin-left: 0; padding: 3px 4px; min-width: 0; }
+  .row.opt select + label { margin-left: auto; }
   /* 左側導覽列收折：只留一條窄欄與展開按鈕 */
   .navHead { display: flex; align-items: flex-start; gap: 6px; }
   .navHead h1 { flex: 1; }
   #navToggle { flex: none; padding: 0 7px; line-height: 22px; font-size: 13px; }
   body.navCollapsed { grid-template-columns: 36px 1fr 320px; }
-  body.navCollapsed aside.left { padding: 8px 4px; overflow: hidden; }
+  body.navCollapsed aside.left { padding: 8px 4px; }
+  body.navCollapsed .navHead { margin-right: 0; }
   body.navCollapsed aside.left > :not(.navHead), body.navCollapsed .navHead > :not(#navToggle) { display: none; }
   /* 可收折的區段（統計／顯示／操作） */
   details.sec > summary { list-style: none; cursor: pointer; user-select: none; display: flex; align-items: center; margin: 18px 0 6px; }
@@ -172,6 +184,7 @@
   <input id="file" type="file" accept=".json,.bin,application/json" multiple hidden>
   <span class="help" tabindex="0">?<span class="tip"><b>要看真實形狀</b>：同時選 <code>名稱.properties.json</code>、<code>名稱.meshes.json</code>、<code>名稱.meshes.bin</code> 三個檔（可一起拖放），或用「匯入資料夾」／直接拖放資料夾（會自動配對最新的一組）。只選屬性檔時是用外框與屬性推測的形狀，管件可能對不齊。</span></span></div>
   <div id="meshStat" class="hint"></div>
+  <div class="navBody">
   <details class="sec" id="secTree" open><summary><h2>模型樹</h2><span class="help" tabindex="0">?<span class="tip">和 Navisworks 一樣的樹狀結構（檔案 › 區域 › 管線號 › 管件）。<br>・勾選框：顯示／隱藏該節點底下所有物件。<br>・點名稱：選取整組（右側可只顯示、隱藏、批次調整管徑與保溫厚度，並統計數量與管長）；點單一物件看屬性。<br>・舊版外掛匯出的檔案沒有節點編號，改依路徑名稱建樹（同名節點會合併）。</span></span><button id="showAll" title="清除所有隱藏與「只顯示」" style="margin-left:auto;padding:1px 8px;font-size:12px">全部顯示</button></summary>
   <div class="tree" id="tree"><div class="tf">尚未載入。</div></div>
   <h2>來源檔</h2>
@@ -185,19 +198,18 @@
   <div class="tree" id="sets"><div class="tf">尚未載入。</div></div></div>
   </details>
   <details class="sec" open><summary><h2>操作</h2><span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>雙擊：聚焦並設為軸心；軸心與近／遠截面在畫面右上角的齒輪「設定」裡</span></span></summary>
-  <div class="row"><button id="reset" disabled>重設視角</button>
+  <div class="row" style="flex-wrap:wrap"><button id="reset" disabled>重設視角</button>
   <button id="fitAll" style="display:none" title="含座標異常遠的離群物件">全部顯示</button>
   <button id="export" disabled>匯出重建參數</button></div>
-  <div class="row" style="gap:5px"><button id="exportDxf" disabled style="white-space:nowrap;padding:6px 8px">匯出 DXF</button>
-  <select id="dxfUnit" title="DXF 的長度單位（寫入 $INSUNITS）"><option value="mm" selected>mm</option><option value="m">m</option></select>
-  <select id="dxfLayer" title="DXF 圖層依據" style="margin-left:0"><option value="kind" selected>類別</option><option value="model">來源檔</option><option value="line">管線號</option></select>
-  <span class="help" tabindex="0">?<span class="tip">匯出目前畫面上的模型給 AutoCAD（DXF R12，開啟後可另存 DWG）。<br>・有網格用真實網格，否則用擬合形狀；<b>包含檢視器裡的調整</b>（閥門 Face to Face、管徑、位移、部件）。<br>・圖層可選依類別（NW-PIPE、NW-VALVE…）、依來源檔（NW-檔名）或依管線號（NW-Pipeline，沒有管線號的物件用類別），保溫層另放「圖層-INSUL」。<br>・開著「原色」時，每個物件帶 Navisworks 顏色（最接近的 AutoCAD 色號）；否則顏色隨圖層。<br>・單位寫入 $INSUNITS（公釐／公尺），插入其他圖面時 AutoCAD 會自動換算。<br>・每個物件一個圖塊，屬性寫成隱藏的圖塊屬性（可用 ATTEXT／資料擷取讀出），有調整的物件另有 NW_EDIT 屬性。<br>・只匯出畫面上看得到的物件（類別開著、沒被模型樹／來源檔／集合隱藏）；關掉「顯示保溫層」就不匯出保溫殼。<br>・要轉成 3D 實體：在 AutoCAD 載入 repo 裡的 <code>tools/nw-mesh2solid.lsp</code>，執行 <code>NWSOLID</code>（封閉的網格才轉得成實體）。<br>・不直接輸出 DWG：DWG 是封閉格式，要用付費函式庫（ODA／RealDWG）。</span></span></div>
-  <div class="row" style="gap:5px"><button id="exportDxf2d" disabled style="white-space:nowrap;padding:6px 8px">匯出 2D DXF</button>
-  <select id="dxfView" title="投影方向"><option value="top" selected>上視圖</option><option value="south">南立面</option><option value="north">北立面</option><option value="east">東立面</option><option value="west">西立面</option><option value="cur">目前視角</option></select>
-  <label title="設備、結構、支撐等非管線物件畫投影外框"><input type="checkbox" id="dxfOthers">其他外框</label>
-  <span class="help" tabindex="0">?<span class="tip">把管線畫成 2D 平面／立面圖（DXF R12，Z＝0）：只有<b>雙線</b>（管外徑輪廓）和<b>中心線</b>。<br>・上視圖＝XY（東為右、北為上）；南立面＝從南往北看（東為右）、東立面＝從東往西看（北為右），北／西立面反過來；高程為上。「目前視角」用畫面方向做正投影。<br>・直管、彎頭、三通、法蘭、異徑管、閥門依中心線與外徑畫雙線；管軸垂直圖面時畫圓＋中心十字；彎頭平面與圖面平行時寫成圓弧。閥門只畫本體雙線（沒有閥門符號）。<br>・不畫保溫層。圖層：雙線放「圖層」、中心線放「圖層-CL」（CENTER 線型，LTSCALE 預設 10）；圖層依據、單位跟上面的 3D DXF 相同。<br>・包含檢視器裡的調整（管徑、位移、長度、彎曲半徑、Face to Face）。<br>・<b>不消除隱藏線</b>：被遮住的管也會畫出來；可先用模型樹／集合隱藏不要的物件。<br>・勾「其他外框」時，設備、結構、支撐等畫投影外框。</span></span></div>
+  <h2 class="edh">匯出 DXF<span class="help" tabindex="0">?<span class="tip">匯出目前畫面上的模型給 AutoCAD（DXF R12，開啟後可另存 DWG）。<br>・有網格用真實網格，否則用擬合形狀；<b>包含檢視器裡的調整</b>（閥門 Face to Face、管徑、位移、部件）。<br>・圖層可選依類別（NW-PIPE、NW-VALVE…）、依來源檔（NW-檔名）或依管線號（NW-Pipeline，沒有管線號的物件用類別），保溫層另放「圖層-INSUL」。<br>・開著「原色」時，每個物件帶 Navisworks 顏色（最接近的 AutoCAD 色號）；否則顏色隨圖層。<br>・單位寫入 $INSUNITS（公釐／公尺），插入其他圖面時 AutoCAD 會自動換算。<br>・每個物件一個圖塊，屬性寫成隱藏的圖塊屬性（可用 ATTEXT／資料擷取讀出），有調整的物件另有 NW_EDIT 屬性。<br>・只匯出畫面上看得到的物件（類別開著、沒被模型樹／來源檔／集合隱藏）；關掉「顯示保溫層」就不匯出保溫殼。<br>・要轉成 3D 實體：在 AutoCAD 載入 repo 裡的 <code>tools/nw-mesh2solid.lsp</code>，執行 <code>NWSOLID</code>（封閉的網格才轉得成實體）。<br>・不直接輸出 DWG：DWG 是封閉格式，要用付費函式庫（ODA／RealDWG）。</span></span><button id="exportDxf" disabled>匯出</button></h2>
+  <div class="row opt"><label for="dxfUnit">單位</label><select id="dxfUnit" title="DXF 的長度單位（寫入 $INSUNITS）"><option value="mm" selected>mm</option><option value="m">m</option></select>
+  <label for="dxfLayer">圖層</label><select id="dxfLayer" title="DXF 圖層依據"><option value="kind" selected>類別</option><option value="model">來源檔</option><option value="line">管線號</option></select></div>
+  <h2 class="edh">匯出 2D DXF<span class="help" tabindex="0">?<span class="tip">把管線畫成 2D 平面／立面圖（DXF R12，Z＝0）：只有<b>雙線</b>（管外徑輪廓）和<b>中心線</b>。<br>・上視圖＝XY（東為右、北為上）；南立面＝從南往北看（東為右）、東立面＝從東往西看（北為右），北／西立面反過來；高程為上。「目前視角」用畫面方向做正投影。<br>・直管、彎頭、三通、法蘭、異徑管、閥門依中心線與外徑畫雙線；管軸垂直圖面時畫圓＋中心十字；彎頭平面與圖面平行時寫成圓弧。閥門只畫本體雙線（沒有閥門符號）。<br>・不畫保溫層。圖層：雙線放「圖層」、中心線放「圖層-CL」（CENTER 線型，LTSCALE 預設 10）；圖層依據、單位跟上面的 3D DXF 相同。<br>・包含檢視器裡的調整（管徑、位移、長度、彎曲半徑、Face to Face）。<br>・<b>不消除隱藏線</b>：被遮住的管也會畫出來；可先用模型樹／集合隱藏不要的物件。<br>・勾「其他外框」時，設備、結構、支撐等畫投影外框。</span></span><button id="exportDxf2d" disabled>匯出</button></h2>
+  <div class="row opt"><select id="dxfView" title="投影方向"><option value="top" selected>上視圖</option><option value="south">南立面</option><option value="north">北立面</option><option value="east">東立面</option><option value="west">西立面</option><option value="cur">目前視角</option></select>
+  <label title="設備、結構、支撐等非管線物件畫投影外框"><input type="checkbox" id="dxfOthers"> 其他外框</label></div>
   <div id="dxfMsg" class="hint"></div>
   </details>
+  </div>
 </aside>
 
 <main>
@@ -4700,7 +4712,7 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
         document.getElementById("dxfMsg").textContent = "已匯出 " + r.stat.items + " 個物件、" + r.stat.tris.toLocaleString() + " 個三角形（" + fmtMB(blob.size) + "，單位 " + (unit === "m" ? "公尺" : "公釐") + "）";
       } catch (err) { alert("匯出 DXF 失敗：" + err.message); }
-      finally { btn.disabled = false; btn.textContent = "匯出 DXF"; }
+      finally { btn.disabled = false; btn.textContent = "匯出"; }
     }, 30);
   });
 
@@ -4954,7 +4966,7 @@
         document.getElementById("dxfMsg").textContent = "已匯出" + r.label + "：" + r.stat.items + " 個物件（" + r.stat.tubes + " 段管" +
           (r.stat.boxes ? "、" + r.stat.boxes + " 個外框" : "") + (r.stat.skipped ? "，" + r.stat.skipped + " 個管件推不出中心線略過" : "") + "，" + fmtMB(blob.size) + "）";
       } catch (err) { alert("匯出 2D DXF 失敗：" + err.message); }
-      finally { btn.disabled = false; btn.textContent = "匯出 2D DXF"; }
+      finally { btn.disabled = false; btn.textContent = "匯出"; }
     }, 30);
   });
 
