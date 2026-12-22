@@ -71,13 +71,64 @@ namespace NavisPropertyExport
         public static List<ModelItem> Members(Document doc, SetInfo info)
         {
             List<ModelItem> list = new List<ModelItem>();
-            ModelItemCollection items = null;
             SelectionSet s = info.Set;
-            if (s.HasExplicitItems) items = s.ExplicitItems;
-            else if (s.HasSearch) items = s.Search.FindAll(doc, false);   // 【不確定】Search.FindAll(Document, bool)
+            // 選集的成員屬性名稱各版不同（實機 2023 沒有 HasExplicitItems／ExplicitItems），用反射依序嘗試，
+            // 不寫死成員名稱，任何版本都能編譯：GetSelectedItems(Document) → GetSelectedItems() → ExplicitModelItems → ExplicitItems → 搜尋
+            System.Collections.IEnumerable items = null;
+            items = CallItems(s, "GetSelectedItems", new object[] { doc });
+            if (items == null) items = CallItems(s, "GetSelectedItems", new object[0]);
+            if (items == null && FlagTrue(s, "HasExplicitModelItems")) items = PropItems(s, "ExplicitModelItems");
+            if (items == null && FlagTrue(s, "HasExplicitItems")) items = PropItems(s, "ExplicitItems");
+            if (items == null && s.HasSearch) items = s.Search.FindAll(doc, false);
             if (items == null) return list;
-            foreach (ModelItem m in items) list.Add(m);
+            foreach (object o in items)
+            {
+                ModelItem m = o as ModelItem;
+                if (m != null) list.Add(m);
+            }
             return list;
+        }
+
+        private static System.Collections.IEnumerable CallItems(object target, string name, object[] args)
+        {
+            try
+            {
+                Type[] types = new Type[args.Length];
+                for (int i = 0; i < args.Length; i++) types[i] = args[i].GetType();
+                System.Reflection.MethodInfo mi = target.GetType().GetMethod(name, types);
+                if (mi == null) return null;
+                return mi.Invoke(target, args) as System.Collections.IEnumerable;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static System.Collections.IEnumerable PropItems(object target, string name)
+        {
+            try
+            {
+                System.Reflection.PropertyInfo pi = target.GetType().GetProperty(name);
+                return pi == null ? null : pi.GetValue(target, null) as System.Collections.IEnumerable;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static bool FlagTrue(object target, string name)
+        {
+            try
+            {
+                System.Reflection.PropertyInfo pi = target.GetType().GetProperty(name);
+                return pi != null && (bool)pi.GetValue(target, null);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>
