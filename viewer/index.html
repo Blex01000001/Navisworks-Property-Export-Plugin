@@ -5717,19 +5717,19 @@
     function layer(e) { return SHEET_LAYERS[e.k === "T" ? 7 : SHEET_LAYER_OF[e.k === "F" ? "fill" : e.c || "dim"]][0]; }
     function ent(type, own, lay, sub) { g(0, type, 5, H(), 330, own, 100, "AcDbEntity", 8, lay, 100, sub); }
     function line(own, lay, p) { ent("LINE", own, lay, "AcDbLine"); g(10, X(p[0]), 20, Y(p[1]), 30, 0, 11, X(p[2]), 21, Y(p[3]), 31, 0); }
-    function lwp(own, lay, pts, closed) { ent("LWPOLYLINE", own, lay, "AcDbPolyline"); g(90, pts.length, 70, closed ? 1 : 0); pts.forEach(function (p) { g(10, X(p[0]), 20, Y(p[1])); }); }
+    function lwp(own, lay, pts) { ent("LWPOLYLINE", own, lay, "AcDbPolyline"); g(90, pts.length, 70, 0); pts.forEach(function (p) { g(10, X(p[0]), 20, Y(p[1])); }); }
     function put(e, own, lay) {
       lay = lay || layer(e);
       if (e.k === "L") line(own, lay, e.p);
       else if (e.k === "P") {
-        if (e.closed) { lwp(own, lay, e.pts, true); return; }
+        if (e.closed) { e.pts.forEach(function (p, i) { var q = e.pts[(i + 1) % e.pts.length]; line(own, lay, [p[0], p[1], q[0], q[1]]); }); return; }   // 圖框、符號：直邊各一條 LINE
         // 折線在轉角處拆開：直邊各自是一條 LINE，連續小轉角（認不出的曲線）留成一條 LWPOLYLINE
         for (var i = 0, j; i + 1 < e.pts.length; i = j) {
           for (j = i + 1; j + 1 < e.pts.length; j++) {
             var a = e.pts[j - 1], b = e.pts[j], c = e.pts[j + 1], t = Math.abs(Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])));
             if (t > 0.44) break;
           }
-          if (j === i + 1) line(own, lay, [e.pts[i][0], e.pts[i][1], e.pts[j][0], e.pts[j][1]]); else lwp(own, lay, e.pts.slice(i, j + 1), false);
+          if (j === i + 1) line(own, lay, [e.pts[i][0], e.pts[i][1], e.pts[j][0], e.pts[j][1]]); else lwp(own, lay, e.pts.slice(i, j + 1));
         }
       } else if (e.k === "E") {                                     // y 翻正：參數角變號
         var full = e.t1 - e.t0 > 2 * Math.PI - 1e-6, u = [e.u[0], -e.u[1]], dg = 180 / Math.PI;
@@ -5774,7 +5774,7 @@
     [["0", 7, "CONTINUOUS", -3]].concat(SHEET_LAYERS).forEach(function (l) { rec("LAYER", l[0], "AcDbLayerTableRecord"); g(70, 0, 62, l[1], 6, l[2], 370, l[3], 390, hPs); });
     g(0, "ENDTAB"); table("STYLE", 2);
     rec("STYLE", "STANDARD", "AcDbTextStyleTableRecord"); g(70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, "txt", 4, "");
-    rec("STYLE", "SUPPORT", "AcDbTextStyleTableRecord", hSty); g(70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, "msjh.ttc", 4, "");
+    rec("STYLE", "SUPPORT", "AcDbTextStyleTableRecord", hSty); g(70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, "msjh.ttc", 4, "", 1001, "ACAD", 1000, "Microsoft JhengHei", 1071, 34850);   // 字型家族名稱（34850＝繁中字集）：只寫 .ttc 檔名時 AutoCAD 找不到字型，中文變「?」
     g(0, "ENDTAB"); table("VIEW", 0); g(0, "ENDTAB"); table("UCS", 0); g(0, "ENDTAB");
     table("APPID", 1); rec("APPID", "ACAD", "AcDbRegAppTableRecord"); g(70, 0, 0, "ENDTAB");
     table("DIMSTYLE", 2, true);
