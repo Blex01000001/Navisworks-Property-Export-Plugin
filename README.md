@@ -9,7 +9,7 @@ A Navisworks Manage 2023 add-in plus a single-file offline web viewer, built for
 
 Everything runs locally. The add-in is read-only, and neither the add-in nor the viewer contains any network code, so project data never leaves the computer.
 
-> The full manual (install, troubleshooting, file formats, every viewer option) is in Traditional Chinese in [README.zh-TW.md](README.zh-TW.md). This page is an English overview of what the project can do.
+> The full manual (install, troubleshooting, file formats, every viewer option) is in Traditional Chinese in [docs/manual.zh-TW.md](docs/manual.zh-TW.md). This page is an English overview of what the project can do.
 
 ## What you can do
 
@@ -80,11 +80,11 @@ Direct DWG output is not provided because writing DWG requires a paid library (O
 3. **View**: open `viewer/index.html` and import the exported files or folder.
 4. **Update** later: double-click `update.bat` (pulls `main`, reinstalls the add-in only when the source changed and Navisworks is not running, then opens the viewer).
 
-Supported: Navisworks Manage / Simulate 2023. Other versions need a rebuild against that version's API DLL (see README.zh-TW.md section 2).
+Supported: Navisworks Manage / Simulate 2023. Other versions need a rebuild against that version's API DLL (see [docs/manual.zh-TW.md](docs/manual.zh-TW.md#2-安裝), section 2).
 
 ## Troubleshooting
 
-The full table is in [README.zh-TW.md, section 5](README.zh-TW.md#5-常見錯誤與排除). The most common cases:
+The full table is in [docs/manual.zh-TW.md, section 5](docs/manual.zh-TW.md#5-常見錯誤與排除). The most common cases:
 
 - `csc.exe` or `Autodesk.Navisworks.Api.dll` not found: fix `CSC` / `NAVIS_DIR` at the top of `build.bat`.
 - `CS1061` (API member name mismatch): run `powershell -ExecutionPolicy Bypass -File tools\dump-api.ps1` and send `tools\api-members.txt` to the developer.
@@ -102,6 +102,7 @@ The full table is in [README.zh-TW.md, section 5](README.zh-TW.md#5-常見錯誤
 | `tools/nw-mesh2solid.lsp` | AutoLISP command `NWSOLID` for converting exported meshes to 3D solids. |
 | `tools/dump-api.ps1` | Dumps Navisworks API member names to help fix compile errors. |
 | `meshtest/` | Small standalone add-in for testing mesh access on a new machine. |
+| `docs/manual.zh-TW.md` | Full user manual (Traditional Chinese). |
 | `docs/TODO.md` | Current status, to-do list and known limitations. |
 
 ## Limitations

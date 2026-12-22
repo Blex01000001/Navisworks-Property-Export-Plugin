@@ -181,7 +181,7 @@ namespace NavisPropertyExport
             try
             {
                 // 【不確定】BoundingBox() 在 2023 為方法（回傳 BoundingBox3D，世界座標）。
-                // 若編譯報「BoundingBox 是屬性」請改成 item.BoundingBox（見 README.zh-TW.md 常見錯誤與排除）。
+                // 若編譯報「BoundingBox 是屬性」請改成 item.BoundingBox（見 docs/manual.zh-TW.md 常見錯誤與排除）。
                 BoundingBox3D box = item.BoundingBox();
                 if (box == null) return;
 
