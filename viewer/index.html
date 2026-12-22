@@ -5439,24 +5439,45 @@
         // 圓：八個方向都要有頂點碰到最大半徑（排除剛好置中的方形零件）
         var oct = {}; p.c.T.forEach(function (t) { t.v.forEach(function (i) { var x = dot(M.V[i], ax[0]) - c0[0], z = dot(M.V[i], ax[2]) - c0[2]; if (Math.hypot(x, z) > r * 0.995) oct[Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 4) + 1e-6) % 8] = 1; }); });
         if (Object.keys(oct).length < 8) return;
-        dia = Math.max(dia, 2 * r); p.lo[0] = c0[0] - r; p.hi[0] = c0[0] + r; p.lo[2] = c0[2] - r; p.hi[2] = c0[2] + r;
+        dia = Math.max(dia, 2 * r); p.ring = true; p.lo[0] = c0[0] - r; p.hi[0] = c0[0] + r; p.lo[2] = c0[2] - r; p.hi[2] = c0[2] + r;
       });
     }
     parts.forEach(function (p) { for (k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p.lo[k]); hi[k] = Math.max(hi[k], p.hi[k]); } });
-    function chain(a, b, u) {                                       // 軸 a 的標註位置；b＝同一視圖的另一軸，u＝每公尺的圖面 mm
+    function chain(a, b, u, bolts) {                                     // 軸 a 的標註位置；b＝同一視圖的另一軸，u＝每公尺的圖面 mm；bolts＝優先標垂直螺栓的中心（俯視圖）
       var out = [lo[a], hi[a]], cand = {}, MIN = 5 / u;              // 相鄰兩條尺寸界線至少隔 5 mm，三位數才放得下
       if (c0 && c0[a] != null && c0[a] - lo[a] > MIN && hi[a] - c0[a] > MIN) out.push(c0[a]);
       parts.forEach(function (p) {
         var s = [p.hi[a] - p.lo[a], p.hi[b] - p.lo[b]];
+        var bw = p.hi[0] - p.lo[0], bd = p.hi[1] - p.lo[1], bh = p.hi[2] - p.lo[2];
+        if (bolts && bw < 0.08 && bd < 0.08 && Math.abs(bw - bd) < 0.2 * Math.max(bw, bd) && bh > 0.3 * bw && p.c.T.length >= 12) {   // 直立的小圓柱／六角：螺栓、螺帽
+          // 斜的管夾螺栓只標沿管軸的位置；標寬度方向時，螺栓頂面要是平的（至少 5 個頂點等高）
+          var top5 = {}; p.c.T.forEach(function (t) { t.v.forEach(function (i) { if (p.hi[2] - dot(M.V[i], ax[2]) < 1e-3) top5[i] = 1; }); });
+          if (a === 0 && Object.keys(top5).length < 5) return;
+          var cx = (p.lo[a] + p.hi[a]) / 2, kb = "b" + Math.round(cx * 200);
+          cand[kb] = { x: cx, w: 1e6 }; return;
+        }
         if (Math.max(s[0], s[1]) < 0.12 * Math.max(hi[a] - lo[a], hi[b] - lo[b])) return;   // 螺栓、小墊板不標
-        [p.lo[a], p.hi[a]].forEach(function (x) { var key = Math.round(x * 500); (cand[key] || (cand[key] = { x: x, w: 0 })).w += s[0] * s[1]; });
+        [p.lo[a], p.hi[a]].forEach(function (x) { var key = Math.round(x * 500); var q = cand[key] || (cand[key] = { x: x, w: 0, ring: true });
+          q.w += s[0] * s[1]; if (!p.ring) { q.ring = false; q.x = x; }
+        });
       });
       // 由大到小挑；左右對稱的邊緣成對標，放不下就兩個都不標，避免一邊有一邊沒有
       var L = Object.keys(cand).map(function (x) { return cand[x]; }).sort(function (p, q) { return q.w - p.w; });
       var m = c0 && c0[a] != null ? c0[a] : (lo[a] + hi[a]) / 2;
+      // 圓環邊緣和型鋼、板的邊緣相差 1.5 mm 內：標型鋼的位置，各視圖的數字才一致
+      L.forEach(function (c) {
+        if (!c.ring) return;
+        var near = null;
+        parts.forEach(function (p) {
+          if (p.ring || Math.max(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]) < 0.12 * Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])) return;
+          [p.lo[a], p.hi[a]].forEach(function (x) { if (Math.abs(x - c.x) < 1.5e-3 && (near == null || Math.abs(x - c.x) < Math.abs(near - c.x))) near = x; });
+        });
+        if (near != null) c.x = near;
+      });
+      var top = L.reduce(function (m, c) { return c.w < 1e6 ? Math.max(m, c.w) : m; }, 0);
       function fits(x) { return out.every(function (y) { return Math.abs(y - x) >= MIN; }); }
       L.forEach(function (c) {
-        if (c.done || c.w < 0.03 * L[0].w) return;
+        if (c.done || c.w < 0.03 * top) return;
         var o = a === 2 ? null : L.filter(function (d) { return d !== c && !d.done && out.indexOf(d.x) < 0 && Math.abs(d.x + c.x - 2 * m) < 2e-3; })[0];   // 高度方向沒有對稱的問題
         c.done = true; if (o) o.done = true;
         if (out.length + (o ? 2 : 1) > 9 || !fits(c.x) || (o && (!fits(o.x) || Math.abs(o.x - c.x) < MIN))) return;
@@ -5499,10 +5520,10 @@
     var aw = dx - x0, ah = y1 - y0, GAP = 14, LB = 9;                // 視圖間距、視圖名稱高度（mm）
     var DL = showDim ? 15 : 0, DB = showDim ? 14 : 0, DT = showDim ? 7 : 0, DR = showDim ? 10 : 0;   // 尺寸要的空間：前視圖左、下、上（直徑引線）、右（高程）
     function pickScale(w, h, W, H) { for (var i = 0; i < SHEET_SCALES.length; i++) { var s = SHEET_SCALES[i]; if (w * 1000 / s <= W && h * 1000 / s <= H) return s; } return SHEET_SCALES[SHEET_SCALES.length - 1]; }
-    var sc = pickScale(R.front.w + R.right.w, R.front.h + R.top.h, aw - 3 * GAP - DL - DR, ah - 3 * GAP - 2 * LB - DB - DT), u = 1000 / sc;
+    var sc = pickScale(R.front.w + R.right.w, R.front.h + R.top.h, aw - 3 * GAP - DL - DR, ah - 3 * 10 - 2 * LB - 2 * DB - DT), u = 1000 / sc;
     // 三視圖對齊：俯視圖與前視圖左右對齊、右側視圖與前視圖上下對齊；剩餘空間平均分配
-    var gx = (aw - DL - DR - (R.front.w + R.right.w) * u) / 3, gy = (ah - 2 * LB - DB - DT - (R.front.h + R.top.h) * u) / 3;
-    var fx = x0 + gx + DL, fy = y0 + 2 * gy + LB + DT + R.top.h * u, sx = fx + R.front.w * u + gx + DR;
+    var gx = (aw - DL - DR - (R.front.w + R.right.w) * u) / 3, gy = (ah - 2 * LB - 2 * DB - DT - (R.front.h + R.top.h) * u) / 3;
+    var fx = x0 + gx + DL, fy = y0 + 2 * gy + LB + DB + DT + R.top.h * u, sx = fx + R.front.w * u + gx + DR;
     var pos = { top: [fx, y0 + gy], front: [fx, fy], right: [sx, fy] };
     var ix0 = sx - gx / 2, iw = dx - ix0 - GAP / 2, ih = fy - y0 - GAP / 2 - LB - DT, si = Math.max(sc, pickScale(R.iso.w, R.iso.h, iw, ih - GAP / 2));
     pos.iso = [ix0 + (iw - R.iso.w * 1000 / si) / 2, y0 + GAP / 2 + (ih - R.iso.h * 1000 / si) / 2];
@@ -5513,13 +5534,14 @@
       var m = 1000 / s, X = function (a) { return p[0] + (a - r.box[0]) * m; }, Y = function (b) { return p[1] + (r.box[3] - b) * m; };
       if (r.hid.length) body += "<path class='hid' d='" + sheetPath(r.hid, X, Y) + "'/>";
       body += "<path class='vis' data-view='" + k + "' d='" + sheetPath(r.vis, X, Y) + "'/>";
-      var cx = f2(p[0] + r.w * m / 2), by = f2(p[1] + r.h * m + 7 + (k === "front" || k === "right" ? DB : 0));
+      var cx = f2(p[0] + r.w * m / 2), by = f2(p[1] + r.h * m + 7 + (k === "iso" ? 0 : DB));
       body += T(cx, by, VW[k].label + "　1:" + s, 3.5, { mid: 1, b: 1 });
     })(R[k], pos[k], k === "iso" ? si : sc);
     if (showDim) (function () {
       var D = sheetDims(M, VW, pipe), F = R.front, S2 = R.right, c = D.c;
       var FX = function (h) { return pos.front[0] + (h - F.box[0]) * u; }, FY = function (z) { return pos.front[1] + (F.box[3] - z) * u; };
       var SX = function (d) { return pos.right[0] + (d - S2.box[0]) * u; }, yb = pos.front[1] + F.h * u, xl = pos.front[0];
+      var TX = function (h) { return pos.top[0] + (h - R.top.box[0]) * u; }, TY = function (d) { return pos.top[1] + (R.top.box[3] - d) * u; }, yt = pos.top[1] + R.top.h * u;
       var ch = D.chain(0, 2, u), cz = D.chain(2, 0, u), cd = D.chain(1, 2, u);
       function rows(C, X, at, from, vert) {                          // 內排分段、外排總長；只有兩端時一排就好
         var s = at > from ? 1 : -1, e = [C[0], C[C.length - 1]];
@@ -5527,11 +5549,12 @@
         body += sheetDimRow(e.map(X), e, C.length > 2 ? at + s * 6 : at, from, vert);
       }
       rows(ch, FX, yb + 7, yb, false); rows(cz, FY, xl - 6, xl, true); rows(cd, SX, yb + 7, yb, false);
+      rows(D.chain(0, 1, u, true), TX, yt + 7, yt, false); rows(D.chain(1, 0, u, true), TY, pos.top[0] - 6, pos.top[0], true);
       if (!c) return;
       // 中心線、管外徑（假想線）、直徑引線、管中心高程
-      var X = FX(c[0]), Y = FY(c[2]), xr = pos.front[0] + F.w * u, TX = pos.top[0] + (c[0] - R.top.box[0]) * u;
+      var X = FX(c[0]), Y = FY(c[2]), xr = pos.front[0] + F.w * u, xt = TX(c[0]);
       body += "<path class='cl' d='M" + f2(xl - 2) + " " + f2(Y) + "H" + f2(xr + 3) + "M" + f2(X) + " " + f2(pos.front[1] - 3) + "V" + f2(yb + 3) +
-        "M" + f2(pos.right[0] - 3) + " " + f2(Y) + "H" + f2(pos.right[0] + S2.w * u + 3) + "M" + f2(TX) + " " + f2(pos.top[1] - 3) + "V" + f2(pos.top[1] + R.top.h * u + 3) + "'/>";
+        "M" + f2(pos.right[0] - 3) + " " + f2(Y) + "H" + f2(pos.right[0] + S2.w * u + 3) + "M" + f2(xt) + " " + f2(pos.top[1] - 3) + "V" + f2(pos.top[1] + R.top.h * u + 3) + "'/>";
       body += "<g class='dt'>" + T(f2(xr + 2), f2(Y - 0.8), "EL " + (c[2] < 0 ? "-" : "+") + Math.abs(Math.round(c[2] * 1000)), 2.5) + "</g>";
       function lead(d, sg, s) {                                      // 直徑引線：從圓上 60° 的點拉到視圖上方
         var r = d / 2 * u, px = X + sg * r * 0.5, py = Y - r * 0.866, ty2 = pos.front[1] - 4, dx2 = (py - ty2) * 0.577, qx = px + sg * dx2, l = textW(s, 2.5) + 1, a = [sg * 0.5, -0.866];
