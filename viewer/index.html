@@ -5743,8 +5743,8 @@
           g(10, X(e.x), 20, Y(e.y), 30, 0, 11, n(e.a * sc * u[0]), 21, n(e.a * sc * u[1]), 31, 0, 40, String(Math.round(e.b / e.a * 1e8) / 1e8), 41, s0.toFixed(8), 42, (s0 + e.t1 - e.t0).toFixed(8));
         }
       } else if (e.k === "T") {
-        var w = textW(e.s, e.size) * 1.4;                            // AutoCAD 的字高是大寫字母高，同樣字高比網頁寬約 1.4 倍
-        ent("TEXT", own, lay, "AcDbText"); g(10, X(e.x), 20, Y(e.y), 30, 0, 40, n(e.size * sc), 1, dxfStr(e.s.replace(/\u3000/g, "  ")), 50, e.rot ? 90 : 0, 41, n(e.fit && w > e.fit ? e.fit / w : 1), 7, "SUPPORT");
+        var w = textW(e.s, e.size) * 1.35, k = e.fit && w > e.fit ? e.fit / w : 1;   // AutoCAD 的字高是大寫字母高，同樣字高比網頁寬約 1.3 倍；太長就縮小字高（壓窄字寬列印會變粗糊）
+        ent("TEXT", own, lay, "AcDbText"); g(10, X(e.x), 20, Y(e.y), 30, 0, 40, n(e.size * k * sc), 1, dxfStr(e.s.replace(/\u3000/g, "  ")), 50, e.rot ? 90 : 0, 41, 1, 7, "SUPPORT");
         if (e.mid) g(72, 1, 11, X(e.x), 21, Y(e.y), 31, 0);
         g(100, "AcDbText");
       } else if (e.k === "F") {                                     // 三角形；多邊形拆成扇形
@@ -5796,9 +5796,10 @@
     g(0, "ENDSEC", 0, "SECTION", 2, "OBJECTS");
     // AutoCAD 2000 起模型與圖紙空間各要有一個 LAYOUT 物件，圖層要指到出圖型式
     function dict(h, own, items) { g(0, "DICTIONARY", 5, h, 330, own, 100, "AcDbDictionary", 281, 1); items.forEach(function (x) { g(3, x[0], 350, x[1]); }); }
+    // 模型頁的列印預設：A3、視窗＝整張圖紙、置中、1:圖面比例、印出線寬（旗標 128）
     function layout(h, name, br, model) {
-      g(0, "LAYOUT", 5, h, 330, hLay, 100, "AcDbPlotSettings", 1, "", 4, "A3", 6, "", 40, 7.5, 41, 20, 42, 7.5, 43, 20, 44, S.w, 45, S.h, 46, 0, 47, 0, 48, 0, 49, 0, 140, 0, 141, 0, 142, 1, 143, 1,
-        70, model ? 1024 : 0, 72, 1, 73, 0, 74, 5, 7, "", 75, 16, 76, 0, 77, 2, 78, 300, 147, 1, 148, 0, 149, 0, 100, "AcDbLayout", 1, name, 70, 1, 71, model ? 0 : 1, 10, 0, 20, 0, 11, S.w, 21, S.h, 12, 0, 22, 0, 32, 0,
+      g(0, "LAYOUT", 5, h, 330, hLay, 100, "AcDbPlotSettings", 1, "", 4, "A3", 6, "", 40, 7.5, 41, 20, 42, 7.5, 43, 20, 44, S.w, 45, S.h, 46, 0, 47, 0, 48, 0, 49, 0, 140, n(model ? S.w * sc : 0), 141, n(model ? S.h * sc : 0), 142, 1, 143, model ? sc : 1,
+        70, model ? 1024 + 128 + 32 + 4 : 128 + 32, 72, 1, 73, 0, 74, model ? 4 : 5, 7, "", 75, 16, 76, 0, 77, 2, 78, 300, 147, model ? 1 / sc : 1, 148, 0, 149, 0, 100, "AcDbLayout", 1, name, 70, 1, 71, model ? 0 : 1, 10, 0, 20, 0, 11, S.w, 21, S.h, 12, 0, 22, 0, 32, 0,
         14, 0, 24, 0, 34, 0, 15, n(model ? S.w * sc : S.w), 25, n(model ? S.h * sc : S.h), 35, 0, 146, 0, 13, 0, 23, 0, 33, 0, 16, 1, 26, 0, 36, 0, 17, 0, 27, 1, 37, 0, 76, 1, 330, br);
     }
     dict(hRoot, 0, [["ACAD_GROUP", hGrp], ["ACAD_LAYOUT", hLay], ["ACAD_MLINESTYLE", hMl], ["ACAD_PLOTSTYLENAME", hPsn]]);
