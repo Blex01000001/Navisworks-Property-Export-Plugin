@@ -9,7 +9,7 @@
 - formatVersion 2 外掛、網格匯出加速、DXF＋`NWSOLID` 都還沒在實機驗證；下一步是取得使用者實機回報（待辦 1～4），再依結果修正。
 
 ## 待辦
-1. 【使用者】實機匯出 formatVersion 2：確認 `ModelItem.HasModel/Model`、`Model.SourceFileName/Units`、`SelectionSets.RootItem`、`Search.FindAll(doc,false)`、`ModelGeometry.ActiveColor/OriginalColor` 正常、樹沒有重複中間層、大模型搜尋集耗時；把新的 `*.properties.json`／`*.meshes.*` 上傳，供容器內用真實 v2 資料測檢視器（顏色分段後保溫殼辨識是否仍正常）。
+1. 【使用者】實機匯出 formatVersion 2：確認 `ModelItem.HasModel/Model`、`Model.SourceFileName/Units`、`SelectionSets.RootItem`、`Search.FindAll(doc,false)`、`ModelGeometry.ActiveColor/OriginalColor` 正常、樹沒有重複中間層、大模型搜尋集耗時；把新的 `*.properties.json`／`*.meshes.*` 上傳，供容器內用真實 v2 資料測檢視器（2026-12-22 的 CPC3LNG_REGAS_20251205 只有 properties 與 bin，保溫殼辨識正常；還缺 `*.meshes.json` 才能驗證顏色分段）。
 2. 【使用者】網格匯出耗時：同一批物件用改版前後的外掛各匯出一次，回報結果對話框的「其中網格 N 秒」與 meshes.bin 大小。
 3. 【使用者】在公司電腦確認：Navisworks 程序名稱是否為 `Roamer.exe`（`update.bat`）、`build.bat install` 的 bundle 能被 Manage 2023 載入、Add-ins 頁籤按鈕位置、外掛 ID `NPEX`（`src/ExportPlugin.cs`）不與其他外掛衝突。
 4. 【使用者】AutoCAD 實機：開檢視器匯出的 DXF、執行 `tools/nw-mesh2solid.lsp` 的 `NWSOLID`，回報轉實體成功比例；整廠 DXF（估計約 120 MB）的瀏覽器記憶體與開檔時間；開「匯出 2D DXF」的上視圖／立面，確認雙線、中心線線型比例（`$LTSCALE` 10）是否合用。
