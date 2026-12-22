@@ -9,18 +9,25 @@
   離線單檔：不載入任何外部資源（無 CDN、無字型、無網路請求）。
   資料只在瀏覽器記憶體內處理，用「匯入檔案」或拖放載入 properties.json。
 -->
+<script>
+  // 主題（light／dark；沒存＝跟隨系統）在畫面出現前就套用，避免先閃一下另一種底色
+  try { (function (t) { if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); })(localStorage.getItem("theme")); } catch (e) {}
+</script>
 <style>
   :root {
+    color-scheme: light;
     --bg: #f4f5f7; --panel: #ffffff; --text: #1d2330; --muted: #667085;
     --line: #d9dde5; --accent: #2563eb; --canvas: #eef0f4; --danger: #d92d20;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
+      color-scheme: dark;
       --bg: #14171c; --panel: #1d2128; --text: #e6e9ef; --muted: #98a2b3;
       --line: #2e3540; --accent: #6ea0ff; --canvas: #10131a; --danger: #ff7a70;
     }
   }
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #14171c; --panel: #1d2128; --text: #e6e9ef; --muted: #98a2b3;
     --line: #2e3540; --accent: #6ea0ff; --canvas: #10131a; --danger: #ff7a70;
   }
@@ -317,6 +324,13 @@
         <button class="rb" id="modelsBtn" title="依來源檔（NWC／DWG）顯示或隱藏" aria-expanded="false" aria-controls="modelsPanel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l4 4v10H8z"/><path class="a" d="M4 7v14h12"/></svg><span class="bl">來源檔 ▾</span></button>
       </div>
       <div class="gt">篩選</div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <div class="st">
+          <div class="row"><label for="theme">主題</label><select id="theme" title="整個檢視器的亮／暗配色（含 3D 畫面底色）"><option value="auto">跟隨系統</option><option value="light">亮色</option><option value="dark">暗色</option></select></div></div>
+      </div>
+      <div class="gt">介面</div>
     </div>
   </div>
 </header>
@@ -4448,6 +4462,16 @@
     cb.addEventListener("change", function () { cb.parentNode.classList.toggle("on", cb.checked); });
   });
   document.getElementById("shade").addEventListener("change", function (e) { useShade = e.target.checked; requestDraw(); });
+  // 亮／暗主題（記在 localStorage；跟隨系統時不存）。3D 底色取自 CSS，換主題或系統配色改變時要重畫
+  var themeSel = document.getElementById("theme");
+  themeSel.value = document.documentElement.getAttribute("data-theme") || "auto";
+  themeSel.addEventListener("change", function () {
+    var t = themeSel.value, root = document.documentElement;
+    if (t === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", t);
+    try { if (t === "auto") localStorage.removeItem("theme"); else localStorage.setItem("theme", t); } catch (e) {}
+    requestDraw();
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { requestDraw(); });
   // 原色（Navisworks 顏色與透明度）／類別色切換，記在 localStorage；預設類別色
   function setNwColor(on, save) {
     nwColor = !!on;

@@ -43,7 +43,7 @@ Open `viewer/index.html` in Chrome or Edge (WebGL2, no install, no internet), th
 - Color by category (pipe, fitting, valve, control valve, safety valve, instrument, equipment, structure, support…) with per-category on/off, or switch to the original Navisworks colors.
 - Tabbed ribbon toolbar (File / Home / Display), with the left column reserved for the selection tree.
 - Selection tree like Navisworks (file › area › pipeline › component) and source-file filter (full-text search over names and property values is currently hidden).
-- Wireframe, circle-segment quality, near/far clipping planes, and a choice of orbit pivot.
+- Wireframe, circle-segment quality, near/far clipping planes, a choice of orbit pivot, and a light/dark theme (or follow the system).
 
 **Navigation and inspection**
 
