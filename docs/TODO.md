@@ -5,6 +5,7 @@
 ## 目前狀態
 - 外掛（屬性＋選用網格匯出，formatVersion 2：顏色、模型樹、來源檔、選集）與離線檢視器 `viewer/index.html` 都已合併到 `main`；目前沒有開著的 PR。
 - 檢視器功能：網格／擬合形狀顯示、保溫半透明、閥門與管件調整（管徑、Face to Face、保溫厚度）、模型樹／集合／群組批次調整、框選、量距、匯出 DXF（3D 網格；2D 上視／立面雙線＋中心線）。
+- 說明文件：`README.md`／`README.zh-TW.md`（英中一致的功能概覽，英文為 GitHub 首頁）、`docs/manual.zh-TW.md`（繁中完整手冊）。
 - formatVersion 2 外掛、網格匯出加速、DXF＋`NWSOLID` 都還沒在實機驗證；下一步是取得使用者實機回報（待辦 1～4），再依結果修正。
 
 ## 待辦
