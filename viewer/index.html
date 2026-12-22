@@ -12,17 +12,17 @@
 <style>
   :root {
     --bg: #f4f5f7; --panel: #ffffff; --text: #1d2330; --muted: #667085;
-    --line: #d9dde5; --accent: #2563eb; --canvas: #eef0f4;
+    --line: #d9dde5; --accent: #2563eb; --canvas: #eef0f4; --danger: #d92d20;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #14171c; --panel: #1d2128; --text: #e6e9ef; --muted: #98a2b3;
-      --line: #2e3540; --accent: #6ea0ff; --canvas: #10131a;
+      --line: #2e3540; --accent: #6ea0ff; --canvas: #10131a; --danger: #ff7a70;
     }
   }
   :root[data-theme="dark"] {
     --bg: #14171c; --panel: #1d2128; --text: #e6e9ef; --muted: #98a2b3;
-    --line: #2e3540; --accent: #6ea0ff; --canvas: #10131a;
+    --line: #2e3540; --accent: #6ea0ff; --canvas: #10131a; --danger: #ff7a70;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -37,6 +37,7 @@
   h2 { font-size: 12px; margin: 18px 0 6px; color: var(--muted); letter-spacing: .04em; }
   input[type=number] { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; width: 72px; }
   h2.edh { display: flex; align-items: center; } h2.edh button, tr.part button { margin-left: auto; padding: 1px 8px; font-size: 12px; font-weight: 400; letter-spacing: 0; }
+  #edReset, #rstYes { color: var(--danger); }
   span.dim { color: var(--muted); font-size: 11px; white-space: nowrap; }
   tr.part .pr { display: flex; align-items: center; gap: 6px; }
   tr.part { cursor: pointer; } tr.part:hover td { background: rgba(37,99,235,.10); } tr.part.sel td { background: rgba(255,204,0,.22); font-weight: 600; }
@@ -158,12 +159,18 @@
   .pop { position: fixed; z-index: 20; max-width: calc(100% - 20px); padding: 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
   .pop[hidden] { display: none; }
   #modelsPanel { width: 340px; }
+  #rstPop { font-size: 13px; }
+  #rstPop .btns { justify-content: flex-end; margin: 8px 0 0; }
   /* 選集樹、來源檔、集合清單 */
   .tree { max-height: 42vh; overflow: auto; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 0; }
   .tree .tn { display: flex; align-items: center; gap: 3px; padding: 1px 4px; white-space: nowrap; cursor: pointer; }
   .tree .tn:hover { background: rgba(37,99,235,.10); }
   .tree .tn.sel { background: rgba(255,204,0,.25); }
   .tree .tw { width: 12px; flex: none; color: var(--muted); font-size: 10px; text-align: center; }
+  /* 收折三角形用圖形畫，不用文字符號：放大不影響列高；點擊範圍撐滿整列高度 */
+  .tree .tw.ar { align-self: stretch; margin: -1px 0; display: flex; align-items: center; justify-content: center; }
+  .tree .tw.ar::before { content: ""; width: 10px; height: 10px; background: currentColor; clip-path: polygon(20% 0, 90% 50%, 20% 100%); }
+  .tree .tw.ar.open::before { clip-path: polygon(0 20%, 100% 20%, 50% 90%); }
   .tree .tn input { margin: 0; flex: none; }
   .tree .tl { overflow: hidden; text-overflow: ellipsis; }
   .tree .tc { margin-left: auto; padding-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -337,6 +344,7 @@
   <div id="measLbl"></div>
 </main>
 <div id="modelsPanel" class="pop" role="dialog" aria-label="來源檔" hidden><div class="tree" id="models"><div class="tf">尚未載入。</div></div></div>
+<div id="rstPop" class="pop" role="alertdialog" aria-labelledby="rstMsg" hidden><div id="rstMsg">要清除這個物件的所有調整嗎？</div><div class="btns"><button id="rstNo">取消</button><button id="rstYes">重設</button></div></div>
 <div id="tip" role="tooltip"></div>
 
 <aside class="right">
@@ -1881,7 +1889,7 @@
         var leaf = !n.ch.length, open = treeOpen[id], o = n.item >= 0 ? scene.items[n.item] : null;
         var col = o ? "rgb(" + KIND_BY_ID[o.kind].color.join(",") + ")" : "";
         h.push("<div class='tn" + (n.off ? " off" : "") + (treeSel === "n:" + id ? " sel" : "") + "' data-n='" + id + "' style='padding-left:" + (2 + depth * 8) + "px' title='" + esc(n.name + (n.cls ? "（" + n.cls + "）" : "")) + "'>" +
-          "<span class='tw'>" + (leaf ? "" : open ? "▾" : "▸") + "</span><input type='checkbox'" + (n.off ? "" : " checked") + " title='顯示／隱藏'>" +
+          "<span class='tw" + (leaf ? "" : open ? " ar open" : " ar") + "'></span><input type='checkbox'" + (n.off ? "" : " checked") + " title='顯示／隱藏'>" +
           (o ? "<span class='sw' style='width:8px;height:8px;background:" + col + "'></span>" : "") +
           "<span class='tl'>" + esc(n.name || "（無名稱）") + "</span>" + (leaf ? "" : "<span class='tc'>" + n.cnt + "</span>") + "</div>");
         if (!leaf && open) {
@@ -3218,6 +3226,27 @@
     }
     return h;
   }
+  // 「全部重設」的確認小視窗：放在按鈕正下方；按取消、Esc、點外面或捲動面板都會關閉，不重設
+  var rstPop = document.getElementById("rstPop"), rstFn = null;
+  function askReset(fn) {
+    var r = document.getElementById("edReset").getBoundingClientRect();
+    rstFn = fn; rstPop.hidden = false;
+    rstPop.style.left = Math.max(10, Math.min(r.right, window.innerWidth - 10) - rstPop.offsetWidth) + "px";
+    rstPop.style.top = Math.min(r.bottom + 4, window.innerHeight - rstPop.offsetHeight - 10) + "px";
+    document.getElementById("rstNo").focus();
+  }
+  function closeReset(refocus) {
+    if (rstPop.hidden) return;
+    rstPop.hidden = true; rstFn = null;
+    var b = document.getElementById("edReset");
+    if (refocus && b) b.focus();
+  }
+  document.getElementById("rstNo").addEventListener("click", function () { closeReset(true); });
+  document.getElementById("rstYes").addEventListener("click", function () { var fn = rstFn; if (fn) fn(); closeReset(true); });
+  rstPop.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); closeReset(true); } });
+  document.addEventListener("pointerdown", function (e) { if (!rstPop.contains(e.target)) closeReset(false); }, true);
+  document.querySelector("aside.right").addEventListener("scroll", function () { closeReset(false); });
+  window.addEventListener("resize", function () { closeReset(false); });
   function wireEdit(o) {
     var e = getEdit(o), v = e.vf, $ = function (id) { return document.getElementById(id); };
     function val(id) { var x = parseFloat($(id).value); return isFinite(x) ? x : null; }
@@ -3244,14 +3273,14 @@
       bind("edBr", function (x) { if (x > 0) { e.nb = x; odNote("edBrOd", x); } });
       bind("edIns", function (x) { if (x >= 0) e.ins = x / 1000; });
       [["edDx", 0], ["edDy", 1], ["edDz", 2]].forEach(function (a) { bind(a[0], function (x) { e.d[a[1]] = x / 1000; }); });
-      $("edReset").addEventListener("click", function () { o.edit = null; applyEdit(o); showInfo(o); });
+      $("edReset").addEventListener("click", function () { askReset(function () { o.edit = null; applyEdit(o); showInfo(o); }); });
       return;
     }
     bind("edFtf", function (x) { if (x > 0) e.sF = x / 1000 / v.F0; });
     bind("edDia", function (x) { if (x > 0) { e.nps = x; e.sD = odRatio(e); } });
     bind("edIns", function (x) { if (x >= 0) e.ins = x / 1000; });
     [["edDx", 0], ["edDy", 1], ["edDz", 2]].forEach(function (a) { bind(a[0], function (x) { e.d[a[1]] = x / 1000; }); });
-    $("edReset").addEventListener("click", function () { o.edit = null; selPart = -1; applyEdit(o); showInfo(o); });
+    $("edReset").addEventListener("click", function () { askReset(function () { o.edit = null; selPart = -1; applyEdit(o); showInfo(o); }); });
     var rows = document.querySelectorAll("#info tr.part");
     for (var i = 0; i < rows.length; i++) rows[i].addEventListener("click", function () {
       var id = parseInt(this.getAttribute("data-pid"), 10);
@@ -4603,7 +4632,7 @@
     var s = [];
     if (e.nps !== e.nps0 && e.nps != null) s.push("NPS " + e.nps0 + "->" + e.nps);
     if (e.pipe && e.nb !== e.nb0 && e.nb != null) s.push("branch NPS " + e.nb0 + "->" + e.nb);
-    if (!e.pipe && e.sF !== 1) s.push("FtF x" + (Math.round(e.sF * 1000) / 1000));
+    if (!e.pipe && !e.gen && e.sF !== 1) s.push("FtF x" + (Math.round(e.sF * 1000) / 1000));
     if (e.d[0] || e.d[1] || e.d[2]) s.push("move(mm) " + e.d.map(function (x) { return Math.round(x * 1000); }).join(","));
     var np = 0; for (var k in e.parts) if (!partIsId(e.parts[k])) np++;
     if (np) s.push(np + " part(s) edited");
