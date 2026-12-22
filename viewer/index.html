@@ -29,7 +29,7 @@
   body {
     background: var(--bg); color: var(--text);
     font: 14px/1.5 system-ui, "Segoe UI", "Microsoft JhengHei", sans-serif;
-    display: grid; grid-template-columns: 260px minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr);
+    display: grid; grid-template-columns: var(--treeW, 260px) minmax(0, 1fr) var(--infoW, 320px); grid-template-rows: auto minmax(0, 1fr);
   }
   aside { background: var(--panel); border-color: var(--line); border-style: solid; border-width: 0 1px 0 0; padding: 16px; overflow-y: auto; }
   aside.right { border-width: 0 0 0 1px; }
@@ -79,15 +79,15 @@
   aside.left > * { flex: none; }
   aside.left > #secSets { padding: 0 8px; }
   #tree { flex: 1 1 auto; min-height: 0; max-height: none; border-width: 1px 0 0; border-radius: 0; scrollbar-width: thin; scrollbar-gutter: stable; }
-  /* 左側導覽列收折：只留一條窄欄與展開按鈕 */
+  /* 選集樹標題列 */
   .navHead { display: flex; align-items: center; gap: 4px; padding: 6px 8px; }
   .navHead h1 { font-size: 14px; margin: 0; }
   #showAll { margin-left: auto; padding: 1px 8px; font-size: 12px; }
-  #navToggle { flex: none; padding: 0 7px; line-height: 22px; font-size: 13px; }
-  body.navCollapsed { grid-template-columns: 36px minmax(0, 1fr) 320px; }
-  body.navCollapsed aside.left { padding: 8px 4px; }
-  body.navCollapsed .navHead { padding: 0; justify-content: center; }
-  body.navCollapsed aside.left > :not(.navHead), body.navCollapsed .navHead > :not(#navToggle) { display: none; }
+  /* 「常用」頁切換左右面板：隱藏時欄寬歸零，3D 畫面補滿（欄位固定，避免畫面被排到別欄） */
+  aside.left { grid-column: 1; } main { grid-column: 2; } aside.right { grid-column: 3; }
+  aside, main { grid-row: 2; }
+  body.noTree { --treeW: 0px; } body.noInfo { --infoW: 0px; }
+  body.noTree aside.left, body.noInfo aside.right { display: none; }
   /* 可收折的區段 */
   details.sec > summary { list-style: none; cursor: pointer; user-select: none; display: flex; align-items: center; margin: 18px 0 6px; }
   details.sec > summary h2 { margin: 0; }
@@ -105,7 +105,8 @@
   #tip code { font-size: 11px; }
   @media (max-width: 900px) {
     body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 60vh auto; height: auto; }
-    body.navCollapsed { grid-template-columns: minmax(0, 1fr); }
+    aside.left, main, aside.right { grid-column: 1; }
+    aside.left { grid-row: 2; } main { grid-row: 3; } aside.right { grid-row: 4; }
     #tree { max-height: 42vh; }
     .tabBar h1 span { display: none; }
     aside, aside.right { border-width: 1px 0; }
@@ -269,6 +270,13 @@
       </div>
       <div class="gt">快速切換</div>
     </div>
+    <div class="grp">
+      <div class="gb">
+        <label class="rb tbtn on" title="顯示左側的選集樹（切換）"><input type="checkbox" id="treeOn" checked><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M10 4v16"/><path class="a" d="M5.5 8h2 M5.5 12h2 M5.5 16h2"/></svg><span class="bl">選集樹</span></label>
+        <label class="rb tbtn on" title="顯示右側選取物件的詳細屬性與調整（切換）"><input type="checkbox" id="infoOn" checked><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M14 4v16"/><path class="a" d="M16.5 8h2 M16.5 12h2 M16.5 16h2"/></svg><span class="bl">物件屬性</span></label>
+      </div>
+      <div class="gt">面板</div>
+    </div>
   </div>
   <div class="page" id="page-show" role="tabpanel" aria-labelledby="tab-show" hidden>
     <div class="grp">
@@ -307,8 +315,7 @@
 </header>
 
 <aside class="left">
-  <div class="navHead"><h1>選集樹</h1><span class="help" tabindex="0">?<span class="tip">和 Navisworks 一樣的樹狀結構（檔案 › 區域 › 管線號 › 管件）。<br>・勾選框：顯示／隱藏該節點底下所有物件。<br>・點名稱：選取整組（右側可只顯示、隱藏、批次調整管徑與保溫厚度，並統計數量與管長）；點單一物件看屬性。<br>・按「全部顯示」清除所有隱藏與「只顯示」。<br>・舊版外掛匯出的檔案沒有節點編號，改依路徑名稱建樹（同名節點會合併）。</span></span><button id="showAll" title="清除所有隱藏與「只顯示」">全部顯示</button>
-    <button id="navToggle" title="收合側欄" aria-label="收合側欄" aria-expanded="true">«</button></div>
+  <div class="navHead"><h1>選集樹</h1><span class="help" tabindex="0">?<span class="tip">和 Navisworks 一樣的樹狀結構（檔案 › 區域 › 管線號 › 管件）。<br>・勾選框：顯示／隱藏該節點底下所有物件。<br>・點名稱：選取整組（右側可只顯示、隱藏、批次調整管徑與保溫厚度，並統計數量與管長）；點單一物件看屬性。<br>・按「全部顯示」清除所有隱藏與「只顯示」。<br>・舊版外掛匯出的檔案沒有節點編號，改依路徑名稱建樹（同名節點會合併）。</span></span><button id="showAll" title="清除所有隱藏與「只顯示」">全部顯示</button></div>
   <!-- 搜尋暫不顯示：拿掉 secSets 的 hidden 即恢復 -->
   <details class="sec" id="secSets" open hidden><summary><h2>搜尋</h2><span class="help" tabindex="0">?<span class="tip">找出名稱、路徑或任何屬性值包含輸入文字的物件（空白分隔＝全部都要符合）。結果選取成一組，右側可只顯示、隱藏、<b>批次調整管徑、保溫厚度、位移</b>，並統計。</span></span></summary>
   <div class="srch"><input id="q" type="search" placeholder="搜尋名稱或屬性值…" disabled><button id="qGo" disabled>搜尋</button></div>
@@ -5244,21 +5251,24 @@
     else if (files.length) handleFiles(files);
   });
   window.addEventListener("resize", resize);
-  if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(cv);   // 側欄收合會改變畫布寬度
+  if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(cv);   // 顯示／隱藏左右面板會改變畫布寬度
 
-  // 左側導覽列收合（記在 localStorage）
-  var navBtn = document.getElementById("navToggle");
-  function setNav(collapsed) {
-    document.body.classList.toggle("navCollapsed", collapsed);
-    navBtn.textContent = collapsed ? "»" : "«";
-    navBtn.title = collapsed ? "展開側欄" : "收合側欄";
-    navBtn.setAttribute("aria-label", navBtn.title);
-    navBtn.setAttribute("aria-expanded", String(!collapsed));
-    try { localStorage.setItem("navCollapsed", collapsed ? "1" : "0"); } catch (e) {}
-    resize();
-  }
-  navBtn.addEventListener("click", function () { setNav(!document.body.classList.contains("navCollapsed")); });
-  try { if (localStorage.getItem("navCollapsed") === "1") setNav(true); } catch (e) {}
+  // 左側選集樹、右側物件屬性的顯示切換（「常用」頁，記在 localStorage）
+  [["treeOn", "noTree"], ["infoOn", "noInfo"]].forEach(function (p) {
+    var cb = document.getElementById(p[0]);
+    function apply() {
+      cb.parentNode.classList.toggle("on", cb.checked);
+      document.body.classList.toggle(p[1], !cb.checked);
+      resize();
+      var row = cb.checked && p[0] === "treeOn" && document.querySelector("#tree .tn.sel");   // 隱藏時選取的物件，重新顯示時捲到它
+      if (row) row.scrollIntoView({ block: "nearest" });
+    }
+    cb.addEventListener("change", function () {
+      apply();
+      try { localStorage.setItem(p[1], cb.checked ? "0" : "1"); } catch (e) {}
+    });
+    try { if (localStorage.getItem(p[1]) === "1") { cb.checked = false; apply(); } } catch (e) {}
+  });
 
   // 下拉面板（工具列「來源檔」）：再按按鈕、點面板外任何地方，或焦點在面板內時按 Esc 關閉
   function setupPopup(btn, panel, place) {
