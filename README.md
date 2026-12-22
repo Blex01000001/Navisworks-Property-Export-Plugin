@@ -41,7 +41,8 @@ Open `viewer/index.html` in Chrome or Edge (WebGL2, no install, no internet), th
 - Real meshes when exported; otherwise shapes are fitted from bounding boxes and SP3D properties: straight and sloped pipes, elbows, tees, reducers, flanges, valves, steel sections, handrails, stairs, ladders, pipe supports and simple equipment.
 - Semi-transparent insulation: the viewer detects which triangles are the insulation shell (by distance from the pipe centerline, connected parts and other methods), keeps the pipe, valve body and flanges solid, and lets you set insulation opacity.
 - Color by category (pipe, fitting, valve, control valve, safety valve, instrument, equipment, structure, support…) with per-category on/off, or switch to the original Navisworks colors.
-- Model tree like Navisworks (file › area › pipeline › component) and source-file filter (full-text search over names and property values is currently hidden).
+- Tabbed ribbon toolbar (File / Home / Display), with the left column reserved for the selection tree.
+- Selection tree like Navisworks (file › area › pipeline › component) and source-file filter (full-text search over names and property values is currently hidden).
 - Wireframe, circle-segment quality, near/far clipping planes, and a choice of orbit pivot.
 
 **Navigation and inspection**
