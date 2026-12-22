@@ -1621,6 +1621,25 @@
     return { kinds: kinds, byNps: byNps, total: total, visible: vcount };
   }
   function editable(o) { return isValveKind(o.kind) || pipeEditable(o) || insEditable(o); }
+  // 批次欄位要顯示的目前值：這組裡可改的物件都相同時回傳該值，不同時回傳 null；n＝可改的物件數
+  function batchValue(idx, what, from) {
+    var v = null, n = 0, same = true;
+    idx.forEach(function (i) {
+      var o = scene.items[i], e = o.edit, x;
+      if (!editable(o)) return;
+      if (what === "nps") {
+        var npd = parseNpd(o.sp.NPD);
+        if (!npd || !(npd.mainIn > 0) || !(isValveKind(o.kind) || pipeEditable(o)) || (from != null && npd.mainIn !== from)) return;
+        if (e && (e.gen || (e.pipe && !e.sk))) return;   // 推不出中心線，改不了管徑
+        x = e ? e.nps : npd.mainIn;
+      } else {
+        if (!(insOf(o.sp) > 0)) return;
+        x = e ? e.ins : insOf(o.sp);
+      }
+      if (n++ === 0) v = x; else if (Math.abs(x - v) > 1e-6) same = false;
+    });
+    return { val: n && same ? v : null, n: n };
+  }
   function showGroup(msg) {
     var el = document.getElementById("info"), g = group;
     if (!g) return;
@@ -1631,12 +1650,18 @@
       ((g.src === "搜尋結果" || g.src === "框選") && g.idx.length ? "<button id='gSave' title='加到左側集合清單（只存在這個分頁）'>存成集合</button>" : "") + "</div>";
     // 批次調整：管徑（可只改某個原管徑）、保溫厚度、整體移動；只套用到可調整的物件（直管、彎頭、法蘭、三通、閥門、有保溫的管件）
     var npsSet = {};
-    g.idx.forEach(function (i) { var o = scene.items[i], n = parseNpd(o.sp.NPD); if (n && n.mainIn > 0 && editable(o)) npsSet[n.mainIn] = 1; });
+    g.idx.forEach(function (i) { var o = scene.items[i], n = parseNpd(o.sp.NPD); if (n && n.mainIn > 0 && (isValveKind(o.kind) || pipeEditable(o))) npsSet[n.mainIn] = 1; });
     var npsList = Object.keys(npsSet).map(Number).sort(function (a, b) { return a - b; });
-    h += "<h2 class='edh'>批次調整<span class='help' tabindex='0'>?<span class='tip'>套用到這組裡可以調整的物件（直管、彎頭、法蘭、三通、閥門與有保溫的管件），和單選物件時的「調整」相同，只存在畫面，DXF 會帶出調整後的形狀。<br>管徑：可只改原管徑為某個尺寸的物件（例如把 2\" 全改成 3\"）；彎頭保持 D 數。<br>保溫厚度：只改有保溫的物件，0＝不畫保溫。<br>移動：設定每個物件的整體位移（不是累加）。</span></span><button id='gReset' title='清除這組物件的所有調整'>清除調整</button></h2><table class='bt'>";
-    if (npsList.length) h += "<tr><td>管徑</td><td><select id='gFrom'><option value=''>全部</option>" + npsList.map(function (x) { return "<option value='" + x + "'>原 " + x + "\"</option>"; }).join("") +
-      "</select> → " + npsSelect("gNps", npsList[0], null) + "\" <button id='gNpsGo'>套用</button></td></tr>";
-    h += "<tr><td>保溫厚度</td><td><input type='number' id='gIns' value='50' step='10' min='0'> mm <button id='gInsGo'>套用</button></td></tr>";
+    h += "<h2 class='edh'>批次調整<span class='help' tabindex='0'>?<span class='tip'>套用到這組裡可以調整的物件（直管、彎頭、法蘭、三通、閥門與有保溫的管件），和單選物件時的「調整」相同，只存在畫面，DXF 會帶出調整後的形狀。<br>管徑：可只改原管徑為某個尺寸的物件（例如把 2\" 全改成 3\"）；彎頭保持 D 數。<br>保溫厚度：只改有保溫的物件，0＝不畫保溫。<br>管徑與保溫厚度改了就直接套用；物件目前的值不一致時顯示「不同」。<br>移動：設定每個物件的整體位移（不是累加），按「套用」生效。</span></span><button id='gReset' title='清除這組物件的所有調整'>清除調整</button></h2><table class='bt'>";
+    if (g.from != null && !npsSet[g.from]) g.from = null;
+    function npsTarget() {                          // 目標管徑選單：值不一致時停在「不同」，選任何尺寸都會觸發 change
+      var c = batchValue(g.idx, "nps", g.from).val, s = npsSelect("gNps", c, g.from);
+      return c != null ? s : s.replace(">", "><option value='' selected disabled hidden>不同</option>");
+    }
+    if (npsList.length) h += "<tr><td>管徑</td><td><select id='gFrom'><option value=''>全部</option>" + npsList.map(function (x) { return "<option value='" + x + "'" + (x === g.from ? " selected" : "") + ">原 " + x + "\"</option>"; }).join("") +
+      "</select> → <span id='gNpsBox'>" + npsTarget() + "</span>\"</td></tr>";
+    var ins = batchValue(g.idx, "ins");
+    h += "<tr><td>保溫厚度</td><td><input type='number' id='gIns' value='" + (ins.val != null ? fmt(ins.val * 1000, 1) : "") + "' placeholder='" + (ins.n ? "不同" : "無") + "'" + (ins.n ? "" : " disabled") + " step='10' min='0'> mm</td></tr>";
     h += "<tr><td>移動 (mm)</td><td><input type='number' id='gDx' value='0' step='10' title='ΔX'> <input type='number' id='gDy' value='0' step='10' title='ΔY'> <input type='number' id='gDz' value='0' step='10' title='ΔZ'> <button id='gMoveGo'>套用</button></td></tr></table>";
     h += "<div id='batchMsg'>" + esc(msg || "") + "</div>";
     // 統計：各類別數量、各管徑的直管數量與長度
@@ -1664,22 +1689,34 @@
       scene.sets.push({ name: nm, folder: [], type: "viewer", idx: g.idx.slice(), unmatched: 0 });
       g.src = "集合"; g.label = nm; buildSetList(); showGroup("已加到集合清單。");
     });
-    function report(r, what) {
-      showGroup("已套用到 " + r.done + " 個物件" + (r.skip ? "；略過 " + r.skip + " 個（" + what + "）" : "") + "。");
+    function report(r, what) {                      // 只更新訊息、不重畫面板，輸入框才不會失去焦點
+      $("batchMsg").textContent = "已套用到 " + r.done + " 個物件" + (r.skip ? "；略過 " + r.skip + " 個（" + what + "）" : "") + "。";
     }
-    if ($("gNpsGo")) $("gNpsGo").addEventListener("click", function () {
-      var to = parseFloat($("gNps").value), from = $("gFrom").value === "" ? null : parseFloat($("gFrom").value);
-      if (to > 0) report(batchEdit(g.idx, "nps", to, from), "不能改管徑，例如沒有中心線或沒有 NPD");
-    });
-    $("gInsGo").addEventListener("click", function () {
-      var v = parseFloat($("gIns").value);
-      if (v >= 0) report(batchEdit(g.idx, "ins", v / 1000), "沒有保溫或不能調整");
-    });
+    if ($("gFrom")) {
+      $("gFrom").addEventListener("change", function () {   // 只換篩選條件，不套用
+        g.from = this.value === "" ? null : parseFloat(this.value);
+        $("gNpsBox").innerHTML = npsTarget();
+      });
+      $("gNpsBox").addEventListener("change", function () {
+        var to = parseFloat($("gNps").value);
+        if (to > 0) report(batchEdit(g.idx, "nps", to, g.from), "不能改管徑，例如沒有中心線或沒有 NPD");
+      });
+    }
+    var insEl = $("gIns"), insTimer = 0, insLast = insEl.value;
+    function applyIns() {
+      clearTimeout(insTimer);
+      var v = parseFloat(insEl.value);
+      if (group !== g || !(v >= 0) || insEl.value === insLast) return;
+      insLast = insEl.value;
+      report(batchEdit(g.idx, "ins", v / 1000), "沒有保溫或不能調整");
+    }
+    insEl.addEventListener("input", function () { clearTimeout(insTimer); insTimer = setTimeout(applyIns, 250); });   // 整組可能有上千個物件，等輸入停下來再套用
+    insEl.addEventListener("change", applyIns);
     $("gMoveGo").addEventListener("click", function () {
       var d = ["gDx", "gDy", "gDz"].map(function (id) { return (parseFloat($(id).value) || 0) / 1000; });
       report(batchEdit(g.idx, "move", d), "不能調整的類別");
     });
-    $("gReset").addEventListener("click", function () { report(batchEdit(g.idx, "reset"), "沒有調整"); });
+    $("gReset").addEventListener("click", function () { var r = batchEdit(g.idx, "reset"); showGroup(); report(r, "沒有調整"); });
   }
   // 批次調整；回傳 { done, skip }（管徑只改原管徑＝from 的物件，其他不算略過）
   function batchEdit(idx, what, val, from) {
