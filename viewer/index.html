@@ -5743,7 +5743,7 @@
           g(10, X(e.x), 20, Y(e.y), 30, 0, 11, n(e.a * sc * u[0]), 21, n(e.a * sc * u[1]), 31, 0, 40, String(Math.round(e.b / e.a * 1e8) / 1e8), 41, s0.toFixed(8), 42, (s0 + e.t1 - e.t0).toFixed(8));
         }
       } else if (e.k === "T") {
-        var w = textW(e.s, e.size);
+        var w = textW(e.s, e.size) * 1.4;                            // AutoCAD 的字高是大寫字母高，同樣字高比網頁寬約 1.4 倍
         ent("TEXT", own, lay, "AcDbText"); g(10, X(e.x), 20, Y(e.y), 30, 0, 40, n(e.size * sc), 1, dxfStr(e.s.replace(/\u3000/g, "  ")), 50, e.rot ? 90 : 0, 41, n(e.fit && w > e.fit ? e.fit / w : 1), 7, "SUPPORT");
         if (e.mid) g(72, 1, 11, X(e.x), 21, Y(e.y), 31, 0);
         g(100, "AcDbText");
@@ -5810,7 +5810,7 @@
     W.flush();
     var D = new DxfWriter(); W.parts.unshift("");
     [0, "SECTION", 2, "HEADER", 9, "$ACADVER", 1, "AC1015", 9, "$DWGCODEPAGE", 3, "ANSI_1252", 9, "$INSBASE", 10, 0, 20, 0, 30, 0, 9, "$EXTMIN", 10, 0, 20, 0, 30, 0, 9, "$EXTMAX", 10, n(S.w * sc), 20, n(S.h * sc), 30, 0,
-      9, "$CLAYER", 8, "0", 9, "$CELTYPE", 6, "BYLAYER", 9, "$TILEMODE", 70, 1, 9, "$LTSCALE", 40, n(sc), 9, "$TEXTSTYLE", 7, "SUPPORT", 9, "$DIMSCALE", 40, n(sc), 9, "$DIMSTYLE", 2, "SUPPORT", 9, "$MEASUREMENT", 70, 1, 9, "$INSUNITS", 70, 4, 9, "$LWDISPLAY", 290, 1, 9, "$HANDSEED", 5, H(), 0, "ENDSEC"]
+      9, "$CLAYER", 8, "0", 9, "$CELTYPE", 6, "BYLAYER", 9, "$TILEMODE", 70, 1, 9, "$LTSCALE", 40, n(sc), 9, "$TEXTSTYLE", 7, "SUPPORT", 9, "$DIMSCALE", 40, n(sc), 9, "$DIMSTYLE", 2, "SUPPORT", 9, "$MEASUREMENT", 70, 1, 9, "$INSUNITS", 70, 4, 9, "$LWDISPLAY", 290, 0, 9, "$HANDSEED", 5, H(), 0, "ENDSEC"]
       .forEach(function (x, i, a) { if (i % 2 === 0) D.g(x, a[i + 1]); });
     D.flush();
     return D.parts.concat(W.parts);
