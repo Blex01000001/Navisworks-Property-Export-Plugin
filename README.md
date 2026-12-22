@@ -66,7 +66,7 @@ Edits only change what you see in the viewer (and what you export from it); the 
 - **3D DXF** (R12, mm or m): real or fitted geometry *including your edits*, as polyface meshes; layers by category, source file or pipeline, with insulation on separate `-INSUL` layers; one block per object with all properties as hidden attributes. Open it in AutoCAD and save as DWG.
 - **3D solids in AutoCAD**: load `tools/nw-mesh2solid.lsp` and run `NWSOLID` to convert each block's meshes to 3D solids (full AutoCAD 2015+).
 - **2D DXF**: plan view, four elevations or the current view, drawn as pipe double lines plus centerlines (`CENTER` linetype), no insulation.
-- **Pipe support sheet** (prototype): pick any part of a support to lay out the whole assembly on an A3 sheet with border and title block: plan, front and right views (third angle) plus a 45° isometric, with hidden lines dashed and main dimensions measured from the mesh; print or save as PDF.
+- **Pipe support sheet** (prototype): pick any part of a support to lay out the whole assembly on an A3 sheet with border and title block: plan, front and right views (third angle) plus a 45° isometric, with hidden lines dashed and main dimensions measured from the mesh; print, save as PDF, or download a DXF (1:1, true circles/ellipses and editable dimensions).
 - **Reconstruction parameters** (`reconstruction.json`): per-object kind, size, length, section, position and fitted cylinder/box parameters in meters, ready for a parametric model.
 
 Direct DWG output is not provided because writing DWG requires a paid library (ODA Drawings SDK or Autodesk RealDWG); DXF opens in AutoCAD and can be saved as DWG with the same result.
