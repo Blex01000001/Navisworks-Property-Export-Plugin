@@ -27,7 +27,7 @@ Options:
 
 - Scope: current selection, or any selection set / search set in the document; only the scope itself or all descendants.
 - Filters: only nodes that carry SP3D properties; skip material, geometry-flag and TimeLiner categories.
-- Also export selection-set and search-set members, so the viewer can filter and batch-edit by set.
+- Also export selection-set and search-set members (the set list is currently hidden in the viewer).
 - Safety: confirmation above 5,000 objects, cancel at any time, no partial files left behind, overwrite confirmation.
 
 Typical use: find out which properties a Smart 3D model really contains, and feed the data to the viewer or to other tools.
@@ -41,7 +41,7 @@ Open `viewer/index.html` in Chrome or Edge (WebGL2, no install, no internet), th
 - Real meshes when exported; otherwise shapes are fitted from bounding boxes and SP3D properties: straight and sloped pipes, elbows, tees, reducers, flanges, valves, steel sections, handrails, stairs, ladders, pipe supports and simple equipment.
 - Semi-transparent insulation: the viewer detects which triangles are the insulation shell (by distance from the pipe centerline, connected parts and other methods), keeps the pipe, valve body and flanges solid, and lets you set insulation opacity.
 - Color by category (pipe, fitting, valve, control valve, safety valve, instrument, equipment, structure, support…) with per-category on/off, or switch to the original Navisworks colors.
-- Model tree like Navisworks (file › area › pipeline › component), source-file filter, Navisworks selection and search sets, full-text search over names and property values.
+- Model tree like Navisworks (file › area › pipeline › component), source-file filter, full-text search over names and property values.
 - Wireframe, circle-segment quality, near/far clipping planes, and a choice of orbit pivot.
 
 **Navigation and inspection**
@@ -58,7 +58,7 @@ Edits only change what you see in the viewer (and what you export from it); the 
 - **Valves** (including control and safety valves): change face-to-face length, pipe size and position. Only the body stretches; stem, handwheel and actuator stay rigid. Socket-weld valves keep their socket length. Meshes are split into parts that can be resized and moved one by one.
 - **Pipes and fittings** (straight pipe, elbows, flanges, blind flanges, tees): change pipe size (standard 0.25"–62" list), branch size of reducing tees, position, 90° elbow 1.5D/2.0D radius and center-to-end, flange length, blind flange thickness, tee face-to-face and branch length. The cross-section stays round and the insulation thickness stays the same.
 - **Insulation thickness** for pipes, fittings, valves, reducers, caps, olets, instruments and more; 0 removes the insulation.
-- **Batch edit** a whole group (set, tree node, search result or box selection), for example change every 2" pipe to 3", or set one insulation thickness for a pipeline.
+- **Batch edit** a whole group (tree node, search result or box selection), for example change every 2" pipe to 3", or set one insulation thickness for a pipeline.
 
 ### 4. Export for CAD and other tools
 

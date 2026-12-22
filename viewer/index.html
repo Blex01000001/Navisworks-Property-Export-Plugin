@@ -160,9 +160,11 @@
   <h2>來源檔</h2>
   <div class="tree" id="models"><div class="tf">尚未載入。</div></div>
   </details>
-  <details class="sec" id="secSets" open><summary><h2>集合</h2><span class="help" tabindex="0">?<span class="tip">Navisworks 的選集與搜尋集（外掛勾選「同時匯出選集與搜尋集的成員」才有）。<br>・點名稱：選取整組，右側可只顯示、隱藏、<b>批次調整管徑、保溫厚度、位移</b>，並統計。<br>・搜尋：名稱、路徑或任何屬性值包含輸入的文字（空白分隔＝全部都要符合），結果可「存成集合」（只存在這個分頁）。</span></span></summary>
+  <details class="sec" id="secSets" open><summary><h2>搜尋</h2><span class="help" tabindex="0">?<span class="tip">找出名稱、路徑或任何屬性值包含輸入文字的物件（空白分隔＝全部都要符合）。結果選取成一組，右側可只顯示、隱藏、<b>批次調整管徑、保溫厚度、位移</b>，並統計。</span></span></summary>
   <div class="srch"><input id="q" type="search" placeholder="搜尋名稱或屬性值…" disabled><button id="qGo" disabled>搜尋</button></div>
-  <div class="tree" id="sets"><div class="tf">尚未載入。</div></div>
+  <!-- 集合清單暫不顯示：拿掉 hidden 即恢復（群組面板的「存成集合」跟著出現） -->
+  <div id="setsBox" hidden><h2>集合</h2>
+  <div class="tree" id="sets"><div class="tf">尚未載入。</div></div></div>
   </details>
   <details class="sec" id="secShow"><summary><h2>顯示</h2></summary>
   <div id="kinds"></div>
@@ -1647,7 +1649,7 @@
     h += "<table><tr><td>物件數</td><td>" + st.total + (st.visible !== st.total ? "（顯示中 " + st.visible + "）" : "") + (g.unmatched ? "；另有 " + g.unmatched + " 個成員不在這次匯出內" : "") + "</td></tr></table>";
     h += "<div class='btns'><button id='gIso' title='隱藏其他所有物件'>只顯示這組</button><button id='gHide'>隱藏這組</button><button id='gFit' title='把這組物件縮放到畫面中'>聚焦</button>" +
       (isolate || Object.keys(manHid).length ? "<button id='gAll'>全部顯示</button>" : "") +
-      ((g.src === "搜尋結果" || g.src === "框選") && g.idx.length ? "<button id='gSave' title='加到左側集合清單（只存在這個分頁）'>存成集合</button>" : "") + "</div>";
+      (!document.getElementById("setsBox").hidden && (g.src === "搜尋結果" || g.src === "框選") && g.idx.length ? "<button id='gSave' title='加到左側集合清單（只存在這個分頁）'>存成集合</button>" : "") + "</div>";
     // 批次調整：管徑（可只改某個原管徑）、保溫厚度、整體移動；只套用到可調整的物件（直管、彎頭、法蘭、三通、閥門、有保溫的管件）
     var npsSet = {};
     g.idx.forEach(function (i) { var o = scene.items[i], n = parseNpd(o.sp.NPD); if (n && n.mainIn > 0 && (isValveKind(o.kind) || pipeEditable(o))) npsSet[n.mainIn] = 1; });
