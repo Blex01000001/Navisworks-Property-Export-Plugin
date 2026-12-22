@@ -4632,7 +4632,7 @@
     var s = [];
     if (e.nps !== e.nps0 && e.nps != null) s.push("NPS " + e.nps0 + "->" + e.nps);
     if (e.pipe && e.nb !== e.nb0 && e.nb != null) s.push("branch NPS " + e.nb0 + "->" + e.nb);
-    if (!e.pipe && e.sF !== 1) s.push("FtF x" + (Math.round(e.sF * 1000) / 1000));
+    if (!e.pipe && !e.gen && e.sF !== 1) s.push("FtF x" + (Math.round(e.sF * 1000) / 1000));
     if (e.d[0] || e.d[1] || e.d[2]) s.push("move(mm) " + e.d.map(function (x) { return Math.round(x * 1000); }).join(","));
     var np = 0; for (var k in e.parts) if (!partIsId(e.parts[k])) np++;
     if (np) s.push(np + " part(s) edited");
