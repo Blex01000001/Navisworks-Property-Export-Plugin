@@ -67,6 +67,7 @@ Edits only change what you see in the viewer (and what you export from it); the 
 - **3D solids in AutoCAD**: load `tools/nw-mesh2solid.lsp` and run `NWSOLID` to convert each block's meshes to 3D solids (full AutoCAD 2015+).
 - **2D DXF**: plan view, four elevations or the current view, drawn as pipe double lines plus centerlines (`CENTER` linetype), no insulation.
 - **Pipe support sheet** (prototype): pick any part of a support to lay out the whole assembly on an A3 sheet with border and title block: plan, front and right views (third angle) plus a 45° isometric, with hidden lines dashed and main dimensions measured from the mesh; print, save as PDF, or download a DXF (1:1, true circles/ellipses and editable dimensions).
+- **Tank drawing** (first version): select a vertical tank to get an A3 nozzle orientation and platform sheet: plan, front and right views, nozzle azimuths and elevations, platform angle ranges, and nozzle/platform tables; print, save as PDF or download as DXF.
 - **Reconstruction parameters** (`reconstruction.json`): per-object kind, size, length, section, position and fitted cylinder/box parameters in meters, ready for a parametric model.
 
 Direct DWG output is not provided because writing DWG requires a paid library (ODA Drawings SDK or Autodesk RealDWG); DXF opens in AutoCAD and can be saved as DWG with the same result.
