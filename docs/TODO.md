@@ -4,13 +4,13 @@
 
 ## 目前狀態
 - 外掛（屬性＋選用網格匯出，formatVersion 2：顏色、模型樹、來源檔、選集）與離線檢視器 `viewer/index.html` 都已合併到 `main`；開著的 PR 用 `gh` 查。
-- 檢視器功能：網格／擬合形狀顯示、保溫半透明、閥門與管件調整（管徑、Face to Face、保溫厚度）、選集樹（左側整欄）／群組批次調整（搜尋 `#secSets` 與集合清單 `#setsBox` 依使用者要求先隱藏，拿掉 `hidden` 即恢復）、框選、量距、上方分頁工具列（檔案／常用／顯示，分組可依使用者回饋再調整；左右面板在「常用」切換顯示）、亮／暗主題、匯出 DXF（3D 網格；2D 上視／立面雙線＋中心線）、支撐圖初版（A3 三視圖＋45° 立體圖＋主要尺寸，可列印、下載 DXF）、儲槽圖初版（Nozzle Orientation 與平台三視圖＋Nozzle 表，只用模擬資料測過，見待辦 15）。
+- 檢視器功能：網格／擬合形狀顯示、保溫半透明、閥門與管件調整（管徑、Face to Face、保溫厚度）、選集樹（左側整欄）／群組批次調整（搜尋 `#secSets` 與集合清單 `#setsBox` 依使用者要求先隱藏，拿掉 `hidden` 即恢復）、框選、量距、上方分頁工具列（檔案／常用／顯示，分組可依使用者回饋再調整；左右面板在「常用」切換顯示）、亮／暗主題、匯出 DXF（3D 網格；2D 上視／立面雙線＋中心線）、支撐圖初版（A3 三視圖＋45° 立體圖＋主要尺寸，可列印、下載 DXF）、儲槽圖初版（Nozzle Orientation 與平台三視圖＋Nozzle 表，以真實容器 D-102 與模擬儲槽測過，見待辦 15）。
 - 外掛支援 Manage／Simulate 2021、2022、2023（每版一份 DLL）；2021、2022 只試過編譯，還沒實機執行。
 - 說明文件：`README.md`／`README.zh-TW.md`（英中一致的功能概覽，英文為 GitHub 首頁）、`docs/manual.zh-TW.md`（繁中完整手冊）。
 - formatVersion 2 外掛、網格匯出加速、DXF＋`NWSOLID` 都還沒在實機驗證；下一步是取得使用者實機回報（待辦 1～5），再依結果修正。
 
 ## 待辦
-1. 【使用者】實機匯出 formatVersion 2：確認 `ModelItem.HasModel/Model`、`Model.SourceFileName/Units`、`SelectionSets.RootItem`、`Search.FindAll(doc,false)`、`ModelGeometry.ActiveColor/OriginalColor` 正常、樹沒有重複中間層、大模型搜尋集耗時；把新的 `*.properties.json`／`*.meshes.*` 上傳，供容器內用真實 v2 資料測檢視器（2026-12-22 的 CPC3LNG_REGAS_20251205 只有 properties 與 bin，保溫殼辨識正常；還缺 `*.meshes.json` 才能驗證顏色分段）。
+1. 【使用者】實機匯出 formatVersion 2：確認 `ModelItem.HasModel/Model`、`Model.SourceFileName/Units`、`SelectionSets.RootItem`、`Search.FindAll(doc,false)`、`ModelGeometry.ActiveColor/OriginalColor` 正常、樹沒有重複中間層、大模型搜尋集耗時（容器 D-102 的真實 v2 匯出已確認樹、來源檔、顏色分段正常；選集與大模型還沒試）。
 2. 【使用者】網格匯出耗時：同一批物件用改版前後的外掛各匯出一次，回報結果對話框的「其中網格 N 秒」與 meshes.bin 大小。
 3. 【使用者】在公司電腦確認：Navisworks 程序名稱是否為 `Roamer.exe`（`update.bat`）、`build.bat install` 的 bundle 能被 Manage 2023 載入、Add-ins 頁籤按鈕位置、外掛 ID `NPEX`（`src/ExportPlugin.cs`）不與其他外掛衝突。
 4. 【使用者】多版本外掛：把 2021、2022 的三個 API DLL 放進 `api\2021`、`api\2022`，執行 `build.bat package`，確認 `dist` 產生 ZIP，再到裝 2021、2022、2023 的電腦各試裝一次（按鈕出現、能匯出屬性與網格）。
@@ -24,7 +24,7 @@
 12. 【先討論】2D DXF 下一步：隱藏線消除（依視線深度把被前方管段遮住的線切斷或改 HIDDEN 線型，`exportDxf2d`／`drawTube`）、三通主管雙線在支管開口斷開、Sweepolet 依 Location＋支管方向補中心線、是否加閥門符號；用 LNG-12514 以 ezdxf 讀回並出圖檢查。
 13. 【先討論】改 Face to Face 時讓相鄰管件跟著延伸／縮短：需決定連接關係怎麼找、是否連鎖影響整條管線。
 14. 【先討論】支撐圖下一步（`buildSheet`）：材料表（SP3D 的 `BOM description` 只有型鋼有規格＋切割長度，管夾、板件是空白，材質要另有來源，使用者還沒決定）、手動增減尺寸、圖框改成公司格式（需使用者提供範本）；先等使用者看過再定順序。
-15. 【使用者】提供真實儲槽匯出（槽體＋Nozzle＋平台、爬梯、欄杆，勾選網格，三個檔都要），確認儲槽圖 `buildTank`：Nozzle 是否為獨立的 Port 物件、編號／管徑／磅級／用途的屬性名稱（`tankNozzles` 目前用猜的樣式比對）、平台的名稱或類別（`tankPlatforms`）、0° 是否就是廠區北；之後再決定要不要每層平台分開畫、支援臥式容器、套公司圖框。
+15. 【先討論】儲槽圖下一步（`buildTank`）：請使用者對照 D-102 的圖確認方位角（0°＝模型 +Y 是否為廠區北）、標高、平台角度，並在 AutoCAD 開 DXF；再決定要不要每層平台分開畫、支援臥式容器、套公司圖框。大型平底儲槽（LNG 槽）還沒有真實資料可測。
 
 ## 已知問題／限制
 - 屬性中沒有旋轉或端點資訊，彎頭／三通／閥門方向由相鄰物件推算，推不出時畫外框方塊。
@@ -36,7 +36,7 @@
 - 外掛：進度視窗用 `DoEvents`，主視窗會短暫無回應；展開子物件階段沒有進度與取消；摘要「出現次數」會重複計同物件內的同名屬性。
 - 2D DXF：不消除隱藏線；三通主管雙線穿過支管開口；閥門只畫本體雙線；斜向端面畫整個橢圓；推不出中心線的管件（Sweepolet、少數彎頭）略過。
 - 支撐圖：斜切圓柱的交線等認不出的曲線維持小直線段；`Support Dry Weight` 為 0 時重量留白；上限 60000 個三角形。
-- 儲槽圖：只支援直立圓筒；帶彎管的 Nozzle 只取外框中心；補強板、支腳等以有無法蘭過濾，可能誤判；A3 放不下的 Nozzle 列會省略並註明數量。
+- 儲槽圖：只支援直立圓筒；補強板、支腳等以有無法蘭過濾，可能誤判；A3 放不下的 Nozzle 列會省略並註明數量。
 - DXF：R12 只有 AutoCAD 色號；不封閉網格（多數保溫殼）轉不成實體；每個 Polyface 上限 32767 頂點，超過會切塊；相同形狀不共用圖塊。不直接寫 DWG（需 ODA SDK／RealDWG 付費原生函式庫）。
 - S3D 端無法溝通，不期待額外屬性；`instanceGuid` 全為零，識別用 `SP3d Moniker`／`Object OID`。
 
