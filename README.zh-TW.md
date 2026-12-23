@@ -67,7 +67,7 @@ Navisworks Manage／Simulate 2021～2023 外掛，加上一個單檔、離線的
 - **在 AutoCAD 轉成 3D 實體**：載入 `tools/nw-mesh2solid.lsp` 並執行 `NWSOLID`，把每個圖塊的網格轉成 3D 實體（需完整版 AutoCAD 2015 以上）。
 - **2D DXF**：上視圖、四向立面或目前視角，只畫管線雙線與中心線（`CENTER` 線型），不畫保溫。
 - **管線支撐圖**（初版）：點選支撐的任一零件，把整組支撐排在有圖框與標題欄的 A3 圖紙上：俯視、前視、右側視（第三角法）加 45° 立體圖，隱藏線畫虛線，並標出由網格量得的主要尺寸；可列印、存成 PDF，或下載 DXF（1:1，真正的圓／橢圓與可編輯的尺寸）。
-- **儲槽圖**（初版）：點選直立儲槽，產生 A3 的 Nozzle Orientation 與平台圖：俯視、前視、右側視，標出 Nozzle 方位角與標高、平台角度範圍，並列出 Nozzle 表與平台表；可列印、存成 PDF 或下載 DXF。
+- **Nozzle & Platform**（Info 頁）：把直立儲槽畫成一張 A3 或 A1 的 Nozzle Orientation 與平台圖。俯視圖依高程切成上下層，立面方向自選，標出方位角、標高、平台角度，並附 Nozzle、平台、爬梯表；分界以半透明 BOX 顯示在模型上，圖紙即時預覽，可列印、存成 PDF 或下載 DXF。
 - **重建參數**（`reconstruction.json`）：每個物件的種類、管徑、長度、斷面、位置，以及擬合的圓柱／方塊參數，單位為公尺，可供參數化建模使用。
 
 不直接輸出 DWG，因為寫 DWG 需要付費函式庫（ODA Drawings SDK 或 Autodesk RealDWG）；DXF 在 AutoCAD 開啟後另存 DWG，結果相同。
