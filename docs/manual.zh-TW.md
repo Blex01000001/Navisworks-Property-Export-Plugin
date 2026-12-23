@@ -2,7 +2,7 @@
 
 功能概覽見 [README.zh-TW.md](../README.zh-TW.md)（[English](../README.md)）。本手冊包含編譯、安裝、使用、輸出格式、疑難排解與檢視器每個選項的細節。
 
-把 Navisworks Manage 2023 中**選取物件**的所有屬性匯出成 `properties.json`（完整資料）與
+把 Navisworks Manage／Simulate（2021～2023）中**選取物件**的所有屬性匯出成 `properties.json`（完整資料）與
 `summary.csv`（屬性結構摘要）。用途是探索 Intergraph Smart 3D 發佈的模型裡實際有哪些屬性。
 
 - 只讀取，不修改模型。
@@ -15,20 +15,22 @@
 
 ## 1. 編譯
 
-1. 用記事本開啟 `build.bat`，確認開頭兩個變數：
-   - `NAVIS_DIR`：Navisworks 安裝資料夾（內含 `Autodesk.Navisworks.Api.dll`），預設 `C:\Program Files\Autodesk\Navisworks Manage 2023`
-   - `CSC`：`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`
+1. `build.bat` 會替 2021、2022、2023 各編一份 DLL，每版依序從下列位置找該版的 API DLL，找不到就跳過該版：
+   - `api\2021\`、`api\2022\`、`api\2023\`（專案資料夾內，自行建立；不會進 Git）：從別台電腦的 Navisworks 安裝資料夾複製 `Autodesk.Navisworks.Api.dll`、`Autodesk.Navisworks.ComApi.dll`、`Autodesk.Navisworks.Interop.ComApi.dll` 三個檔案
+   - `C:\Program Files\Autodesk\Navisworks Manage <年份>`，再來是 `Navisworks Simulate <年份>`
+
+   安裝在其他位置時，改 `build.bat` 開頭的 `NAVIS_ROOT`；`CSC` 是編譯器路徑 `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`。
 2. 在專案資料夾執行（CMD）：
    ```
    build.bat
    ```
-3. 成功後產出 `bin\NavisPropertyExport.dll`。
+3. 成功後產出 `bin\v18`、`bin\v19`、`bin\v20`（2021、2022、2023）底下的 `NavisPropertyExport.dll`。
 
 ## 2. 安裝
 
 **優先：使用者層級 bundle（不需系統管理員權限）**
 
-Navisworks 2023 不會掃描 `%APPDATA%\Autodesk Navisworks Manage 2023\Plugins`，要用 ApplicationPlugins bundle。
+Navisworks 不會掃描 `%APPDATA%\Autodesk Navisworks Manage 2023\Plugins`，要用 ApplicationPlugins bundle。
 編譯並安裝（先關閉 Navisworks）：
 ```
 build.bat install
@@ -36,11 +38,17 @@ build.bat install
 會建立：
 ```
 %APPDATA%\Autodesk\ApplicationPlugins\NavisPropertyExport.bundle\PackageContents.xml
-%APPDATA%\Autodesk\ApplicationPlugins\NavisPropertyExport.bundle\Contents\v20\NavisPropertyExport.dll
+%APPDATA%\Autodesk\ApplicationPlugins\NavisPropertyExport.bundle\Contents\v20\NavisPropertyExport.dll   （2021＝v18、2022＝v19）
 ```
-`PackageContents.xml` 來自 `bundle\PackageContents.xml`；`Nw20` 代表 Navisworks 2023。
+`PackageContents.xml` 來自 `bundle\PackageContents.xml`。
 
-**支援版本**：目前只建置、安裝給 Navisworks **Manage 2023**（`SeriesMin/SeriesMax = Nw20`，`Contents\v20`；`Platform="NAVMAN|NAVSIM"`，所以 Simulate 2023 也會載入；Freedom 不支援外掛）。Navisworks 的 .NET API 只在同一個主版本內相容，要給其他版本用需用該版的 DLL 重新編譯：改 `build.bat` 的 `NAVIS_DIR`，並把 `PackageContents.xml` 的 `Nw20`／`v20` 改成對應代號（2024＝Nw21／v21、2025＝Nw22／v22、2026＝Nw23／v23；2024 起為 .NET Framework 4.8）。程式只用 C# 5 與 2018 年以後都有的 API（屬性、外框、COM `GenerateSimplePrimitives`），預期不需改程式碼，但除了 2023 都還沒實測。
+**支援版本**：Navisworks Manage／Simulate 2021（`Nw18`／`v18`）、2022（`Nw19`／`v19`）、2023（`Nw20`／`v20`）；Freedom 不支援外掛。.NET API 只在同一個主版本內相容，所以每版各有一份 DLL，放在同一個 bundle，Navisworks 只載入自己那一份。2021、2022 只確認能編譯，尚未實機驗證。要再加版本：在 `build.bat` 加一行 `call :build` 與 `:filldll` 的對應，並在 `PackageContents.xml` 加一段 `Components`（2024＝Nw21／v21、2025＝Nw22／v22、2026＝Nw23／v23）。
+
+**給沒有 Git 的同事**：執行
+```
+build.bat package
+```
+會產生 `dist\NavisPropertyExport.zip`（外掛 bundle、檢視器、安裝說明 `INSTALL.txt`）。同事不需要 Git 或編譯，照 `INSTALL.txt` 把 `NavisPropertyExport.bundle` 放進 `%APPDATA%\Autodesk\ApplicationPlugins` 即可。打包前確認畫面沒有出現 `[WARN] This package does NOT work in Navisworks: …`，出現代表缺那幾版的 API DLL。
 
 **備選：系統層級（需系統管理員權限）**
 ```
@@ -121,8 +129,8 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 | 說找不到 `Autodesk.Navisworks.Api.dll` | 修改 `NAVIS_DIR`，指到實際安裝資料夾。 |
 | 編譯錯誤 `CS1061 … does not contain a definition for …`（API 成員名稱不符） | 執行 `powershell -ExecutionPolicy Bypass -File tools\dump-api.ps1`，把產生的 `tools\api-members.txt` 提供給開發者核對。原始碼中標示「【不確定】」的地方最可能出問題，例如 `BoundingBox()` 是方法或屬性、`VariantDataType` 成員名稱。 |
 | 編譯錯誤 `CS1056` 或中文亂碼 | 原始檔須為 UTF-8，`build.bat` 已加 `/codepage:65001`；不要用其他編碼另存。 |
-| 外掛沒出現 | 1) 是否用 `build.bat install` 安裝成 bundle（不要放 `%APPDATA%\Autodesk Navisworks Manage 2023\Plugins`，那個路徑不會被載入）；2) `PackageContents.xml` 的 `Nw20` 是否對應你的版本；3) 是否重啟過；4) DLL 是否被封鎖；5) 到 Navisworks 的 Options → Developer／Plugins 相關設定查看載入狀態（【不確定】位置依版本而異）。 |
-| 載入時出現版本／BadImageFormat 錯誤 | Navisworks 為 64 位元，本專案以 `/platform:x64` 編譯；確認用的是 Navisworks 2023 的 DLL，且機器安裝 .NET Framework 4.8。 |
+| 外掛沒出現 | 1) 是否用 `build.bat install` 安裝成 bundle（不要放 `%APPDATA%\Autodesk Navisworks Manage 2023\Plugins`，那個路徑不會被載入）；2) bundle 的 `Contents` 裡有沒有你那一版的資料夾（2021＝v18、2022＝v19、2023＝v20）；3) 是否重啟過；4) DLL 是否被封鎖；5) 到 Navisworks 的 Options → Developer／Plugins 相關設定查看載入狀態（【不確定】位置依版本而異）。 |
+| 載入時出現版本／BadImageFormat 錯誤 | Navisworks 為 64 位元，本專案以 `/platform:x64` 編譯；確認 `api\<年份>` 裡放的是該年份的 DLL，且機器安裝 .NET Framework 4.8。 |
 | 更新 DLL 時複製失敗 | Navisworks 執行中會鎖住 DLL，先關閉。 |
 | 「Add-ins」頁籤沒有按鈕但外掛已載入 | 按鈕可能在 External Tools 下拉選單內。 |
 | 同時選父子節點並勾「含子物件」時筆數偏多 | 去重依賴 `ModelItem` 的相等比較（【不確定】），見 `docs/TODO.md`。 |
@@ -192,7 +200,7 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
 
 目前匯出只有外框與屬性，沒有幾何，所以檢視器只能猜形狀。`meshtest/` 是**獨立的最小測試版**（另一個 DLL、另一個 bundle，不影響「匯出屬性」），用來確認這台機器能不能透過 COM API 取得三角網格。
 
-1. 編譯並安裝（需要 Navisworks 資料夾內有 `Autodesk.Navisworks.ComApi.dll` 與 `Autodesk.Navisworks.Interop.ComApi.dll`；路徑變數與 `build.bat` 相同）：
+1. 編譯並安裝（需要 Navisworks 資料夾內有 `Autodesk.Navisworks.ComApi.dll` 與 `Autodesk.Navisworks.Interop.ComApi.dll`；路徑在 `build-meshtest.bat` 開頭的 `NAVIS_DIR`，預設 Manage 2023）：
    ```
    meshtest\build-meshtest.bat install
    ```

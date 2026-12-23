@@ -2,7 +2,7 @@
 
 [English](README.md) | **繁體中文**
 
-Navisworks Manage 2023 外掛，加上一個單檔、離線的網頁檢視器，專為 Intergraph Smart 3D（SP3D）發佈的廠房模型（例如 LNG 廠）設計。
+Navisworks Manage／Simulate 2021～2023 外掛，加上一個單檔、離線的網頁檢視器，專為 Intergraph Smart 3D（SP3D）發佈的廠房模型（例如 LNG 廠）設計。
 
 - **匯出**：從 Navisworks 匯出選取物件的所有屬性（可選擇一併匯出真實三角網格、顏色、模型樹與選集）。
 - **檢視與調整**：在任何新版瀏覽器開啟 `viewer/index.html`，重建 3D 模型、查看屬性、調整管線、閥門與保溫，並匯出 AutoCAD 可用的 DXF。
@@ -72,7 +72,7 @@ Navisworks Manage 2023 外掛，加上一個單檔、離線的網頁檢視器，
 
 ## 快速開始
 
-1. **編譯並安裝**（Windows，先關閉 Navisworks）：必要時修改 `build.bat` 的 `NAVIS_DIR`，然後執行
+1. **編譯並安裝**（Windows，先關閉 Navisworks）：必要時修改 `build.bat` 的 `NAVIS_ROOT`，然後執行
    ```
    build.bat install
    ```
@@ -81,13 +81,13 @@ Navisworks Manage 2023 外掛，加上一個單檔、離線的網頁檢視器，
 3. **檢視**：開啟 `viewer/index.html`，匯入匯出的檔案或資料夾。
 4. **之後更新**：雙擊 `update.bat`（從 GitHub 更新 `main`；只有原始碼有變動且 Navisworks 沒在執行時才重新安裝外掛；最後開啟檢視器）。
 
-支援版本：Navisworks Manage／Simulate 2023。其他版本需要用該版的 API DLL 重新編譯（見 [docs/manual.zh-TW.md](docs/manual.zh-TW.md#2-安裝) 第 2 節）。
+支援版本：Navisworks Manage／Simulate 2021、2022、2023。每個版本需要各自的 DLL，`build.bat` 會替每個找得到 API DLL 的版本各編一份。要給沒有 Git 的人使用，執行 `build.bat package`，把 `dist\NavisPropertyExport.zip` 給對方（見 [docs/manual.zh-TW.md](docs/manual.zh-TW.md#2-安裝) 第 2 節）。
 
 ## 疑難排解
 
 完整表格見 [docs/manual.zh-TW.md 第 5 節](docs/manual.zh-TW.md#5-常見錯誤與排除)。最常見的情況：
 
-- 找不到 `csc.exe` 或 `Autodesk.Navisworks.Api.dll`：修改 `build.bat` 開頭的 `CSC`／`NAVIS_DIR`。
+- 找不到 `csc.exe` 或 `Autodesk.Navisworks.Api.dll`：修改 `build.bat` 開頭的 `CSC`／`NAVIS_ROOT`，或把 API DLL 複製到 `api\<年份>\`。
 - 編譯錯誤 `CS1061`（API 成員名稱不符）：執行 `powershell -ExecutionPolicy Bypass -File tools\dump-api.ps1`，把 `tools\api-members.txt` 提供給開發者。
 - 按鈕沒出現：用 `build.bat install` 安裝（`%APPDATA%\Autodesk Navisworks Manage 2023\Plugins` 不會被載入），重新啟動 Navisworks，並到「增益集」頁籤或其中的 External Tools 下拉選單找。
 - 複製 DLL 失敗：先關閉 Navisworks，執行中會鎖住 DLL。
@@ -109,7 +109,7 @@ Navisworks Manage 2023 外掛，加上一個單檔、離線的網頁檢視器，
 ## 限制
 
 - 外掛與檢視器的介面是繁體中文。
-- 只針對 Navisworks Manage 2023 建置與測試；檢視器在 Chromium 測試過，部分外掛功能還在等實機驗證（見 `docs/TODO.md`）。
+- 以 Navisworks Manage 2023 開發；2021、2022 版可以編譯，但還沒在實機執行過；檢視器在 Chromium 測試過，部分外掛功能還在等實機驗證（見 `docs/TODO.md`）。
 - 沒有網格時，形狀由外框與屬性推測，旋轉或特殊的零件可能退回方塊。
 - 少數零件還辨識不出保溫（Coupling、盲法蘭、部分 1 吋彎頭與小閥門）。
 - 檢視器的調整目前不會保存到下次開啟；要保留請匯出 DXF 或重建參數。

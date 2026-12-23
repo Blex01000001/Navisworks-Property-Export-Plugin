@@ -1,6 +1,6 @@
 # 專案交接（給新的 Claude 工作階段／專案）
 
-Navisworks Manage 2023 外掛「匯出屬性」＋離線網頁檢視器。用於 Smart 3D（SP3D）LNG 廠房模型：匯出選取物件的屬性（可選三角網格），再用單檔網頁 `viewer/index.html` 重建並顯示模型。Repo：Blex01000001/Navisworks-Property-Export-Plugin。
+Navisworks Manage／Simulate 2021～2023 外掛「匯出屬性」＋離線網頁檢視器。用於 Smart 3D（SP3D）LNG 廠房模型：匯出選取物件的屬性（可選三角網格），再用單檔網頁 `viewer/index.html` 重建並顯示模型。Repo：Blex01000001/Navisworks-Property-Export-Plugin。
 
 開始工作前先讀 `docs/TODO.md` 的「目前狀態」；使用者點名待辦時再讀該項。
 
@@ -28,7 +28,7 @@ Navisworks Manage 2023 外掛「匯出屬性」＋離線網頁檢視器。用於
 
 ## Repo 結構
 - `src/*.cs`：外掛（C# 5、csc v4.0.30319、**不用 NuGet**）。`ExportPlugin.cs`（命令、選檔、覆寫確認）、`Exporter.cs`（檔名 `名稱.properties.json／.summary.csv／.meshes.json／.meshes.bin`）、`MeshExporter.cs`（COM API：`ComApiBridge.ToInwOaPath` → `Fragments()` → `GenerateSimplePrimitives`）、`Forms.cs`、`Models.cs`、`ItemCollector/ItemReader/JsonWriter/CsvWriter/SummaryBuilder.cs`。
-- `build.bat`（`build.bat install` 編譯並安裝到 bundle）、`bundle/PackageContents.xml`、`meshtest/`（COM 網格 API 小實驗）、`tools/dump-api.ps1`。
+- `build.bat`（每版各編一份 DLL：2021＝v18、2022＝v19、2023＝v20，API DLL 取自 `api\<年份>\` 或安裝資料夾；`install` 安裝到 bundle、`package` 產生給同事的 ZIP；兩者與 `PackageContents.xml` 的版本要一致）、`bundle/PackageContents.xml`、`meshtest/`（COM 網格 API 小實驗）、`tools/dump-api.ps1`。
 - `update.bat`：雙擊更新（git pull --ff-only main；原始碼變更才重裝外掛；Navisworks（`Roamer.exe`，待確認）執行中則跳過；最後開啟檢視器）。`.gitattributes` 設 `*.bat eol=crlf`。**bat 內不要在括號區塊的 echo 放未跳脫的 `)`**，用 goto 標籤。
 - `viewer/index.html`：單檔、純 WebGL2、離線。`docs/manual.zh-TW.md`：繁中完整使用手冊（改功能時一起更新）；`README.md`（英文、GitHub 首頁）與 `README.zh-TW.md`（中文）是內容一致的功能概覽（新增或移除主要功能時兩份同步）。`docs/TODO.md`：目前狀態、待辦、已知問題、想法（每次 commit 時同步更新）。
 
