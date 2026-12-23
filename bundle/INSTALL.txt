@@ -1,0 +1,13 @@
+﻿「匯出屬性」外掛安裝說明
+適用：Navisworks Manage／Simulate 2021、2022、2023（不需要 Git，不需要系統管理員權限）
+
+1. 關閉 Navisworks。
+2. 解壓縮前，在 ZIP 檔上按右鍵 → 內容 → 勾選「解除封鎖」→ 確定。沒有這個選項就跳過。
+   （漏掉這步，Windows 可能會擋住外掛。）
+3. 解壓縮 ZIP。
+4. 按 Win + R，貼上 %APPDATA%\Autodesk 後按 Enter，打開 ApplicationPlugins 資料夾（沒有就新增一個）。
+5. 把整個 NavisPropertyExport.bundle 資料夾放進去。更新時直接覆蓋。
+6. 開啟 Navisworks，在「增益集」頁籤找「匯出屬性」。
+
+檢視器：用 Chrome 或 Edge 開啟 viewer\index.html。
+移除：關閉 Navisworks 後，刪除 ApplicationPlugins 裡的 NavisPropertyExport.bundle 資料夾。

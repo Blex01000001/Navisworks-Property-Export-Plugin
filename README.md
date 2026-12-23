@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-A Navisworks Manage 2023 add-in plus a single-file offline web viewer, built for Intergraph Smart 3D (SP3D) plant models such as LNG facilities.
+A Navisworks Manage / Simulate 2021–2023 add-in plus a single-file offline web viewer, built for Intergraph Smart 3D (SP3D) plant models such as LNG facilities.
 
 - **Export** every property of the selected objects (and optionally their real triangle meshes, colors, model tree and selection sets) from Navisworks.
 - **Review and revise** the exported model in any modern browser with `viewer/index.html`: rebuild the 3D model, inspect properties, adjust pipes, valves and insulation, and export DXF for AutoCAD.
@@ -73,7 +73,7 @@ Direct DWG output is not provided because writing DWG requires a paid library (O
 
 ## Quick start
 
-1. **Build and install** (Windows, Navisworks closed): edit `NAVIS_DIR` in `build.bat` if needed, then run
+1. **Build and install** (Windows, Navisworks closed): edit `NAVIS_ROOT` in `build.bat` if needed, then run
    ```
    build.bat install
    ```
@@ -82,13 +82,13 @@ Direct DWG output is not provided because writing DWG requires a paid library (O
 3. **View**: open `viewer/index.html` and import the exported files or folder.
 4. **Update** later: double-click `update.bat` (pulls `main`, reinstalls the add-in only when the source changed and Navisworks is not running, then opens the viewer).
 
-Supported: Navisworks Manage / Simulate 2023. Other versions need a rebuild against that version's API DLL (see [docs/manual.zh-TW.md](docs/manual.zh-TW.md#2-安裝), section 2).
+Supported: Navisworks Manage / Simulate 2021, 2022 and 2023. Each release needs its own DLL, so `build.bat` builds one for every release whose API DLLs it finds. To give the add-in to people without Git, run `build.bat package` and send them `dist\NavisPropertyExport.zip` (see [docs/manual.zh-TW.md](docs/manual.zh-TW.md#2-安裝), section 2).
 
 ## Troubleshooting
 
 The full table is in [docs/manual.zh-TW.md, section 5](docs/manual.zh-TW.md#5-常見錯誤與排除). The most common cases:
 
-- `csc.exe` or `Autodesk.Navisworks.Api.dll` not found: fix `CSC` / `NAVIS_DIR` at the top of `build.bat`.
+- `csc.exe` or `Autodesk.Navisworks.Api.dll` not found: fix `CSC` / `NAVIS_ROOT` at the top of `build.bat`, or copy the API DLLs into `api\<year>\`.
 - `CS1061` (API member name mismatch): run `powershell -ExecutionPolicy Bypass -File tools\dump-api.ps1` and send `tools\api-members.txt` to the developer.
 - The button does not appear: install with `build.bat install` (the `%APPDATA%\Autodesk Navisworks Manage 2023\Plugins` folder is not scanned), restart Navisworks, and look in the Add-ins tab or its External Tools drop-down.
 - Copying the DLL fails: close Navisworks first, it locks the DLL.
@@ -110,7 +110,7 @@ The full table is in [docs/manual.zh-TW.md, section 5](docs/manual.zh-TW.md#5-�
 ## Limitations
 
 - The add-in and viewer UI are in Traditional Chinese.
-- Built and tested for Navisworks Manage 2023 only; the viewer has been tested in Chromium, and some add-in features still await on-site verification (see `docs/TODO.md`).
+- Developed against Navisworks Manage 2023; the 2021 and 2022 builds compile but have not been run there yet; the viewer has been tested in Chromium, and some add-in features still await on-site verification (see `docs/TODO.md`).
 - Without meshes, shapes are inferred from bounding boxes and properties, so rotated or unusual parts may fall back to boxes.
 - Insulation is not yet detected on a few parts (couplings, blind flanges, some 1" elbows and small valves).
 - Viewer edits are not saved between sessions yet; export DXF or reconstruction parameters to keep them.

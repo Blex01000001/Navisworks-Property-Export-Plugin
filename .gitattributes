@@ -1,1 +1,2 @@
 *.bat text eol=crlf
+bundle/INSTALL.txt text eol=crlf

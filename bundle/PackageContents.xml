@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Same schema as the working CTCI.Nv3DTextTest.bundle on the target machine.
-     Nw20 = Navisworks 2023. -->
+     One DLL per release (the .NET API only works within one release):
+     Nw18 = Navisworks 2021, Nw19 = 2022, Nw20 = 2023. -->
 <ApplicationPackage>
 
-  <Components Description="Property Export" Name="NavisPropertyExport">
+  <Components Description="Property Export 2021" Name="NavisPropertyExport">
+    <RuntimeRequirements OS="Win64" Platform="NAVMAN|NAVSIM" SeriesMin="Nw18" SeriesMax="Nw18" />
+    <ComponentEntry AppName="NavisPropertyExport" AppType="ManagedPlugin" ModuleName="./Contents/v18/NavisPropertyExport.dll" />
+  </Components>
+
+  <Components Description="Property Export 2022" Name="NavisPropertyExport">
+    <RuntimeRequirements OS="Win64" Platform="NAVMAN|NAVSIM" SeriesMin="Nw19" SeriesMax="Nw19" />
+    <ComponentEntry AppName="NavisPropertyExport" AppType="ManagedPlugin" ModuleName="./Contents/v19/NavisPropertyExport.dll" />
+  </Components>
+
+  <Components Description="Property Export 2023" Name="NavisPropertyExport">
     <RuntimeRequirements OS="Win64" Platform="NAVMAN|NAVSIM" SeriesMin="Nw20" SeriesMax="Nw20" />
     <ComponentEntry AppName="NavisPropertyExport" AppType="ManagedPlugin" ModuleName="./Contents/v20/NavisPropertyExport.dll" />
   </Components>
