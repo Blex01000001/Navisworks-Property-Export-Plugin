@@ -200,7 +200,7 @@
   #sheet[hidden] { display: none; }
   .shBar { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
   .shBar button { padding: 2px 8px; font-size: 12px; }
-  .shBar label { display: flex; align-items: center; gap: 4px; }
+  .shBar label { display: flex; align-items: center; gap: 4px; } #sheetOpt { display: flex; gap: 14px; }
   #sheetMsg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
   #sheetPaper { flex: 1; min-height: 0; padding: 12px; overflow: hidden; background: var(--line); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
   #sheetPaper svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; }
@@ -224,6 +224,8 @@
   .tkg { margin: 12px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px 8px; }
   #tankPane .tkg h2 { margin: 0 -10px 6px; padding: 5px 10px; min-height: 32px; display: flex; align-items: center; color: var(--text); font-size: 13px; background: color-mix(in srgb, var(--accent) 9%, transparent); border-bottom: 1px solid var(--line); border-radius: 7px 7px 0 0; }
   .tkd + .tkd { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; } #tkCuts .tkc + .tkc { border-top: 1px solid var(--line); }
+  #tkView { display: flex; margin: 0 0 8px; } #tkView button { flex: 1; padding: 4px 0; font-size: 13px; border-radius: 0; } #tkView button + button { border-left: 0; }
+  #tkView button:first-child { border-radius: 6px 0 0 6px; } #tkView button:last-child { border-radius: 0 6px 6px 0; } #tkView button.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
   #tkTbl { display: flex; gap: 14px; font-size: 13px; } #tkTbl [hidden] { display: none; }
   #tkLbl span { position: absolute; z-index: 3; pointer-events: none; padding: 1px 6px; border-radius: 4px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; white-space: nowrap; }
   @page { size: A3 landscape; margin: 0; }
@@ -413,7 +415,7 @@
   <div id="measLbl"></div>
   <div id="tkLbl"></div>
   <div id="sheet" role="region" aria-label="工程圖紙" hidden>
-    <div class="shBar"><b id="sheetTtl">支撐圖</b><span id="sheetMsg" role="status"></span><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label><button id="sheetMax" hidden>放大</button><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button><button id="sheetClose" title="關閉圖紙，回到 3D 畫面（Esc）">關閉</button></div>
+    <div class="shBar"><b id="sheetTtl">支撐圖</b><span id="sheetMsg" role="status"></span><span id="sheetOpt"><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button><button id="sheetClose" title="關閉圖紙，回到 3D 畫面（Esc）">關閉</button></div>
     <div id="sheetPaper"></div>
   </div>
 </main>
@@ -430,11 +432,12 @@
     <div id="tkBody">
       <section class="tkg">
       <h2>畫面</h2>
-      <div class="row"><label for="tkView">顯示</label><select id="tkView"><option value="split">模型＋圖紙並排</option><option value="sheet">只看圖紙</option><option value="model">只看模型</option></select></div>
+      <div id="tkView" role="group" aria-label="預覽畫面"><button data-view="split" title="3D 模型和圖紙並排">並排</button><button data-view="sheet" title="圖紙佔滿整個畫面（Esc 回到並排）">只看圖紙</button><button data-view="model" title="3D 模型佔滿整個畫面">只看模型</button></div>
       <div class="row"><label><input type="checkbox" id="tkBox"> 在模型上顯示分界 BOX</label></div>
       </section>
       <section class="tkg">
       <h2>圖紙</h2>
+      <div class="row" id="tkOpt"></div>
       <div class="row"><label for="tkPaper">圖幅（比例自動）</label><select id="tkPaper"><option>A3</option><option>A1</option></select></div>
       <div class="row" id="tkDatRow"><label for="tkDat">尺寸基準<span class="help" tabindex="0">?<span class="tip">臥式容器的 Nozzle、鞍座位置都由這裡量起，往北或往東為正。預設是模型 Location 所在的鞍座（通常是固定端）。</span></span></label><select id="tkDat"></select></div>
       <div class="row"><label for="tkOff">0° 偏移<span class="help" tabindex="0">?<span class="tip">圖上的 0°（北）預設是模型的 +Y。廠區北方不是 +Y 時，填它相對 +Y <b>順時針</b>轉了幾度；方位角、立面方向和圖面都會跟著轉。</span></span></label><span><input type="number" id="tkOff" step="1" min="-360" max="360"> °</span></div>
@@ -7170,7 +7173,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var t = tk.sel, ok = t && !t.err;
     document.getElementById("tkName").textContent = ok ? t.name + "　" + (t.v.side && t.v.side.length ? "臥式 " : "") + "Ø" + tkMm(2 * t.v.R) + (t.v.side || []).map(function (b) { return (b.top ? "＋上直筒 Ø" : "＋下直筒 Ø") + tkMm(2 * b.R); }).join("") + "，最低 EL " + tkMm(t.lo[2]) + "，最高 EL " + tkMm(t.hi[2]) : (t && t.err) || "請先匯入模型。";
     document.getElementById("tkBody").hidden = !ok;
-    document.getElementById("tkPaper").value = tk.set.paper; document.getElementById("tkOff").value = tk.set.off; document.getElementById("tkView").value = tk.view; document.getElementById("tkBox").checked = tk.box;
+    document.getElementById("tkPaper").value = tk.set.paper; document.getElementById("tkOff").value = tk.set.off; document.getElementById("tkBox").checked = tk.box;
     document.getElementById("tkDatRow").hidden = !(ok && t.v.ax && tk.cache.SD);
     if (!ok) return;
     if (t.v.ax && tk.cache.SD) { var D = tankDatum(t, tk.cache, tk.set.off); document.getElementById("tkDat").innerHTML = D.L.map(function (q, i) { return "<option value='" + q.id + "'" + (i === D.i ? " selected" : "") + ">" + q.name + "　" + tankStCoord(t.v, tk.set.off, q.st) + "</option>"; }).join(""); }
@@ -7210,12 +7213,13 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     else if (t.id === "tkDat") tk.sel.tank.tkDat = t.value;           // 每座槽各自記住
     else if (t.id === "tkOff") { var a = parseFloat(t.value); tk.set.off = isFinite(a) ? Math.max(-360, Math.min(360, a)) : 0; t.value = tk.set.off; tkChanged(true); return; }
     else if (t.id === "tkBox") { tk.box = t.checked; requestDraw(); return; }
-    else if (t.id === "tkView") { tkView(t.value); return; }
+    else if (t.closest("#sheetOpt")) return;                          // 尺寸、隱藏線：自己的事件已經重畫
     tkChanged();
   });
   tkPane.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
     if (b.id === "tkClose") { closeTank(); return; }
+    if (b.dataset.view) { tkView(b.dataset.view); return; }
     if (!tk.sel || tk.sel.err) return;
     var t = tk.sel, d = b.closest(".tkc"), P = tk.cache.PF ? tk.cache.PF.P : tankPlatforms(t).P, c = t.tank.tkCut;
     if (b.dataset.del !== undefined) tkList(d.dataset.k).splice(+d.dataset.i, 1);
@@ -7226,16 +7230,15 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     tkChanged(true);
   });
   function tkView(v) {
-    tk.view = v; document.getElementById("tkView").value = v;
+    tk.view = v; document.querySelectorAll("#tkView button").forEach(function (b) { var on = b.dataset.view === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     document.body.classList.toggle("tkSheet", tk.on && v === "sheet"); document.body.classList.toggle("tkModel", tk.on && v === "model");
-    var m = document.getElementById("sheetMax"); m.hidden = !tk.on; m.textContent = v === "sheet" ? "並排" : "放大"; m.title = v === "sheet" ? "3D 模型和圖紙並排" : "圖紙放大到整個畫面";
     resetSheetView(); resize();
   }
-  document.getElementById("sheetMax").addEventListener("click", function () { tkView(tk.view === "sheet" ? "split" : "sheet"); });
   function setTank(on) {
     if (tk.on === on) return;
     tk.on = on; if (on) tk.sel = null;
     document.body.classList.toggle("tankOn", on); tkPane.hidden = !on; document.getElementById("infoWrap").hidden = on;
+    var op = document.getElementById("sheetOpt"); if (on) document.getElementById("tkOpt").appendChild(op); else document.getElementById("sheetFit").before(op);   // 尺寸、隱藏線：支撐圖放在圖紙上方，這裡放進設定欄
     tkView(on && tk.view === "model" ? "split" : tk.view); if (!on) { tkLbl.innerHTML = ""; requestDraw(); }
   }
   function closeTank() { showSheet(false); syncSheet(); if (!tankBtn.disabled && tankBtn.offsetParent) tankBtn.focus(); }
