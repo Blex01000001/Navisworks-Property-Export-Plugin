@@ -5993,32 +5993,26 @@
     pen.fill([nd[0], nd[1], nd[2]]); pen.fill([nd[0], nd[2], nd[3]]);
     pen.text(x + sn * 7, y - cs * 7 + 1.2, "N", 3.5, { mid: 1, b: 1 });
   }
-  function sheetTitle(pen, o) {                                       // o：{ tb 標題欄寬, title, name, scale, info: [[欄名, 內容]…]（沒有＝精簡版，只留圖名與圖幅／單位／投影法／日期）, S 圖紙, open 上方沒有表格 } → 標題欄上緣 y
+  function sheetTitle(pen, o) {                                       // o：{ tb 標題欄寬, title, name, S 圖紙, open 上方沒有表格 } → 標題欄上緣 y
     var S = o.S || SHEET, x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - o.tb, ty = y1;
     pen.poly("bord", [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true); if (!o.open) pen.line("bord", dx, y0, dx, y1);
     var d0 = new Date(), date = d0.getFullYear() + "-" + ("0" + (d0.getMonth() + 1)).slice(-2) + "-" + ("0" + d0.getDate()).slice(-2);
-    function row(h, cells) {
-      ty -= h; pen.line("thin", dx, ty, x1, ty);
-      cells.forEach(function (c, i) {
-        var x = dx + i * o.tb / cells.length;
-        if (i) pen.line("thin", x, ty, x, ty + h);
-        pen.text(x + 1.5, ty + 3.2, c[0], 2.2, { lab: 1 }); pen.text(x + 1.5, ty + h - 1.8, c[1] || "", 3, { fit: o.tb / cells.length - 3 });
-      });
-    }
+    // 最下面一列：圖幅、單位、投影法（文字＋符號）、日期；標題欄窄的時候（支撐圖）投影法那格留寬一點
+    var W = o.tb < 100 ? [0.14, 0.14, 0.41, 0.31] : [0.25, 0.25, 0.25, 0.25], x = dx, h = 9;
+    ty -= h; pen.line("thin", dx, ty, x1, ty);
+    [["圖幅", S.name], ["單位", "mm"], ["投影法", "第三角法"], ["日期", date]].forEach(function (c, i) {
+      var w = W[i] * o.tb;
+      if (i) pen.line("thin", x, ty, x, ty + h);
+      pen.text(x + 1.5, ty + 3.2, c[0], 2.2, { lab: 1 }); pen.text(x + 1.5, ty + h - 1.8, c[1], 3, { fit: w - 3 });
+      if (i === 2) symbol(x + 18.5, ty + 4.5, 0.55);
+      x += w;
+    });
     function symbol(qx, qy, k) {                                      // 第三角法符號，k＝大小
       pen.poly("sym", [[qx + 8 * k, qy - 2.2 * k], [qx + 18 * k, qy - 4.2 * k], [qx + 18 * k, qy + 4.2 * k], [qx + 8 * k, qy + 2.2 * k]], true); pen.circle("sym", qx, qy, 4.2 * k); pen.circle("sym", qx, qy, 2.2 * k);
       pen.line("cl", qx - 6 * k, qy, qx + 6 * k, qy); pen.line("cl", qx, qy - 6 * k, qx, qy + 6 * k); pen.line("cl", qx + 6.5 * k, qy, qx + 20 * k, qy);
     }
-    if (!o.info) { row(9, [["圖幅", S.name], ["單位", "mm"], ["投影法", "第三角法"], ["日期", date]]); symbol(dx + o.tb / 2 + 18.5, ty + 4.5, 0.55); }
-    else {
-      row(9, [["核准", ""], ["版次", ""]]); row(9, [["設計", ""], ["校核", ""]]); row(9, [["圖幅", S.name], ["日期", date]]); row(9, [["比例", o.scale], ["單位", "mm"]]);
-      o.info.slice().reverse().forEach(function (r) { row(9, [r]); });
-    }
     ty -= 18; pen.line("bord", dx, ty, x1, ty); pen.text(dx + 1.5, ty + 3.2, "圖名", 2.2, { lab: 1 });
     pen.text(dx + 1.5, ty + 9, o.title, 4); pen.text(dx + 1.5, ty + 15.5, o.name, 5, { fit: o.tb - 3 });
-    if (o.info) {                                                      // 完整版：投影法自己一列
-      ty -= 14; pen.text(dx + 1.5, ty + 3.2, "投影法", 2.2, { lab: 1 }); pen.text(dx + 1.5, ty + 9, "第三角法", 3); pen.line(o.open ? "bord" : "thin", dx, ty, x1, ty); symbol(dx + 44, ty + 7, 1);
-    }
     if (o.open) pen.line("bord", dx, ty, dx, y1);                      // 右欄沒有表格：只框標題欄，上方留給視圖
     return ty;
   }
@@ -6038,9 +6032,9 @@
     var gx = (aw - DL - DR - (R.front.w + R.right.w) * u) / 3, gy = (ah - 2 * LB - 2 * DB - DT - (R.front.h + R.top.h) * u) / 3;
     var fx = x0 + gx + DL, fy = y0 + 2 * gy + LB + DB + DT + R.top.h * u, sx = fx + R.front.w * u + gx + DR;
     var pos = { top: [fx, y0 + gy], front: [fx, fy], right: [sx, fy] };
-    var ix0 = sx - gx / 2, iw = dx - ix0 - GAP / 2, ih = fy - y0 - GAP / 2 - LB - DT, si = Math.max(sc, pickScale(R.iso.w, R.iso.h, iw, ih - GAP / 2));
-    pos.iso = [ix0 + (iw - R.iso.w * 1000 / si) / 2, y0 + GAP / 2 + (ih - R.iso.h * 1000 / si) / 2];
-    var pen = sheetPen();
+    var pen = sheetPen(), tt = sheetTitle(pen, { tb: S.tb, open: true, title: "管線支撐圖", name: sel.name });
+    var ix0 = sx - gx / 2, iw = x1 - ix0 - GAP / 2, ih = Math.min(fy, tt) - y0 - GAP / 2 - LB - DT, si = Math.max(sc, pickScale(R.iso.w, R.iso.h, iw, ih - GAP / 2));
+    pos.iso = [ix0 + (iw - R.iso.w * 1000 / si) / 2, y0 + GAP / 2 + (ih - R.iso.h * 1000 / si) / 2];   // 立體圖用到右邊圖框，標題欄上方的空間也算
     for (k in R) {
       var vs = k === "iso" ? si : sc, m = 1000 / vs;
       sheetDraw(pen, R[k], pos[k], vs);
@@ -6075,9 +6069,6 @@
       if (pipe.od) { pen.circle("ph", X, Y, pipe.od / 2 * u); lead(pipe.od, 1, "管 " + pipe.nps + "\" Ø" + Math.round(pipe.od * 10000) / 10); }
     })();
     sheetNorth(pen, VW.top, x0 + 10, y0 + 12);
-    var sp = sel.sup ? sel.sup.sp : sel.items[0].sp, path = sel.items[0].src.path || [], line = sp.Pipeline || (sel.sup && path.length > 2 ? path[path.length - 3] : "") || "";
-    sheetTitle(pen, { tb: S.tb, title: "管線支撐圖", name: sel.name, scale: "1:" + sc + "（立體圖 1:" + si + "）",
-      info: [["管線號", line], ["支撐位置", String(sp["Support Location"] || "").replace(/\s+/g, " ").trim()], ["重量", sp["Support Dry Weight"] && parseKg(sp["Support Dry Weight"]) > 0 ? sp["Support Dry Weight"] : ""], ["來源檔", fileBase(scene.meta && scene.meta.sourceFile)]] });
     return { svg: sheetSvg(pen.list), list: pen.list, name: sel.name, scale: sc, isoScale: si, tris: M.T.length, curves: curves.length, views: R };
   }
   // ============================================================
