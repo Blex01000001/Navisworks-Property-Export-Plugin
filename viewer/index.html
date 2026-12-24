@@ -6956,7 +6956,9 @@
       var P = plan.filter(function (p) { return p.c.k === "plan"; }), q = plan.filter(function (p) { return p.c.k === "side"; })[0];
       if (q) P.forEach(function (p) {
         if (plan.some(function (o) { return o !== p && o.y === p.y; })) return;
-        var x = q.x + q.c.x[0] - p.c.x[0]; if (x > x0 + 2 && x + p.c.z.w < (tables || p.ty > tt - 8 ? dx : x1) - 2) p.x = x;
+        var x = q.x + q.c.x[0] - p.c.x[0], z = p.c.z;
+        if (plan.some(function (o) { var w = o.c.z; return o !== p && x < o.x + w.w + 2 && x + z.w + 2 > o.x && p.y - z.up < o.ty + 7 && p.ty + 7 > o.y - w.up; })) return;   // 立面圖排在旁邊時，移過去會疊在一起
+        if (x > x0 + 2 && x + p.c.z.w < (tables || p.ty > tt - 8 ? dx : x1) - 2) p.x = x;
       });
     })();
     var pen = sheetPen();
@@ -7116,7 +7118,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     else pen.text(x0 + 2, y1 - 2, note[0], 2.2, { lab: 1 });
     S1 = { name: S.name, w: S1.w, h: S1.h, f: f };
     var list = sheetZoom(pen.list, f);
-    return { svg: sheetSvg(list, S1), list: list, S: S1, name: sel.name, scale: sc, tris: M0.T.length, cells: cells, nozzles: NZ, platforms: PL, ladders: LD, lost: lost };
+    return { svg: sheetSvg(list, S1), list: list, S: S1, name: sel.name, scale: sc, tris: M0.T.length, cells: cells, plan: plan, nozzles: NZ, platforms: PL, ladders: LD, lost: lost };
   }
   // ---------- 圖紙畫面：蓋在 3D 畫面上，滾輪縮放、拖曳平移；開著時換選別的支撐會跟著重畫 ----------
   var sheetEl = document.getElementById("sheet"), sheetPaper = document.getElementById("sheetPaper"), sheetBtn = document.getElementById("sheetBtn");
