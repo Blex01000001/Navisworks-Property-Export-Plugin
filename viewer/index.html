@@ -321,12 +321,6 @@
     </div>
     <div class="grp">
       <div class="gb">
-        <button class="rb" id="sheetBtn" title="把選取的支撐畫成 A3 工程圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">支撐圖</span></button>
-      </div>
-      <div class="gt">出圖<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；圖紙開著時可直接在選集樹換選別的支撐。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
-    </div>
-    <div class="grp">
-      <div class="gb">
         <label class="rb tbtn" title="只畫線框（切換）"><input type="checkbox" id="wire"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z M4 7.500l8 4.5 8-4.5 M12 12v9"/><path class="a" d="M12 3v9 M4 16.500l8-4.5 8 4.5" stroke-dasharray="2 2"/></svg><span class="bl">只畫線框</span></label>
         <label class="rb tbtn on" title="顯示半透明保溫層（切換）"><input type="checkbox" id="insul" checked><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle class="a" cx="12" cy="12" r="9" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="5"/></svg><span class="bl">顯示保溫層</span></label>
         <label class="rb tbtn" title="用 Navisworks 的原始顏色與透明度（關掉＝依類別上色）"><input type="checkbox" id="nwColor"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.5 1.5-2.5-.6-1.3.2-2.5 1.5-2.500h2.500A3.5 3.5 0 0 0 21 12.500C21 7 17 3 12 3z"/><path class="a" d="M7.5 12v.1 M9.5 7.500v.1 M14.5 7.500v.1" stroke-width="2.5"/></svg><span class="bl">原色</span></label>
@@ -388,6 +382,12 @@
         <button class="rb" id="tankBtn" title="Nozzle Orientation &amp; Platform：儲槽的 Nozzle 方位與平台圖（右側開啟設定欄）" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v14h12V6 M6 6c0-4 12-4 12 0z"/><path class="a" d="M18 10h3 M21 8v4 M3 15h3 M3 13v4 M12 9v8 M8 13h8"/></svg><span class="bl">Nozzle &amp; Platform</span></button>
       </div>
       <div class="gt">設備<span class="help" tabindex="0">?<span class="tip"><b>Nozzle Orientation &amp; Platform</b>：把直立儲槽或臥式容器（熱交換器）周圍的 Nozzle、平台、爬梯畫成一張圖。<br>・按下後右側換成設定欄，3D 模型和圖紙預覽並排，改設定會自動更新。<br>・還沒選儲槽時自動找模型裡最大的圓筒；要換一座，就在選集樹或 3D 畫面點它（或它的 Nozzle、平台）。<br>・自動收集的零件不對時，改用框選指定物件。<br>・方位角、標高、中心距都由模型量出，順時針為正。<br>・臥式容器改標軸向位置（距基準）與端視圖上的角度（正上方 0°）。</span></span></div>
+    </div>
+    <div class="grp">
+      <div class="gb">
+        <button class="rb" id="sheetBtn" title="把選取的支撐畫成 A3 工程圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">支撐圖</span></button>
+      </div>
+      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；圖紙開著時可直接在選集樹換選別的支撐。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
     </div>
   </div>
 </header>
