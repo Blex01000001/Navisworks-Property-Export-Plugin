@@ -195,7 +195,7 @@
   table.bt select { margin-left: 0; padding: 1px 4px; }
   table.bt input[type=number] { width: 54px; }
   table.bt button { padding: 1px 7px; font-size: 12px; }
-  /* 支撐工程圖：蓋住 3D 畫面；圖紙固定白底，不跟主題 */
+  /* 工程圖紙；圖紙固定白底，不跟主題 */
   #sheet { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: var(--bg); }
   #sheet[hidden] { display: none; }
   .shBar { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
@@ -204,28 +204,29 @@
   #sheetMsg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
   #sheetPaper { flex: 1; min-height: 0; padding: 12px; overflow: hidden; background: var(--line); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
   #sheetPaper svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; }
-  /* Nozzle & Platform：右側換成設定欄；3D 與圖紙並排，可切換成只看圖紙或只看模型 */
-  body.tankOn { --infoW: 320px; } body.tankOn aside.right { display: block; }
-  body.tankOn:not(.tkSheet):not(.tkModel) #sheet { left: 50%; border-left: 1px solid var(--line); }
-  body.tankOn:not(.tkSheet):not(.tkModel) #cv { width: 50%; }
-  body.tankOn:not(.tkSheet):not(.tkModel) #meshStat { left: 25%; max-width: calc(50% - 20px); }
-  body.tkModel #sheet, body.tankOn #sheetClose { display: none; }
-  body.tankOn .shBar { flex-wrap: wrap; } body.tankOn #sheetMsg { flex-basis: 120px; }
-  #tankPane h1 { display: flex; align-items: center; gap: 6px; } #tankPane h1 button { margin-left: auto; padding: 0 8px; font-size: 12px; }
-  #tankPane h2 .help { margin: 0 6px; } #tankPane h2.edh button + button { margin-left: 4px; }
-  #tkName, .tkn { color: var(--muted); font-size: 12px; }
-  #tankPane .row { justify-content: space-between; font-size: 13px; } #tankPane select { font-size: 13px; }
-  #tankPane label { display: flex; align-items: center; gap: 6px; } #tankPane input[type=checkbox] { margin: 0; }
+  /* 出圖（支撐圖、Nozzle & Platform 共用）：右側是設定欄；3D 與圖紙並排，可切換成只看圖紙或只看模型 */
+  body.shOn { --infoW: 320px; } body.shOn aside.right { display: block; }
+  body.shOn:not(.shSheet):not(.shModel) #sheet { left: 50%; border-left: 1px solid var(--line); }
+  body.shOn:not(.shSheet):not(.shModel) #cv { width: 50%; }
+  body.shOn:not(.shSheet):not(.shModel) #meshStat { left: 25%; max-width: calc(50% - 20px); }
+  body.shModel #sheet { display: none; }
+  body.shOn .shBar { flex-wrap: wrap; } body.shOn #sheetMsg { flex-basis: 120px; }
+  .shPane h1 { display: flex; align-items: center; gap: 6px; } .shPane h1 button { margin-left: auto; padding: 0 8px; font-size: 12px; }
+  .shPane h2 .help { margin: 0 6px; } .shPane h2.edh button + button { margin-left: 4px; }
+  #supPane:not([hidden]) + #infoWrap { margin-top: 20px; }
+  #supName, #tkName, .tkn { color: var(--muted); font-size: 12px; }
+  .shPane .row { justify-content: space-between; font-size: 13px; } .shPane select { font-size: 13px; }
+  .shPane label { display: flex; align-items: center; gap: 6px; } .shPane input[type=checkbox] { margin: 0; }
   .tkc { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; } .tkc span { flex: none; color: var(--muted); }
   .tkc input[type=number] { width: 84px; flex: none; } .tkc input[type=range] { flex: 1; min-width: 40px; margin: 0; }
   .tkc button, .tke button { padding: 1px 7px; font-size: 12px; flex: none; }
   .tke { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; font-size: 13px; } #tkEls .tkc { padding-left: 20px; flex-wrap: wrap; } .tkc b { flex: 0 0 100%; padding-left: 44px; font-weight: 600; font-variant-numeric: tabular-nums; }
   /* 設定欄分組：每組一個框，標題列有底色；立面圖每個方向之間再加細線 */
   .tkg { margin: 12px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px 8px; }
-  #tankPane .tkg h2 { margin: 0 -10px 6px; padding: 5px 10px; min-height: 32px; display: flex; align-items: center; color: var(--text); font-size: 13px; background: color-mix(in srgb, var(--accent) 9%, transparent); border-bottom: 1px solid var(--line); border-radius: 7px 7px 0 0; }
+  .shPane .tkg h2 { margin: 0 -10px 6px; padding: 5px 10px; min-height: 32px; display: flex; align-items: center; color: var(--text); font-size: 13px; background: color-mix(in srgb, var(--accent) 9%, transparent); border-bottom: 1px solid var(--line); border-radius: 7px 7px 0 0; }
   .tkd + .tkd { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; } #tkCuts .tkc + .tkc { border-top: 1px solid var(--line); }
-  #tkView { display: flex; margin: 0 0 8px; } #tkView button { flex: 1; padding: 4px 0; font-size: 13px; border-radius: 0; } #tkView button + button { border-left: 0; }
-  #tkView button:first-child { border-radius: 6px 0 0 6px; } #tkView button:last-child { border-radius: 0 6px 6px 0; } #tkView button.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+  #shView { display: flex; margin: 0 0 8px; } #shView button { flex: 1; padding: 4px 0; font-size: 13px; border-radius: 0; } #shView button + button { border-left: 0; }
+  #shView button:first-child { border-radius: 6px 0 0 6px; } #shView button:last-child { border-radius: 0 6px 6px 0; } #shView button.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
   #tkTbl { display: flex; gap: 14px; font-size: 13px; } #tkTbl [hidden] { display: none; }
   #tkLbl span { position: absolute; z-index: 3; pointer-events: none; padding: 1px 6px; border-radius: 4px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; white-space: nowrap; }
   @page { size: A3 landscape; margin: 0; }
@@ -234,7 +235,7 @@
     body:has(#sheet:not([hidden])) > :not(main), #sheet:not([hidden]) .shBar { display: none; }
     main:has(#sheet:not([hidden])) { position: static; overflow: visible; background: none; }
     main:has(#sheet:not([hidden])) > :not(#sheet) { display: none; }
-    #sheet, body.tankOn:not(.tkSheet):not(.tkModel) #sheet { position: fixed; inset: 0; border: 0; background: #fff; } #sheetPaper { padding: 0; }
+    #sheet, body.shOn:not(.shSheet):not(.shModel) #sheet { position: fixed; inset: 0; border: 0; background: #fff; } #sheetPaper { padding: 0; }
     #sheetPaper svg { width: var(--pw, 420mm); height: var(--ph, 297mm); max-width: none; max-height: none; transform: none !important; }
   }
   /* 框選矩形、量距標籤 */
@@ -387,7 +388,7 @@
       <div class="gb">
         <button class="rb" id="sheetBtn" title="把選取的支撐畫成 A3 工程圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">支撐圖</span></button>
       </div>
-      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・標題欄的管線資訊（Pipeline、PipeRun、管徑、保溫、管材）取自支撐托住的管，匯出時要把管線一起選進去；找不到就留空。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；圖紙開著時可直接在選集樹換選別的支撐。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
+      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・標題欄的管線資訊（Pipeline、PipeRun、管徑、保溫、管材）取自支撐托住的管，匯出時要把管線一起選進去；找不到就留空。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；右側「畫面」可切換並排／只看圖紙／只看模型；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
     </div>
   </div>
 </header>
@@ -415,7 +416,7 @@
   <div id="measLbl"></div>
   <div id="tkLbl"></div>
   <div id="sheet" role="region" aria-label="工程圖紙" hidden>
-    <div class="shBar"><b id="sheetTtl">支撐圖</b><span id="sheetMsg" role="status"></span><span id="sheetOpt"><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button><button id="sheetClose" title="關閉圖紙，回到 3D 畫面（Esc）">關閉</button></div>
+    <div class="shBar"><b>預覽</b><span id="sheetMsg" role="status"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
     <div id="sheetPaper"></div>
   </div>
 </main>
@@ -424,15 +425,27 @@
 <div id="tip" role="tooltip"></div>
 
 <aside class="right">
+  <div id="supPane" class="shPane" hidden>
+    <h1>支撐圖<button id="supClose" title="關閉圖紙（Esc）">關閉</button></h1>
+    <div id="supName"></div>
+    <section class="tkg">
+      <h2>畫面</h2>
+      <div id="supViewAt"><div id="shView" role="group" aria-label="預覽畫面"><button data-view="split" title="3D 模型和圖紙並排">並排</button><button data-view="sheet" title="圖紙佔滿整個畫面（Esc 回到並排）">只看圖紙</button><button data-view="model" title="3D 模型佔滿整個畫面">只看模型</button></div></div>
+    </section>
+    <section class="tkg">
+      <h2>圖紙</h2>
+      <div class="row" id="supOpt"><span id="sheetOpt"><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label></span></div>
+    </section>
+  </div>
   <div id="infoWrap"><h1>選取的物件</h1>
   <div id="info" class="hint">點選畫面中的物件。</div></div>
-  <div id="tankPane" hidden>
+  <div id="tankPane" class="shPane" hidden>
     <h1>Nozzle &amp; Platform<button id="tkClose" title="關閉，回到物件屬性（Esc）">關閉</button></h1>
     <div id="tkName"></div>
     <div id="tkBody">
       <section class="tkg">
       <h2>畫面</h2>
-      <div id="tkView" role="group" aria-label="預覽畫面"><button data-view="split" title="3D 模型和圖紙並排">並排</button><button data-view="sheet" title="圖紙佔滿整個畫面（Esc 回到並排）">只看圖紙</button><button data-view="model" title="3D 模型佔滿整個畫面">只看模型</button></div>
+      <div id="tkViewAt"></div>
       <div class="row"><label><input type="checkbox" id="tkBox"> 在模型上顯示分界 BOX</label></div>
       </section>
       <section class="tkg">
@@ -5225,7 +5238,7 @@
   var SHEET_CREASE = Math.cos(25 * Math.PI / 180);   // 匯出的圓柱約 36 面（10°～12°），25° 以上才算轉折
   var SHEET_SCALES = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
   var SHEET_MAX_TRI = 60000;
-  function sheetItems() {                           // 目前選取 → { items, name }；支撐零件自動擴成整組
+  function sheetItems(selected, group) {            // 選取的物件或群組 → { items, name }；支撐零件自動擴成整組
     var pick = selected ? [selected] : group ? group.idx.map(function (i) { return scene.items[i]; }) : [];
     if (!pick.length) return null;
     var name = selected ? selected.src.displayName : group.label, o = selected;
@@ -7170,21 +7183,23 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var list = sheetZoom(pen.list, f);
     return { svg: sheetSvg(list, S1), list: list, S: S1, name: sel.name, scale: sc, tris: M0.T.length, cells: cells, plan: plan, nozzles: NZ, platforms: PL, ladders: LD, lost: lost };
   }
-  // ---------- 圖紙畫面：蓋在 3D 畫面上，滾輪縮放、拖曳平移；開著時換選別的支撐會跟著重畫 ----------
+  // ---------- 圖紙畫面：滾輪縮放、拖曳平移；開著時換選別的支撐會跟著重畫 ----------
   var sheetEl = document.getElementById("sheet"), sheetPaper = document.getElementById("sheetPaper"), sheetBtn = document.getElementById("sheetBtn");
   var sheetView = { x: 0, y: 0, k: 1 }, sheetTimer = 0, sheetDrag = null, sheetNow = null, sheetKind = "support", tankBtn = document.getElementById("tankBtn"), sheetHidOn = { support: true, tank: false }, pageCss = document.head.appendChild(document.createElement("style"));
   function applySheetView() { var s = sheetPaper.querySelector("svg"); if (s) s.style.transform = "translate(" + sheetView.x + "px," + sheetView.y + "px) scale(" + sheetView.k + ")"; }
   function resetSheetView() { sheetView = { x: 0, y: 0, k: 1 }; applySheetView(); }
   function renderSheet() {
     var msg = document.getElementById("sheetMsg"), tank = tk.on, hid = document.getElementById("sheetHid"), dim = document.getElementById("sheetDim").checked, r = null, sel = null;
-    msg.textContent = ""; hid.checked = sheetHidOn[sheetKind]; document.getElementById("sheetTtl").textContent = tank ? "預覽" : "支撐圖";
-    if (tank) { tk.sel = tankPick(); fillPane(); if (tk.zoom && !(useMeshes && meshLoading)) { tk.zoom = false; tankLook(); } requestDraw(); }
+    msg.textContent = ""; hid.checked = sheetHidOn[sheetKind];
+    if (tank) { tk.sel = tankPick(); fillPane(); requestDraw(); }
     if (useMeshes && meshLoading) r = { err: "網格還在載入，載入完會自動更新。" };
     else try {
-      sel = tank ? tk.sel : scene && sheetItems();
+      sel = tank ? tk.sel : supPick();
+      if (shZoom) { shZoom = false; sheetLook(tank ? sel : supBox(sel)); }
       if (!sel || (!sel.items.length && !sel.err)) r = { err: sel ? "選取的物件目前是隱藏的，或沒有可以畫的形狀。" : tank ? "請先匯入模型。" : "請先選取一組支撐。" };
       else if (sel.err) r = { err: sel.err }; else r = tank ? buildTank(sel, tankOpt(), tk.cache) : buildSheet(sel, hid.checked, dim);
     } catch (err) { r = { err: "產生圖紙失敗：" + err.message }; }
+    if (!tank) document.getElementById("supName").textContent = sel && sel.name ? sel.name : "";
     sheetPaper.innerHTML = r.svg || "<p></p>";
     if (r.err) sheetPaper.firstChild.textContent = r.err;
     else {
@@ -7199,7 +7214,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   }
   function showSheet(on) {
     sheetEl.hidden = !on; sheetBtn.classList.toggle("on", on && sheetKind === "support"); tankBtn.classList.toggle("on", on && sheetKind === "tank");
-    setTank(on && sheetKind === "tank");
+    setPane(on ? sheetKind : "");
     if (on) { resetSheetView(); renderSheet(); } else sheetPaper.innerHTML = "";
   }
   function syncSheetBtn() { sheetBtn.disabled = (sheetEl.hidden || tk.on) && !(selected || (group && group.idx.length)); tankBtn.disabled = !scene; }
@@ -7210,9 +7225,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     sheetTimer = setTimeout(function () { if (!sheetEl.hidden) renderSheet(); }, 150);
   }
   [[sheetBtn, "support"], [tankBtn, "tank"]].forEach(function (b) {
-    b[0].addEventListener("click", function () { var on = sheetEl.hidden || sheetKind !== b[1]; sheetKind = b[1]; tk.zoom = on && sheetKind === "tank"; showSheet(on); syncSheetBtn(); });
+    b[0].addEventListener("click", function () { var on = sheetEl.hidden || sheetKind !== b[1]; sheetKind = b[1]; shZoom = on; if (on) supSel = null; showSheet(on); syncSheetBtn(); });
   });
-  document.getElementById("sheetClose").addEventListener("click", function () { if (tk.on) { closeTank(); return; } showSheet(false); syncSheet(); sheetBtn.focus(); });
   document.getElementById("sheetHid").addEventListener("change", function () { sheetHidOn[sheetKind] = this.checked; renderSheet(); });
   document.getElementById("sheetDim").addEventListener("change", renderSheet);
   document.getElementById("sheetFit").addEventListener("click", resetSheetView);
@@ -7227,7 +7241,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   });
   document.getElementById("sheetPrint").addEventListener("click", function () { window.print(); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !sheetEl.hidden && !tipFor && !e.defaultPrevented) { if (tk.on && tk.view === "sheet") tkView("split"); else { showSheet(false); syncSheet(); } }
+    if (e.key === "Escape" && !sheetEl.hidden && !tipFor && !e.defaultPrevented) { if (shMode === "sheet") shView("split"); else closeSheet(); }
   });
   sheetPaper.addEventListener("wheel", function (e) {
     e.preventDefault();
@@ -7240,8 +7254,53 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   sheetPaper.addEventListener("pointermove", function (e) { if (sheetDrag) { sheetView.x = e.clientX - sheetDrag[0]; sheetView.y = e.clientY - sheetDrag[1]; applySheetView(); } });
   ["pointerup", "pointercancel"].forEach(function (t) { sheetPaper.addEventListener(t, function () { sheetDrag = null; }); });
 
+  // 支撐圖要畫哪一組：並排時點選模型裡別的支撐就換過去；點空白處或點到不是支撐的物件，留在原來那組
+  var supSel = null;                                                  // { scene, s 選取的物件, g 選取的群組 }
+  function supPick() {
+    if (!scene) return null;
+    var t = sheetItems(selected, group), old = supSel && supSel.scene === scene ? sheetItems(supSel.s, supSel.g) : null;
+    if (old && (!t || (old.sup && !t.sup))) return old;
+    if (t) supSel = { scene: scene, s: selected, g: group };
+    return t;
+  }
+  function supBox(t) {
+    if (!t || !t.items.length) return null;
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    t.items.forEach(function (o) { for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], o.bmin[k]); hi[k] = Math.max(hi[k], o.bmax[k]); } });
+    return { lo: lo, hi: hi };
+  }
+
+  // ---------- 出圖的畫面（支撐圖、Nozzle & Platform 共用）：右側設定欄，3D 與圖紙並排／只看圖紙／只看模型 ----------
+  var shMode = "split", shZoom = false, supPane = document.getElementById("supPane");
+  function shView(v) {
+    var on = !sheetEl.hidden;
+    shMode = v; document.querySelectorAll("#shView button").forEach(function (b) { var x = b.dataset.view === v; b.classList.toggle("on", x); b.setAttribute("aria-pressed", x); });
+    document.body.classList.toggle("shSheet", on && v === "sheet"); document.body.classList.toggle("shModel", on && v === "model");
+    resetSheetView(); resize();
+  }
+  function setPane(kind) {                                            // kind："support"／"tank"／""（關閉）
+    var tank = kind === "tank";
+    if (tank && !tk.on) tk.sel = null;
+    tk.on = tank; document.body.classList.toggle("shOn", !!kind);
+    tkPane.hidden = !tank; supPane.hidden = kind !== "support"; document.getElementById("infoWrap").hidden = tank;   // 支撐圖的設定欄下面保留物件屬性
+    if (kind) {                                                       // 切換按鈕、尺寸、隱藏線只有一份，放進目前的設定欄
+      document.getElementById(tank ? "tkViewAt" : "supViewAt").appendChild(document.getElementById("shView"));
+      document.getElementById(tank ? "tkOpt" : "supOpt").appendChild(document.getElementById("sheetOpt"));
+    }
+    shView(kind && shMode === "model" ? "split" : shMode);
+    if (!tank) { tkLbl.innerHTML = ""; requestDraw(); }
+  }
+  function closeSheet() { var b = tk.on ? tankBtn : sheetBtn; showSheet(false); syncSheet(); if (!b.disabled && b.offsetParent) b.focus(); }
+  document.getElementById("shView").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) shView(b.dataset.view); });
+  ["supClose", "tkClose"].forEach(function (id) { document.getElementById(id).addEventListener("click", closeSheet); });
+  function sheetLook(t) {                                             // 進入時把鏡頭對準要畫的東西（{ lo, hi }）
+    var c = scene.center; if (!t || t.err) return;
+    var s = sub3(t.hi, t.lo); for (var k = 0; k < 3; k++) cam.target[k] = (t.lo[k] + t.hi[k]) / 2 - c[k];
+    cam.dist = Math.sqrt(dot(s, s)) / 2 / TAN * Math.max(1, H / Math.max(W, 1)) * 1.05; requestDraw();
+  }
+
   // ---------- Nozzle & Platform（Info 頁）：右側換成設定欄，3D 畫面與圖紙並排，分界以半透明 BOX 顯示在模型上 ----------
-  var tk = { on: false, sel: null, pick: null, scene: null, cache: null, sig: "", view: "split", box: true, zoom: false,
+  var tk = { on: false, sel: null, pick: null, scene: null, cache: null, sig: "", box: true,
     set: { paper: "A3", off: 0, tbl: { nz: true, pf: true, ld: true, sd: false }, el: { S: true, E: true, N: false, W: false } } };
   var tkPane = document.getElementById("tankPane"), tkLbl = document.getElementById("tkLbl");
   try { (function (o) {
@@ -7327,8 +7386,6 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   });
   tkPane.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    if (b.id === "tkClose") { closeTank(); return; }
-    if (b.dataset.view) { tkView(b.dataset.view); return; }
     if (!tk.sel || tk.sel.err) return;
     var t = tk.sel, d = b.closest(".tkc"), P = tk.cache.PF ? tk.cache.PF.P : tankPlatforms(t).P, c = t.tank.tkCut;
     if (b.dataset.del !== undefined) tkList(d.dataset.k).splice(+d.dataset.i, 1);
@@ -7338,24 +7395,6 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     else return;
     tkChanged(true);
   });
-  function tkView(v) {
-    tk.view = v; document.querySelectorAll("#tkView button").forEach(function (b) { var on = b.dataset.view === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-    document.body.classList.toggle("tkSheet", tk.on && v === "sheet"); document.body.classList.toggle("tkModel", tk.on && v === "model");
-    resetSheetView(); resize();
-  }
-  function setTank(on) {
-    if (tk.on === on) return;
-    tk.on = on; if (on) tk.sel = null;
-    document.body.classList.toggle("tankOn", on); tkPane.hidden = !on; document.getElementById("infoWrap").hidden = on;
-    var op = document.getElementById("sheetOpt"); if (on) document.getElementById("tkOpt").appendChild(op); else document.getElementById("sheetFit").before(op);   // 尺寸、隱藏線：支撐圖放在圖紙上方，這裡放進設定欄
-    tkView(on && tk.view === "model" ? "split" : tk.view); if (!on) { tkLbl.innerHTML = ""; requestDraw(); }
-  }
-  function closeTank() { showSheet(false); syncSheet(); if (!tankBtn.disabled && tankBtn.offsetParent) tankBtn.focus(); }
-  function tankLook() {                                               // 進入時把鏡頭對準這座槽
-    var t = tk.sel, c = scene.center; if (!t || t.err) return;
-    var s = sub3(t.hi, t.lo); for (var k = 0; k < 3; k++) cam.target[k] = (t.lo[k] + t.hi[k]) / 2 - c[k];
-    cam.dist = Math.sqrt(dot(s, s)) / 2 / TAN * Math.max(1, H / Math.max(W, 1)) * 1.05; requestDraw();
-  }
   // 半透明 BOX：俯視圖每一段一種顏色，分界面較深；立面分界畫成直立的面。角落標出高程
   var tkBuf = null, TK_PAL = [[0.15, 0.39, 0.92], [0.96, 0.5, 0.08], [0.09, 0.62, 0.35], [0.6, 0.3, 0.86]];
   function drawTankBox(vp) {
