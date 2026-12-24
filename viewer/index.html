@@ -6669,8 +6669,41 @@
         r.rm = Math.max(r.rm, Math.hypot(p[0] - v.c[0], p[1] - v.c[1]));
         var h = dot(p, V.h); if (p[2] > cache.zhi - 1e-3 && (r.hTop == null || h > r.hTop)) r.hTop = h; if (p[2] < cache.zlo + 1e-3 && (r.hBot == null || h > r.hBot)) r.hBot = h;
       });
+      r.face = faces(A, V, function (p) { var x = dot(p, n); return x > lo - 1e-6 && x < hi + 1e-6; });
       return (cache.view[key] = r);
     }
+    // 這個視圖看得到的 Nozzle 端面（正圓或斜看成橢圓）→ 十字中心線 [{ tag, h, v 中心, R, k 短軸比例, e 短軸方向 }…]
+    function faces(A, V, inn) {
+      var L = [], P = null, E1 = V.h, E2 = V.v;
+      NZ.forEach(function (n) {
+        var k = -dot(n.a, V.d), R = n.R; if (!(R > 0) || k < 0.17 || !inn(n.p)) return;      // 背對、幾乎側看（剩一條線）的不畫
+        if (!P) P = A.V.map(function (p) { return [dot(p, E1), dot(p, E2), -dot(p, V.d)]; });
+        var c = [dot(n.p, E1), dot(n.p, E2)], z = -dot(n.p, V.d) + 0.6 * R, a = [dot(n.a, E1), dot(n.a, E2)], l = Math.hypot(a[0], a[1]), e = l > 0.02 ? [a[0] / l, a[1] / l] : [1, 0], hid = 0;   // z：盲板、螺栓就在端面前面，不算遮住
+        if (Math.abs(e[0]) < 0.02) e = [0, 1]; else if (Math.abs(e[1]) < 0.02) e = [1, 0];
+        var near = A.T.filter(function (t) {
+          var p = P[t.v[0]], q = P[t.v[1]], w = P[t.v[2]];
+          return Math.max(p[2], q[2], w[2]) > z && Math.min(p[0], q[0], w[0]) < c[0] + R && Math.max(p[0], q[0], w[0]) > c[0] - R && Math.min(p[1], q[1], w[1]) < c[1] + R && Math.max(p[1], q[1], w[1]) > c[1] - R;
+        });
+        for (var i = 0; i < 9; i++) {                                  // 中心與 0.75 R 上的 8 點，超過一半被前面的東西遮住就不畫
+          var s = i ? 0.75 * R * k * Math.cos(i * Math.PI / 4) : 0, t0 = i ? 0.75 * R * Math.sin(i * Math.PI / 4) : 0, x = c[0] + e[0] * s - e[1] * t0, y = c[1] + e[1] * s + e[0] * t0;
+          if (near.some(function (t) {
+            var p = P[t.v[0]], q = P[t.v[1]], w = P[t.v[2]], D = (q[0] - p[0]) * (w[1] - p[1]) - (w[0] - p[0]) * (q[1] - p[1]); if (Math.abs(D) < 1e-12) return false;
+            var f = ((x - p[0]) * (w[1] - p[1]) - (w[0] - p[0]) * (y - p[1])) / D, g = ((q[0] - p[0]) * (y - p[1]) - (x - p[0]) * (q[1] - p[1])) / D;
+            return f >= 0 && g >= 0 && f + g <= 1 && p[2] + f * (q[2] - p[2]) + g * (w[2] - p[2]) > z;
+          })) hid++;
+        }
+        if (hid < 5) L.push({ tag: n.tag, h: c[0], v: c[1], R: R, k: k, e: e });
+      });
+      return L;
+    }
+    function half(f) { var R = f.R * u, o = Math.min(1.5, 0.5 * R + 0.4), a = R * f.k + o, b = R + o; return [Math.max(Math.abs(f.e[0]) * a, Math.abs(f.e[1]) * b), Math.max(Math.abs(f.e[1]) * a, Math.abs(f.e[0]) * b)]; }   // 十字的半寬、半高（mm）
+    function crosses(c, x0, y0) {                                     // x0, y0＝視圖左上角（和 sheetDraw 相同）；線超出端面一點，小管嘴少一點才不會連成一片
+      c.R.face.forEach(function (f) {
+        var x = x0 + (f.h - c.R.box[0]) * u, y = y0 + (c.R.box[3] - f.v) * u, R = f.R * u, o = Math.min(1.5, 0.5 * R + 0.4), a = R * f.k + o, b = R + o, e = f.e;
+        [[e[0] * a, -e[1] * a], [-e[0] * a, e[1] * a], [e[1] * b, e[0] * b], [-e[1] * b, -e[0] * b]].forEach(function (d) { pen.line("cl", x, y, x + d[0], y + d[1]); });   // 由中心往外畫：交點一定落在實線段上，不會剛好是中心線的空隙
+      });
+    }
+    function seen(c, n) { return c.R.face.filter(function (f) { return f.tag === n.tag; })[0]; }   // 已經畫過十字
     function deg(a) { return (Math.round(a * 10) % 3600) / 10 + "°"; }
     function el(z) { return (z < 0 ? "-" : "+") + Math.abs(Math.round(z * 1000)); }
     var zlo = cache.zlo, zhi = cache.zhi;
@@ -6829,27 +6862,29 @@
       sheetDraw(pen, c.R, [cx + (c.R.box[0] - c.ch) * u, cy - (c.R.box[3] - c.cv) * u], 1000 / u);
       if (c.ph) { if (c.k === "end") pen.circle("ph", cx, cy, R); else pen.poly("ph", [[cx - hl, cy - R], [cx + hl, cy - R], [cx + hl, cy + R], [cx - hl, cy + R]], true); }
       if (!showDim) return;
+      crosses(c, cx + (c.R.box[0] - c.ch) * u, cy - (c.R.box[3] - c.cv) * u);
       if (c.k === "end") {
         pen.line("cl", cx - e[0] - 2, cy, cx + e[1] + 2, cy); pen.line("cl", cx, cy - e[2] - 2, cx, cy + e[3] + 2);
         drawRing(c, cx, cy);
         c.N.forEach(function (n) {                                 // 開在端部的：十字標中心（在另一端的被遮住也看得出位置）
           if (!n.cap) return; var x = cx + (dot(n.p, c.V.h) - c.ch) * u, y = cy - (n.p[2] - c.cv) * u;
-          pen.line("thin", x - 1.2, y, x + 1.2, y); pen.line("thin", x, y - 1.2, x, y + 1.2); pen.text(x + n.R * u + 0.6, y - n.R * u - 0.4, n.tag, 2.2, { b: 1 });
+          if (!seen(c, n)) { pen.line("thin", x - 1.2, y, x + 1.2, y); pen.line("thin", x, y - 1.2, x, y + 1.2); } pen.text(x + n.R * u + 0.6, y - n.R * u - 0.4, n.tag, 2.2, { b: 1 });
         });
         return;
       }
       if (c.k === "dome") {
         pen.line("cl", cx - e[0] - 2, cy, cx + e[1] + 2, cy); pen.line("cl", cx, cy - e[2] - 2, cx, cy + e[3] + 2);
         drawRing(c, cx, cy); hzPlates(c, cx, cy);
-        c.N.forEach(function (n) { if (!n.up) return; var x = cx + (dot(n.p, c.V.h) - c.ch) * u, y = cy - (dot(n.p, c.V.v) - c.cv) * u, r = Math.max(n.R * u, 0.8) + 1; if (n.az == null) pen.text(x + r + 0.5, y - 1, n.tag, 2.2); pen.line("cl", x - r, y, x + r, y); pen.line("cl", x, y - r, x, y + r); });
+        c.N.forEach(function (n) { if (!n.up) return; var x = cx + (dot(n.p, c.V.h) - c.ch) * u, y = cy - (dot(n.p, c.V.v) - c.cv) * u, r = Math.max(n.R * u, 0.8) + 1; if (n.az == null) pen.text(x + r + 0.5, y - 1, n.tag, 2.2); if (seen(c, n)) return; pen.line("cl", x - r, y, x + r, y); pen.line("cl", x, y - r, x, y + r); });
         return;
       }
       pen.line("cl", cx - e[0] - 2, cy, cx + e[1] + 2, cy);
       top = cy - (c.k === "side" ? Math.max(e[2], (zhi - ctr[2]) * u) : e[2]); bot = cy + (c.k === "side" ? Math.max(e[3], (ctr[2] - zlo) * u) : e[3]);
       c.G.forEach(function (g, i) {                                  // 編號列：圓圈（或方框）＋距基準，中心線拉到最遠的法蘭面
-        var x = cx + g.x * u, q = cx + c.lab[i], far = g.n.reduce(function (m, n) { return Math.max(m, cy - (dot(n.p, c.V.v) - c.cv) * u + (c.top ? Math.max(n.R * u, 1) + 0.5 : n.p[2] < ctr[2] ? 1.5 : 0)); }, c.top ? -Infinity : cy + 1.5);
+        var x = cx + g.x * u, q = cx + c.lab[i], far = g.n.reduce(function (m, n) { var f = seen(c, n); if (f && Math.abs(cx + (f.h - c.ch) * u - x) < 0.05) return Math.max(m, cy - (f.v - c.cv) * u - half(f)[1] - 0.8);   // 端面有自己的十字，接在它上面
+          return Math.max(m, cy - (dot(n.p, c.V.v) - c.cv) * u + (c.top ? Math.max(n.R * u, 1) + 0.5 : n.p[2] < ctr[2] ? 1.5 : 0)); }, c.top ? -Infinity : cy + 1.5);
         pen.line("cl", x, top - 2, x, far); pen.line("dim", x, top - 2, q, top - 5); if (c.turn) pen.text(q + 0.8, top - 6, g.s + "  " + g.t, 2.2, { rot: 1 }); else { bubble(q, top - 7.8, g.s); pen.text(q, top - 11.8, g.t, 2.2, { mid: 1 }); }
-        if (c.top) g.n.forEach(function (n) { var y = cy - (dot(n.p, c.V.v) - c.cv) * u; pen.line("cl", x - 2, y, x + 2, y); });
+        if (c.top) g.n.forEach(function (n) { var y = cy - (dot(n.p, c.V.v) - c.cv) * u; if (!seen(c, n)) pen.line("cl", x - 2, y, x + 2, y); });
       });
       if (c.k === "plan") {
         hzPlates(c, cx, cy);
@@ -6970,6 +7005,7 @@
       sheetDraw(pen, c.R, [cx - (dot(ctr, east) - c.R.box[0]) * u, cy - (c.R.box[3] - dot(ctr, north)) * u], 1000 / u);
       if (c.ph) pen.circle("ph", cx, cy, v.R * u);
       if (!showDim) return;
+      crosses(c, cx - (dot(ctr, east) - c.R.box[0]) * u, cy - (c.R.box[3] - dot(ctr, north)) * u);
       pen.line("cl", cx - ax, cy, cx + ax, cy); pen.line("cl", cx, cy - ax, cx, cy + ax);
       // 立面圖的分界位置
       TANK_EL.forEach(function (e) {
@@ -7009,7 +7045,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       });
       c.L.forEach(function (l) { var r = l.out * u + 2.2, q = pt(l.az + 3.2 / r * DEG, r); pen.text(q[0], q[1] + 0.8, l.tag, 2.2, { mid: 1, b: 1 }); });
       drawRing(c, cx, cy);
-      c.N.forEach(function (n) { if (!n.up) return; var o = at(n.p), x = o[0], y = o[1], r = Math.max(n.R * u, 0.8) + 1; if (n.az == null) pen.text(x + r + 0.5, y - 1, n.tag, 2.2); pen.line("cl", x - r, y, x + r, y); pen.line("cl", x, y - r, x, y + r); });
+      c.N.forEach(function (n) { if (!n.up) return; var o = at(n.p), x = o[0], y = o[1], r = Math.max(n.R * u, 0.8) + 1; if (n.az == null) pen.text(x + r + 0.5, y - 1, n.tag, 2.2); if (seen(c, n)) return; pen.line("cl", x - r, y, x + r, y); pen.line("cl", x, y - r, x, y + r); });
     }
     function drawRing(c, cx, cy) {                                    // Nozzle 方位：同角度的共用一條射線
       function pt(a, r) { var t = a / DEG; return [cx + Math.sin(t) * r, cy - Math.cos(t) * r]; }
@@ -7030,6 +7066,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       sheetDraw(pen, c.R, [cc + (c.R.box[0] - c.ch) * u, Y(c.R.box[3])], 1000 / u);
       if (c.ph) pen.poly("ph", [[cc - R, Y(v.z1)], [cc + R, Y(v.z1)], [cc + R, Y(v.z0)], [cc - R, Y(v.z0)]], true);
       if (!showDim) return;
+      crosses(c, cc + (c.R.box[0] - c.ch) * u, Y(c.R.box[3]));
       c.Q.forEach(function (L, side) {
         var sg = side ? 1 : -1, xe = side ? xr + 3 : xl - 3;
         L.sort(function (p, q) { return q.z - p.z; });
