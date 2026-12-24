@@ -7030,10 +7030,13 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (t.items.reduce(function (n, o) { return n + (useMeshes && o.mesh ? o.mesh.idx.length / 3 : 0); }, 0) <= TANK_MAX_TRI) { tankPrep(t, tk.cache); if (tk.cache.M.V.length) { t.lo[2] = tk.cache.zlo; t.hi[2] = tk.cache.zhi; } }   // BOX 的高低點和圖紙一致
     return t;
   }
+  // 要不要畫某張表：這座槽沒有平台（爬梯）時預設不畫，使用者勾了才畫（只記在這座槽）；其他情況用記住的設定
+  function tkNone(k) { var F = tk.cache && tk.cache.PF; return !!F && ((k === "pf" && !F.P.length) || (k === "ld" && !F.L.length)); }
+  function tkTbl(k) { return tkNone(k) ? !!(tk.sel.tank.tkTbl && tk.sel.tank.tkTbl[k]) : tk.set.tbl[k]; }
   function tankOpt() {
     var c = tk.sel.tank.tkCut, el = {};
     TANK_EL.forEach(function (e) { el[e.id] = { on: tk.set.el[e.id], cuts: c.el[e.id] }; });
-    return { paper: tk.set.paper, off: tk.set.off, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, tbl: tk.set.tbl, cuts: c.cuts, el: el };
+    return { paper: tk.set.paper, off: tk.set.off, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, tbl: { nz: tkTbl("nz"), pf: tkTbl("pf"), ld: tkTbl("ld") }, cuts: c.cuts, el: el };
   }
   function tkMm(x) { return Math.round(x * 1000); }
   function fillPane() {                                               // 設定欄：固定的欄位填值，分界清單重建
@@ -7041,10 +7044,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.getElementById("tkName").textContent = ok ? t.name + "　Ø" + tkMm(2 * t.v.R) + "，最低 EL " + tkMm(t.lo[2]) + "，最高 EL " + tkMm(t.hi[2]) : (t && t.err) || "請先匯入模型。";
     document.getElementById("tkBody").hidden = !ok;
     document.getElementById("tkPaper").value = tk.set.paper; document.getElementById("tkOff").value = tk.set.off; document.getElementById("tkView").value = tk.view; document.getElementById("tkBox").checked = tk.box;
-    ["nz", "pf", "ld"].forEach(function (k) { document.getElementById("tk_" + k).checked = tk.set.tbl[k]; });
     document.getElementById("tkDatRow").hidden = !(ok && t.v.ax && tk.cache.SD);
     if (!ok) return;
     if (t.v.ax && tk.cache.SD) { var D = tankDatum(t, tk.cache, tk.set.off); document.getElementById("tkDat").innerHTML = D.L.map(function (q, i) { return "<option value='" + q.id + "'" + (i === D.i ? " selected" : "") + ">" + q.name + "　" + tankStCoord(t.v, tk.set.off, q.st) + "</option>"; }).join(""); }
+    ["nz", "pf", "ld"].forEach(function (k) { document.getElementById("tk_" + k).checked = tkTbl(k); });
     var c = t.tank.tkCut, z0 = tkMm(t.lo[2]) + 50, z1 = tkMm(t.hi[2]) - 50, r = tkMm(Math.max(t.v.c[0] - t.lo[0], t.hi[0] - t.v.c[0], t.v.c[1] - t.lo[1], t.hi[1] - t.v.c[1]));
     function row(key, i, x, lab, lo, hi, name) {                      // 立面分界多一行座標
       return "<div class='tkc' data-k='" + key + "' data-i='" + i + "'><span>" + lab + "</span><input type='number' step='50' min='" + lo + "' max='" + hi + "' value='" + tkMm(x) + "' aria-label='" + name + "'><input type='range' step='10' min='" + lo + "' max='" + hi + "' value='" + tkMm(x) + "' aria-label='" + name + "'><button data-del title='刪除這個分界' aria-label='刪除這個分界'>✕</button>" + (key === "top" ? "" : "<b>＝ " + tankCoord(t.v, key, tk.set.off, x) + "</b>") + "</div>";
@@ -7074,7 +7077,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var t = e.target, d = t.closest(".tkc");
     if (d) { var v = tkMm(tkList(d.dataset.k)[+d.dataset.i]); d.querySelectorAll("input").forEach(function (o) { o.value = v; }); tkChanged(); return; }
     if (t.dataset.el) { tk.set.el[t.dataset.el] = t.checked; tkChanged(true); return; }
-    if (/^tk_/.test(t.id)) tk.set.tbl[t.id.slice(3)] = t.checked;
+    if (/^tk_/.test(t.id)) { var g = t.id.slice(3); if (tkNone(g)) (tk.sel.tank.tkTbl || (tk.sel.tank.tkTbl = {}))[g] = t.checked; else tk.set.tbl[g] = t.checked; }
     else if (t.id === "tkPaper") tk.set.paper = t.value;
     else if (t.id === "tkDat") tk.sel.tank.tkDat = t.value;           // 每座槽各自記住
     else if (t.id === "tkOff") { var a = parseFloat(t.value); tk.set.off = isFinite(a) ? Math.max(-360, Math.min(360, a)) : 0; t.value = tk.set.off; tkChanged(true); return; }
