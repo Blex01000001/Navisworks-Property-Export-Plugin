@@ -387,7 +387,7 @@
       <div class="gb">
         <button class="rb" id="sheetBtn" title="把選取的支撐畫成 A3 工程圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">支撐圖</span></button>
       </div>
-      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；圖紙開著時可直接在選集樹換選別的支撐。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
+      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・標題欄的管線資訊（Pipeline、PipeRun、管徑、保溫、管材）取自支撐托住的管，匯出時要把管線一起選進去；找不到就留空。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；圖紙開著時可直接在選集樹換選別的支撐。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
     </div>
   </div>
 </header>
@@ -5649,6 +5649,69 @@
     var npd = parseNpd(best.o.sp.NPD), e = best.o.edit, nps = e && e.nps != null ? e.nps : npd && npd.mainIn > 0 ? npd.mainIn : null;
     return { dir: best.dir, at: add3(best.o.center, e ? e.d : [0, 0, 0], 1), nps: nps, od: nps ? odOfNps(nps) : 0 };
   }
+  // 這組支撐托住的管線（標題欄用）→ [{ o 管件, d 取管材的直管 }…]，每條 PipeRun 一筆，找不到時是空陣列。
+  //   支撐本身沒有 PipeRun，但 SP3D 的 Support Location 就在管中心線上：找中心線通過那一點的直管；沒有時取外框包住那一點的管件、閥門。
+  //   另外直接接觸到支撐的管（管外壁 5 mm 內）也算，例如一組支撐托兩條管。
+  function sheetPipes(items, M) {
+    var out = [], seen = {}, near = 0.01, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], k;
+    var runs = scene.items.filter(function (o) { return o.sp.PipeRun && !o.sp["Support Assembly"]; });
+    function axis(o) { return o.kind === "pipe" && o.prim && o.prim.type === "cylinder" && o.prim.length > 0 ? { d: norm(o.prim.dir), l: o.prim.length / 2 } : null; }
+    function off(o, p) {                                               // 點到直管中心線段的距離
+      var a = axis(o), w = sub3(p, o.center), t = Math.max(-a.l, Math.min(a.l, dot(w, a.d))); w = add3(w, a.d, -t); return Math.sqrt(dot(w, w));
+    }
+    function add(o, p) {
+      var id = (o.sp.Pipeline || "") + "|" + o.sp.PipeRun; if (seen[id]) return; seen[id] = 1;
+      var d = axis(o) ? o : runs.filter(function (x) { return axis(x) && x.sp.PipeRun === o.sp.PipeRun && x.sp.Pipeline === o.sp.Pipeline && x.sp.NPD === o.sp.NPD; })
+        .sort(function (a, b) { return off(a, p) - off(b, p); })[0];
+      out.push({ o: o, d: d || null });
+    }
+    var sup = items.filter(function (o) { return o.sp["Support Assembly"]; }), locs = {};
+    if (!sup.length) { items.forEach(function (o) { if (o.sp.PipeRun) add(o, o.center); }); return out; }   // 選的不是支撐
+    sup.forEach(function (o) { locs[o.sp["Support Location"]] = o; });
+    Object.keys(locs).forEach(function (s) {
+      var p = parseLocation(s), path = locs[s].src.path || [], line = path[path.length - 3], best = null, bs = Infinity; if (!p) return;
+      runs.forEach(function (o) {
+        var a = axis(o), v;
+        for (k = 0; k < 3; k++) if (p[k] < o.bmin[k] - near || p[k] > o.bmax[k] + near) return;
+        if (a) { v = off(o, p); if (v > near) return; }
+        else v = 1 + (/o-?let/i.test(o.src.displayName) ? 1 : 0) + 1 / (1 + ((parseNpd(o.sp.NPD) || {}).mainIn || 0));   // 直管優先，其次管徑大的管件；支管座是接在主管上的
+        if (o.sp.Pipeline !== line) v += 0.005;                        // 支撐路徑的上上層是 Pipeline 名稱
+        if (v < bs) { bs = v; best = o; }
+      });
+      if (best) add(best, p);
+    });
+    items.forEach(function (o) { for (k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], o.bmin[k]); hi[k] = Math.max(hi[k], o.bmax[k]); } });
+    runs.forEach(function (o) {
+      var a = axis(o), n = parseNpd(o.sp.NPD), id = (o.sp.Pipeline || "") + "|" + o.sp.PipeRun; if (!a || !n || seen[id]) return;
+      for (k = 0; k < 3; k++) if (o.bmin[k] > hi[k] || o.bmax[k] < lo[k]) return;
+      var R = odOfNps(n.mainIn) / 2 + 0.005, A = add3(o.center, a.d, -a.l), B = add3(o.center, a.d, a.l);
+      if (M.T.some(function (t) { return [0, 1, 2].some(function (i) { return segGap(M.V[t.v[i]], M.V[t.v[(i + 1) % 3]], A, B) <= R; }); })) add(o, o.center);
+    });
+    return out;
+  }
+  function segGap(p1, q1, p2, q2) {                                   // 兩線段的最短距離
+    var u = sub3(q1, p1), v = sub3(q2, p2), w = sub3(p1, p2), a = dot(u, u), e = dot(v, v), f = dot(v, w), c = dot(u, w), b = dot(u, v), D = a * e - b * b;
+    function cl(x) { return Math.max(0, Math.min(1, x)); }
+    var x = D > 1e-12 ? cl((b * f - c * e) / D) : 0, t = (b * x + f) / e;
+    if (t < 0) { t = 0; x = a > 0 ? cl(-c / a) : 0; } else if (t > 1) { t = 1; x = a > 0 ? cl((b - c) / a) : 0; }
+    w = sub3(add3(p1, u, x), add3(p2, v, t)); return Math.sqrt(dot(w, w));
+  }
+  // 標題欄的管線資訊 → sheetTitle 的 rows；找不到的欄位留空
+  function sheetPipeRows(items, M) {
+    var all = sheetPipes(items, M), P = all.slice(0, 4), rows = [], locs = {}, L;   // 選一大群支撐時最多列 4 條，標題欄才放得下
+    (P.length ? P : [null]).forEach(function (q, i) {
+      var o = q && q.o, sp = o ? o.sp : {}, e = o && o.edit, n = parseNpd(sp.NPD), nps = e && e.nps != null ? e.nps : n && n.mainIn, no = P.length > 1 ? " " + (i + 1) : "";
+      var ins = e && e.ins != null ? e.ins : sp["Insulation Thickness"] ? insOf(sp) : null, ds = (q && q.d && q.d.sp.Description || "").trim();
+      var m = /^(.*\S)\s{3,}(\S+)$/.exec(ds), one = function (s) { return String(s || "").replace(/\s+/g, " ").trim(); };   // SP3D 的描述以一串空白隔開材質與壁厚
+      rows.push({ h: 9, c: [["Pipeline" + no, one(sp.Pipeline), 0.5], ["PipeRun" + no, one(sp.PipeRun), 0.5]] });
+      rows.push({ h: 9, c: [["管徑 NPD" + no, nps ? nps + '"' : "", 0.3], ["保溫形式" + no, one(sp["Insulation Purpose"]), 0.35], ["保溫厚度" + no, ins != null ? Math.round(ins * 1000) + " mm" : "", 0.35]] });
+      rows.push({ h: 13, c: [["管材與壁厚" + no, m ? [one(m[1]), m[2]] : [one(ds)], 1]] });
+    });
+    items.forEach(function (o) { var s = String(o.sp["Support Location"] || "").replace(/\s+/g, " ").trim(); if (s) locs[s] = 1; });
+    L = Object.keys(locs);
+    rows.push({ h: 9, c: [["支撐位置", (L.length > 1 ? "共 " + L.length + " 處" : L[0] || "") + (all.length > P.length ? "（管線共 " + all.length + " 條，列前 " + P.length + " 條）" : ""), 1]] });
+    return rows;
+  }
   function sheetViews(ax) {
     var d = ax ? [ax[0], ax[1], 0] : [0, 1, 0], l = Math.hypot(d[0], d[1]), up = [0, 0, 1];
     d = l < 0.5 ? [0, 1, 0] : [d[0] / l, d[1] / l, 0];              // 立管：前視圖由南往北看
@@ -5993,19 +6056,21 @@
     pen.fill([nd[0], nd[1], nd[2]]); pen.fill([nd[0], nd[2], nd[3]]);
     pen.text(x + sn * 7, y - cs * 7 + 1.2, "N", 3.5, { mid: 1, b: 1 });
   }
-  function sheetTitle(pen, o) {                                       // o：{ tb 標題欄寬, title, name, S 圖紙, open 上方沒有表格 } → 標題欄上緣 y
+  function sheetTitle(pen, o) {                                       // o：{ tb 標題欄寬, title, name, rows 圖名下方的資訊列 [{ h 列高, c: [[欄名, 內容（陣列＝多行）, 寬度比例]…] }…], S 圖紙, open 上方沒有表格 } → 標題欄上緣 y
     var S = o.S || SHEET, x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - o.tb, ty = y1;
     pen.poly("bord", [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true); if (!o.open) pen.line("bord", dx, y0, dx, y1);
     var d0 = new Date(), date = d0.getFullYear() + "-" + ("0" + (d0.getMonth() + 1)).slice(-2) + "-" + ("0" + d0.getDate()).slice(-2);
-    // 最下面一列：圖幅、單位、投影法（文字＋符號）、日期；標題欄窄的時候（支撐圖）投影法那格留寬一點
-    var W = o.tb < 100 ? [0.14, 0.14, 0.41, 0.31] : [0.25, 0.25, 0.25, 0.25], x = dx, h = 9;
-    ty -= h; pen.line("thin", dx, ty, x1, ty);
-    [["圖幅", S.name], ["單位", "mm"], ["投影法", "第三角法"], ["日期", date]].forEach(function (c, i) {
-      var w = W[i] * o.tb;
-      if (i) pen.line("thin", x, ty, x, ty + h);
-      pen.text(x + 1.5, ty + 3.2, c[0], 2.2, { lab: 1 }); pen.text(x + 1.5, ty + h - 1.8, c[1], 3, { fit: w - 3 });
-      if (i === 2) symbol(x + 18.5, ty + 4.5, 0.55);
-      x += w;
+    // 由下往上：圖幅、單位、投影法（文字＋符號）、日期；標題欄窄的時候（支撐圖）投影法那格留寬一點
+    var W = o.tb < 100 ? [0.14, 0.14, 0.41, 0.31] : [0.25, 0.25, 0.25, 0.25];
+    (o.rows || []).concat([{ h: 9, c: [["圖幅", S.name, W[0]], ["單位", "mm", W[1]], ["投影法", "第三角法", W[2], 1], ["日期", date, W[3]]] }]).reverse().forEach(function (r) {
+      var x = dx; ty -= r.h; pen.line("thin", dx, ty, x1, ty);
+      r.c.forEach(function (c, i) {
+        var w = c[2] * o.tb;
+        if (i) pen.line("thin", x, ty, x, ty + r.h);
+        pen.text(x + 1.5, ty + 3.2, c[0], 2.2, { lab: 1 }); [].concat(c[1]).forEach(function (s, n) { pen.text(x + 1.5, ty + 7.2 + n * 4.2, s, 3, { fit: w - 3 }); });
+        if (c[3]) symbol(x + 18.5, ty + 4.5, 0.55);
+        x += w;
+      });
     });
     function symbol(qx, qy, k) {                                      // 第三角法符號，k＝大小
       pen.poly("sym", [[qx + 8 * k, qy - 2.2 * k], [qx + 18 * k, qy - 4.2 * k], [qx + 18 * k, qy + 4.2 * k], [qx + 8 * k, qy + 2.2 * k]], true); pen.circle("sym", qx, qy, 4.2 * k); pen.circle("sym", qx, qy, 2.2 * k);
@@ -6032,7 +6097,7 @@
     var gx = (aw - DL - DR - (R.front.w + R.right.w) * u) / 3, gy = (ah - 2 * LB - 2 * DB - DT - (R.front.h + R.top.h) * u) / 3;
     var fx = x0 + gx + DL, fy = y0 + 2 * gy + LB + DB + DT + R.top.h * u, sx = fx + R.front.w * u + gx + DR;
     var pos = { top: [fx, y0 + gy], front: [fx, fy], right: [sx, fy] };
-    var pen = sheetPen(), tt = sheetTitle(pen, { tb: S.tb, open: true, title: "管線支撐圖", name: sel.name });
+    var pen = sheetPen(), tt = sheetTitle(pen, { tb: S.tb, open: true, title: "管線支撐圖", name: sel.name, rows: sheetPipeRows(sel.items, M) });
     var ix0 = sx - gx / 2, iw = x1 - ix0 - GAP / 2, ih = Math.min(fy, tt) - y0 - GAP / 2 - LB - DT, si = Math.max(sc, pickScale(R.iso.w, R.iso.h, iw, ih - GAP / 2));
     pos.iso = [ix0 + (iw - R.iso.w * 1000 / si) / 2, y0 + GAP / 2 + (ih - R.iso.h * 1000 / si) / 2];   // 立體圖用到右邊圖框，標題欄上方的空間也算
     for (k in R) {
