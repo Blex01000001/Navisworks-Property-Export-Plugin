@@ -6024,10 +6024,10 @@
     var E = sheetEdges(M).concat(sheetSeams(M)), curves = sheetCurves(M, E), pipe = sheetAxis(sel.items), VW = sheetViews(pipe && pipe.dir), R = {}, k;
     for (k in VW) R[k] = sheetView2d(M, E, VW[k], showHid && k !== "iso");
     var S = SHEET, x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - S.tb;   // 圖框與繪圖區右界
-    var aw = dx - x0, ah = y1 - y0, GAP = 14, LB = 9;                // 視圖間距、視圖名稱高度（mm）
+    var aw = dx - x0, ah = y1 - y0, GAP = 14, LB = 14;               // 視圖間距、視圖名稱與比例兩行的高度（mm）
     var DL = showDim ? 15 : 0, DB = showDim ? 14 : 0, DT = showDim ? 7 : 0, DR = showDim ? 10 : 0;   // 尺寸要的空間：前視圖左、下、上（直徑引線）、右（高程）
     function pickScale(w, h, W, H) { for (var i = 0; i < SHEET_SCALES.length; i++) { var s = SHEET_SCALES[i]; if (w * 1000 / s <= W && h * 1000 / s <= H) return s; } return SHEET_SCALES[SHEET_SCALES.length - 1]; }
-    var sc = pickScale(R.front.w + R.right.w, R.front.h + R.top.h, aw - 3 * GAP - DL - DR, ah - 3 * 10 - 2 * LB - 2 * DB - DT), u = 1000 / sc;
+    var sc = pickScale(R.front.w + R.right.w, R.front.h + R.top.h, aw - 3 * GAP - DL - DR, ah - 3 * 7 - 2 * LB - 2 * DB - DT), u = 1000 / sc;
     // 三視圖對齊：俯視圖與前視圖左右對齊、右側視圖與前視圖上下對齊；剩餘空間平均分配
     var gx = (aw - DL - DR - (R.front.w + R.right.w) * u) / 3, gy = (ah - 2 * LB - 2 * DB - DT - (R.front.h + R.top.h) * u) / 3;
     var fx = x0 + gx + DL, fy = y0 + 2 * gy + LB + DB + DT + R.top.h * u, sx = fx + R.front.w * u + gx + DR;
@@ -6038,7 +6038,8 @@
     for (k in R) {
       var vs = k === "iso" ? si : sc, m = 1000 / vs;
       sheetDraw(pen, R[k], pos[k], vs);
-      pen.text(pos[k][0] + R[k].w * m / 2, pos[k][1] + R[k].h * m + 7 + (k === "iso" ? 0 : DB), VW[k].label + "　1:" + vs, 3.5, { mid: 1, b: 1 });
+      var lx = pos[k][0] + R[k].w * m / 2, ly = pos[k][1] + R[k].h * m + 7 + (k === "iso" ? 0 : DB);
+      pen.text(lx, ly, VW[k].label, 3.5, { mid: 1, b: 1 }); pen.text(lx, ly + 5, "1:" + vs, 3, { mid: 1 });
     }
     if (showDim) (function () {
       var D = sheetDims(M, VW, pipe), F = R.front, S2 = R.right, c = D.c;
