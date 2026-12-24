@@ -6468,6 +6468,9 @@
       if (seen[r.tag]) r.tag = ""; else seen[r.tag] = 1;             // 同一個物件認出好幾個 Nozzle：名稱只給第一個，其餘暫編
       r.nps = npd && npd.mainIn > 0 ? npd.mainIn : null;
       if (r.nps == null && r.neck) [0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 26, 28, 30, 32, 36, 40, 42, 48].forEach(function (n) { if (Math.abs(odOfNps(n) - 2 * r.neck) < Math.max(6e-4, 0.012 * odOfNps(n))) { r.nps = n; r.guess = true; } });
+      // 端面上管子的邊緣（同心圓）：SP3D 的法蘭面是實心的，沒有內孔 → 用頸部外徑，量不到時用管徑換算；網格本來就有內孔的不補。有盲板時法蘭面（接口）在盲板後面，會自然被擋住
+      var neck = r.neck > 0 ? r.neck : (r.rad || []).reduce(function (m, g) { return g.r < 0.92 * r.R ? Math.max(m, g.r) : m; }, 0) || (r.nps ? odOfNps(r.nps) / 2 : 0);
+      if (r.R > 0 && neck > 0 && neck < 0.95 * r.R && !r.rad.some(function (g) { return g.r < 0.98 * neck; })) r.pipe = neck;
       r.rating = tankProp(sp, /rating|pressure class/i); r.use = tankProp(sp, /^(service|purpose|nozzle (service|purpose|type))$/i) || (r.tag === eq && nm !== eq ? nm : ""); r.end = tankProp(sp, /^end prep/i); r.body = -1;
     });
     out.sort(function (p, q) { return p.up - q.up || (p.az || 0) - (q.az || 0) || p.z - q.z; });
@@ -6660,7 +6663,7 @@
       if (lo > -Infinity) M = sheetClip(M, n, lo, 1);
       if (hi < Infinity) M = sheetClip(M, n, hi, -1);
       if (!M.T.length) return (cache.view[key] = null);
-      if (!M.E) { M.E = sheetCutEdges(M, sheetEdges(M)).concat(M.T.length > SHEET_MAX_TRI ? [] : sheetSeams(M)); sheetCurves(M, M.E); }
+      if (!M.E) { M.E = sheetCutEdges(M, sheetEdges(M)).concat(M.T.length > SHEET_MAX_TRI ? [] : sheetSeams(M)); sheetCurves(M, M.E); M.E = M.E.concat(rings(function (p) { var x = dot(p, n); return x >= lo && x <= hi; })); }
       var A = M;
       if (M.cap && M.cap.length) { A = { V: M.V.slice(), T: M.T.slice() }; M.cap.forEach(function (c) { var b = A.V.length; A.V.push(c.p[0], c.p[1], c.p[2]); A.T.push({ v: [b, b + 1, b + 2], n: c.n }); }); }
       r = sheetView2d(A, M.E, V, opt.hid);
@@ -6671,6 +6674,16 @@
       });
       r.face = faces(A, V, function (p) { var x = dot(p, n); return x > lo - 1e-6 && x < hi + 1e-6; });
       return (cache.view[key] = r);
+    }
+    function rings(inn) {                                             // Nozzle 端面上管子的邊緣：當成模型的圓邊一起投影，才會變成橢圓、被擋住的地方才不畫
+      var out = [], N = 72;
+      NZ.forEach(function (n) {
+        if (!n.pipe) return;
+        var C = n.p, e1 = norm(cross(Math.abs(n.a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], n.a)), e2 = cross(n.a, e1), cv = { C: C, n: n.a, R: n.pipe, err: 0, step: 2 * Math.PI / N }, P = [];
+        for (var i = 0; i <= N; i++) { var t = i % N * cv.step; P.push(add3(add3(C, e1, Math.cos(t) * cv.R), e2, Math.sin(t) * cv.R)); }
+        for (i = 0; i < N; i++) if (inn(P[i]) && inn(P[i + 1])) out.push({ a: P[i], b: P[i + 1], sharp: true, cv: cv });
+      });
+      return out;
     }
     // 這個視圖看得到的 Nozzle 端面（正圓或斜看成橢圓）→ 十字中心線 [{ tag, h, v 中心, R, k 短軸比例, e 短軸方向 }…]
     function faces(A, V, inn) {
