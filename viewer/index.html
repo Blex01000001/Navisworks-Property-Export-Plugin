@@ -224,7 +224,7 @@
   .tkg { margin: 12px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px 8px; }
   #tankPane .tkg h2 { margin: 0 -10px 6px; padding: 5px 10px; min-height: 32px; display: flex; align-items: center; color: var(--text); font-size: 13px; background: color-mix(in srgb, var(--accent) 9%, transparent); border-bottom: 1px solid var(--line); border-radius: 7px 7px 0 0; }
   .tkd + .tkd { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; } #tkCuts .tkc + .tkc { border-top: 1px solid var(--line); }
-  #tkTbl { display: flex; gap: 14px; font-size: 13px; }
+  #tkTbl { display: flex; gap: 14px; font-size: 13px; } #tkTbl [hidden] { display: none; }
   #tkLbl span { position: absolute; z-index: 3; pointer-events: none; padding: 1px 6px; border-radius: 4px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; white-space: nowrap; }
   @page { size: A3 landscape; margin: 0; }
   @media print {
@@ -449,7 +449,7 @@
       </section>
       <section class="tkg">
       <h2>表格</h2>
-      <div id="tkTbl"><label><input type="checkbox" id="tk_nz"> Nozzle</label><label><input type="checkbox" id="tk_pf"> 平台</label><label><input type="checkbox" id="tk_ld"> 爬梯</label></div>
+      <div id="tkTbl"><label><input type="checkbox" id="tk_nz"> Nozzle</label><label><input type="checkbox" id="tk_pf"> 平台</label><label><input type="checkbox" id="tk_ld"> 爬梯</label> <label id="tkSdRow"><input type="checkbox" id="tk_sd"> 鞍座</label></div>
       </section>
     </div>
   </div>
@@ -6815,7 +6815,7 @@
     }
     // ---------- 排版：A＝俯視圖、B＝立面圖，各自排成格子，A 在 B 上方或左邊；由大比例往小試，第一個放得下的就用 ----------
     var S1 = SHEETS[opt.paper] || SHEETS.A3, f = S1.f, S = { name: SHEETS[opt.paper] ? opt.paper : "A3", w: S1.w / f, h: S1.h / f, l: SHEET.l, m: SHEET.m }, TB = 124, LB = 13, G = 4;
-    var x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - TB, tables = opt.tbl.nz || opt.tbl.pf || opt.tbl.ld;
+    var x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - TB, tables = opt.tbl.nz || opt.tbl.pf || opt.tbl.ld || opt.tbl.sd;
     var info = [["槽體外徑／圓筒高", "Ø" + Math.round(v.R * 2000) + "／" + Math.round((v.z1 - v.z0) * 1000)], ["槽中心座標 E, N", el(dot(ctr, east)) + ", " + el(dot(ctr, north))], ["來源檔", fileBase(scene.meta && scene.meta.sourceFile)]];
     if (hz) info[0] = ["槽體外徑／筒身長", "Ø" + Math.round(v.R * 2000) + "／" + Math.round((v.s1 - v.s0) * 1000)], info[1] = ["槽體中心線", (lie.skew ? "" : (lie.ns ? "E " : "N ") + Math.round(dot(ctr, lie.ns ? east : north) * 1000) + "，") + "EL " + el(v.m[2])];
     if (hz && v.side.length) info.splice(1, 0, ["直筒外徑", v.side.map(function (b) { return (b.top ? "上 Ø" : "下 Ø") + Math.round(b.R * 2000); }).join("，")]);
@@ -7007,7 +7007,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
           return [n.tag, n.nps ? n.nps + "\"" + (n.guess ? "*" : "") : n.neck ? "Ø" + Math.round(n.neck * 2000) : "", n.rating, n.bent ? n.pos + "彎" : n.up ? (n.a[2] > 0 ? "頂" : "底") : "側", n.az == null ? "中心" : deg(n.az), q + el(n.z), q + Math.round(n.rad0 * 1000), [n.end, n.use].filter(Boolean).join(" ")];
         }) });
       });
-      if (opt.tbl.nz && cache.SD.length) TBL.push({ t: "鞍座表", H: [["編號", 27], ["距基準", 27], ["座標", 35], ["底面標高", 35]], r: cache.SD.map(function (g, i) { return ["鞍座 " + (i + 1), sgn(g.st), tankStCoord(v, off0, g.st), el(g.z)]; }) });
+      if (opt.tbl.sd && cache.SD.length) TBL.push({ t: "鞍座表", H: [["編號", 27], ["距基準", 27], ["座標", 35], ["底面標高", 35]], r: cache.SD.map(function (g, i) { return ["鞍座 " + (i + 1), sgn(g.st), tankStCoord(v, off0, g.st), el(g.z)]; }) });
       if (opt.tbl.nz && NZ.length) note.push("Nozzle：標高＝法蘭面中心，中心距＝槽體中心線到法蘭面。");
       if (opt.tbl.nz && NZ.some(function (n) { return n.cap; })) note.push("端＝開在槽體端部的 Nozzle，距基準量到法蘭面，中心距＝偏離中心線。");
       if (opt.tbl.nz && NZ.some(function (n) { return n.ecc; })) note.push("偏＝管子不朝槽體中心：角度、中心距取管口中心。");
@@ -7128,7 +7128,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
 
   // ---------- Nozzle & Platform（Info 頁）：右側換成設定欄，3D 畫面與圖紙並排，分界以半透明 BOX 顯示在模型上 ----------
   var tk = { on: false, sel: null, pick: null, scene: null, cache: null, sig: "", view: "split", box: true, zoom: false,
-    set: { paper: "A3", off: 0, tbl: { nz: true, pf: true, ld: true }, el: { S: true, E: true, N: false, W: false } } };
+    set: { paper: "A3", off: 0, tbl: { nz: true, pf: true, ld: true, sd: false }, el: { S: true, E: true, N: false, W: false } } };
   var tkPane = document.getElementById("tankPane"), tkLbl = document.getElementById("tkLbl");
   try { (function (o) {
     if (!o) return;
@@ -7156,12 +7156,12 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     return t;
   }
   // 要不要畫某張表：這座槽沒有平台（爬梯）時預設不畫，使用者勾了才畫（只記在這座槽）；其他情況用記住的設定
-  function tkNone(k) { var F = tk.cache && tk.cache.PF; return !!F && ((k === "pf" && !F.P.length) || (k === "ld" && !F.L.length)); }
+  function tkNone(k) { var F = tk.cache && tk.cache.PF; return !!F && ((k === "pf" && !F.P.length) || (k === "ld" && !F.L.length) || (k === "sd" && !tk.cache.SD.length)); }
   function tkTbl(k) { return tkNone(k) ? !!(tk.sel.tank.tkTbl && tk.sel.tank.tkTbl[k]) : tk.set.tbl[k]; }
   function tankOpt() {
     var c = tk.sel.tank.tkCut, el = {};
     TANK_EL.forEach(function (e) { el[e.id] = { on: tk.set.el[e.id], cuts: c.el[e.id] }; });
-    return { paper: tk.set.paper, off: tk.set.off, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, tbl: { nz: tkTbl("nz"), pf: tkTbl("pf"), ld: tkTbl("ld") }, cuts: c.cuts, el: el };
+    return { paper: tk.set.paper, off: tk.set.off, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, tbl: { nz: tkTbl("nz"), pf: tkTbl("pf"), ld: tkTbl("ld"), sd: tkTbl("sd") }, cuts: c.cuts, el: el };
   }
   function tkMm(x) { return Math.round(x * 1000); }
   function fillPane() {                                               // 設定欄：固定的欄位填值，分界清單重建
@@ -7172,7 +7172,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.getElementById("tkDatRow").hidden = !(ok && t.v.ax && tk.cache.SD);
     if (!ok) return;
     if (t.v.ax && tk.cache.SD) { var D = tankDatum(t, tk.cache, tk.set.off); document.getElementById("tkDat").innerHTML = D.L.map(function (q, i) { return "<option value='" + q.id + "'" + (i === D.i ? " selected" : "") + ">" + q.name + "　" + tankStCoord(t.v, tk.set.off, q.st) + "</option>"; }).join(""); }
-    ["nz", "pf", "ld"].forEach(function (k) { document.getElementById("tk_" + k).checked = tkTbl(k); });
+    ["nz", "pf", "ld", "sd"].forEach(function (k) { document.getElementById("tk_" + k).checked = tkTbl(k); });
+    document.getElementById("tkSdRow").hidden = !(tk.cache.SD && tk.cache.SD.length);   // 直立槽沒有鞍座
     var c = t.tank.tkCut, z0 = tkMm(t.lo[2]) + 50, z1 = tkMm(t.hi[2]) - 50, r = tkMm(Math.max(t.v.c[0] - t.lo[0], t.hi[0] - t.v.c[0], t.v.c[1] - t.lo[1], t.hi[1] - t.v.c[1]));
     function row(key, i, x, lab, lo, hi, name) {                      // 立面分界多一行座標
       return "<div class='tkc' data-k='" + key + "' data-i='" + i + "'><span>" + lab + "</span><input type='number' step='50' min='" + lo + "' max='" + hi + "' value='" + tkMm(x) + "' aria-label='" + name + "'><input type='range' step='10' min='" + lo + "' max='" + hi + "' value='" + tkMm(x) + "' aria-label='" + name + "'><button data-del title='刪除這個分界' aria-label='刪除這個分界'>✕</button>" + (key === "top" ? "" : "<b>＝ " + tankCoord(t.v, key, tk.set.off, x) + "</b>") + "</div>";
