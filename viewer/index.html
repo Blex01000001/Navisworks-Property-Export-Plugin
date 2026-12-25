@@ -472,7 +472,7 @@
     </section>
     <section class="tkg">
       <h2 class="edh">圖面<span class="help" tabindex="0">?<span class="tip">整個區域的分圖，一格是一張 A1；點格子就換到那張，3D 畫面的 BOX 也會跟著換。<br>・相鄰圖號、上下層圖號、索引圖都自動帶入。<br>・沒有管線、設備、支撐的格子（虛線）預設不出圖，旁邊的圖會標 DRAWING LIMIT；要出就點它再勾「出這張圖」。<br>・「全部 PDF」會開啟列印，一張一頁，印表機選「另存為 PDF」；「全部 DXF」打包成一個 ZIP。</span></span><button id="plPdf" title="把所有圖一次列印或存成一個 PDF">全部 PDF</button><button id="plDxf" title="把所有圖的 DXF 打包成一個 ZIP">全部 DXF</button></h2>
-      <div class="row" id="plLvRow"><label for="plLv" style="white-space:nowrap">樓層</label><select id="plLv"></select></div>
+      <div class="row" id="plLvRow"><label for="plLv" style="white-space:nowrap">樓層</label><select id="plLv" style="flex:1;min-width:0"></select></div>
       <div id="plMap"></div>
       <div class="row"><label for="plNo">這張的圖號</label><input type="text" id="plNo" class="plt"></div>
       <div class="row"><label><input type="checkbox" id="plOn"> 出這張圖</label><span id="plMsg" role="status"></span></div>
@@ -8307,7 +8307,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     });
     var col = TK_PAL[cur.at[2] % TK_PAL.length], P = box(cur.R, col, 0.13, 1);
     if (pl.grid.on.length > 1 && cur.on) L.push({ q: [[(P[4][0] + P[6][0]) / 2, (P[4][1] + P[6][1]) / 2, P[4][2]]], s: "▶ " + cur.no, c: col });
-    L.push({ q: P.slice(4), s: "上 " + planEl(cur.R[5]), c: col }, { q: P.slice(0, 4), s: "下 " + planEl(cur.R[4]), c: col });
+    else L.push({ q: P.slice(4), s: "上 " + planEl(cur.R[5]), c: col }, { q: P.slice(0, 4), s: "下 " + planEl(cur.R[4]), c: col });
     boxDraw(vp, G, L);
   }
 
