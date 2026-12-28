@@ -8892,7 +8892,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     planChanged();
   });
   document.getElementById("plSplit").addEventListener("click", function () { if (scene) { planAuto(); planChanged(); } });
-  document.getElementById("plBld").addEventListener("change", function () { 
+  document.getElementById("plBld").addEventListener("change", function () {
     var v = this.value, b = /^b/.test(v) && planBlds()[+v.slice(1)], a = bmBy(v); if (!b && !a) return; bmSay("");
     if (a) bmLink(a); else { if (pl.area) { pl.area = null; ["name", "own", "title"].forEach(function (k) { pl.set[k] = ""; }); pl.set.ax = ["", ""]; } pl.set.range = bmFit(b.R); pl.set.on = {}; pl.set.no = {}; planAuto(); } planChanged();
   });
