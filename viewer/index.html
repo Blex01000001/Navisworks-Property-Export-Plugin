@@ -151,6 +151,7 @@
   .page .row { height: 24px; padding: 0; gap: 6px; font-size: 12px; white-space: nowrap; }
   .page select, .page input[type=number], .page .row button { padding: 1px 4px; font-size: 12px; }
   .page .row label { display: flex; align-items: center; gap: 4px; }
+  .row[hidden] { display: none; }
   .page .row input[type=checkbox] { margin: 0; }
   .page input[type=number] { width: 60px; }
   .page input[type=range] { width: 150px; margin: 0; }
@@ -236,9 +237,16 @@
     body:has(#sheet:not([hidden])) > :not(main), #sheet:not([hidden]) .shBar { display: none; }
     main:has(#sheet:not([hidden])) { position: static; overflow: visible; background: none; }
     main:has(#sheet:not([hidden])) > :not(#sheet) { display: none; }
+    body.prAll #sheet { display: none !important; } body.prAll #prAll { display: block !important; } #prAll svg { display: block; width: var(--pw); height: var(--ph); break-after: page; } #prAll svg:last-child { break-after: auto; }
     #sheet, body.shOn:not(.shSheet):not(.shModel) #sheet { position: fixed; inset: 0; border: 0; background: #fff; } #sheetPaper { padding: 0; }
     #sheetPaper svg { width: var(--pw, 420mm); height: var(--ph, 297mm); max-width: none; max-height: none; transform: none !important; }
   }
+  #prAll { display: none; }
+  /* 管線平面圖：分圖的小地圖 */
+  #plMap svg { display: block; width: 100%; max-height: 260px; margin: 6px 0; } #plMap g { cursor: pointer; outline: none; } #plMap .c { fill: transparent; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  #plMap .off .c { stroke-dasharray: 3 3; fill: color-mix(in srgb, var(--muted) 12%, transparent); } #plMap g:hover .c, #plMap g:focus-visible .c { fill: color-mix(in srgb, var(--accent) 18%, transparent); } #plMap .cur .c { fill: color-mix(in srgb, var(--accent) 28%, transparent); stroke: var(--accent); stroke-width: 2; }
+  #plMap .bg { fill: color-mix(in srgb, var(--muted) 45%, transparent); stroke: none; } #plMap text { fill: var(--text); font-weight: 600; text-anchor: middle; pointer-events: none; } #plMap .off text { fill: var(--muted); font-weight: 400; }
+  #plMsg { color: var(--muted); font-size: 12px; } #plCuts .tke { font-size: 13px; } #plCuts .tkn { padding-bottom: 3px; }
   /* 框選矩形、量距標籤 */
   #boxSel { position: absolute; border: 1px dashed var(--accent); background: rgba(37,99,235,.12); pointer-events: none; display: none; z-index: 4; }
   #measLbl { position: absolute; pointer-events: none; display: none; z-index: 4; font: 600 12px/1.3 system-ui, sans-serif; padding: 3px 7px; border-radius: 5px;
@@ -393,9 +401,9 @@
     </div>
     <div class="grp">
       <div class="gb">
-        <button class="rb" id="planBtn" title="把一個範圍的管線、結構、設備畫成 A1 平面圖（右側開啟設定欄）" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M7 4v16 M17 4v16"/><path class="a" d="M3 9h10v11 M3 12h7v8"/></svg><span class="bl">管線平面圖</span></button>
+        <button class="rb" id="planBtn" title="把整個區域或建築的管線、結構、設備分成多張 A1 平面圖（右側開啟設定欄）" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M7 4v16 M17 4v16"/><path class="a" d="M3 9h10v11 M3 12h7v8"/></svg><span class="bl">管線平面圖</span></button>
       </div>
-      <div class="gt">平面圖<span class="help" tabindex="0">?<span class="tip"><b>管線平面圖</b>：由上往下看，把 BOX 範圍內的土木、鋼構、樓梯、爬梯、欄杆、設備、管線和支撐畫成一張 A1。<br>・按下後右側換成設定欄，先設定範圍（東西南北與上下標高）；「上」設在上一層樓板底下，管線才不會被蓋住。<br>・柱線由模型裡的柱自動找，兩個方向的柱號可以改。<br>・PipeRun、柱位、設備、支撐的標註自動找空白處放。<br>・四周填相鄰圖號；沒有填就標 DRAWING LIMIT。<br>・不想畫的物件，在選集樹或「顯示」頁的類別把它隱藏。不畫保溫。</span></span></div>
+      <div class="gt">平面圖<span class="help" tabindex="0">?<span class="tip"><b>管線平面圖</b>：由上往下看，畫出土木、鋼構、樓梯、爬梯、欄杆、設備、管線和支撐，一個 BOX 一張 A1。<br>・先在右側設定整個區域的範圍，再按「自動分圖」依平面與樓層分成多張；分界可以自己移動、增刪。<br>・圖號、相鄰與上下層圖號、索引圖自動帶入；「全部 PDF」「全部 DXF」一次輸出。<br>・柱線由模型裡的柱自動找，兩個方向的柱號可以改。<br>・PipeRun、柱位、設備、支撐的標註自動找空白處放。<br>・旁邊沒有圖就標 DRAWING LIMIT；要接別的區域時填「區域外側的圖號」。<br>・不想畫的物件，在選集樹或「顯示」頁的類別把它隱藏。不畫保溫。</span></span></div>
     </div>
   </div>
 </header>
@@ -426,6 +434,7 @@
     <div class="shBar"><b>預覽</b><span id="sheetMsg" role="status"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
     <div id="sheetPaper"></div>
   </div>
+  <div id="prAll" aria-hidden="true"></div>
 </main>
 <div id="modelsPanel" class="pop" role="dialog" aria-label="來源檔" hidden><div class="tree" id="models"><div class="tf">尚未載入。</div></div></div>
 <div id="rstPop" class="pop" role="alertdialog" aria-labelledby="rstMsg" hidden><div id="rstMsg">要清除這個物件的所有調整嗎？</div><div class="btns"><button id="rstNo">取消</button><button id="rstYes">重設</button></div></div>
@@ -462,17 +471,28 @@
       <div class="row"><label><input type="checkbox" id="plBox"> 在模型上顯示範圍 BOX</label></div>
     </section>
     <section class="tkg">
+      <h2 class="edh">圖面<span class="help" tabindex="0">?<span class="tip">整個區域的分圖，一格是一張 A1；點格子就換到那張，3D 畫面的 BOX 也會跟著換。<br>・相鄰圖號、上下層圖號、索引圖都自動帶入。<br>・沒有管線、設備、支撐的格子（虛線）預設不出圖，旁邊的圖會標 DRAWING LIMIT；要出就點它再勾「出這張圖」。<br>・「全部 PDF」會開啟列印，一張一頁，印表機選「另存為 PDF」；「全部 DXF」打包成一個 ZIP。</span></span><button id="plPdf" title="把所有圖一次列印或存成一個 PDF">全部 PDF</button><button id="plDxf" title="把所有圖的 DXF 打包成一個 ZIP">全部 DXF</button></h2>
+      <div class="row" id="plLvRow"><label for="plLv" style="white-space:nowrap">樓層</label><select id="plLv" style="flex:1;min-width:0"></select></div>
+      <div id="plMap"></div>
+      <div class="row"><label for="plNo">這張的圖號</label><input type="text" id="plNo" class="plt"></div>
+      <div class="row"><label><input type="checkbox" id="plOn"> 出這張圖</label><span id="plMsg" role="status"></span></div>
+    </section>
+    <section class="tkg">
       <h2>圖紙</h2>
       <div class="row" id="plOpt"></div>
-      <div class="row"><label for="plName">圖名／圖號</label><input type="text" id="plName" class="plt"></div>
+      <div class="row"><label for="plName">起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「圖面」點那張再改圖號。</span></span></label><input type="text" id="plName" class="plt"></div>
       <div class="row"><label for="plScale">比例</label><select id="plScale"></select></div>
     </section>
     <section class="tkg">
-      <h2 class="edh">範圍<span class="help" tabindex="0">?<span class="tip">這張圖要畫的範圍（模型座標，mm）；東、北為正，西、南為負。超出的部分切掉。<br>・上、下是標高：一層樓一張圖時，「上」設在上一層樓板或鋼梁的底下，「下」設在本層樓板的下緣。<br>・「選取的」：用目前選取的物件加 1 m。</span></span><button id="plSel" title="用選取的物件當範圍，四周多留 1 m">選取的</button><button id="plAll" title="整個模型">全部</button></h2>
+      <h2 class="edh">區域範圍<span class="help" tabindex="0">?<span class="tip">要出圖的整個區域或建築（模型座標，mm）；東、北為正，西、南為負，上、下是標高。超出的部分切掉。<br>・「選取的」：用目前選取的物件加 1 m。</span></span><button id="plSel" title="用選取的物件當範圍，四周多留 1 m">選取的</button><button id="plAll" title="整個模型">全部</button></h2>
       <div id="plRange"></div>
     </section>
     <section class="tkg">
-      <h2 class="edh">四周連接的圖號<span class="help" tabindex="0">?<span class="tip">填旁邊那張平面圖的圖號，圖上會標 MATCH LINE、座標與 CONT. ON DWG.；沒有填就標 DRAWING LIMIT。</span></span></h2>
+      <h2 class="edh">分圖<span class="help" tabindex="0">?<span class="tip">把區域切成很多張圖，每條分界都可以改數值或拖滑桿。<br>・「自動分圖」：依目前的比例（自動時用 1:50）切成放得下的張數，分界取在兩柱中間並避開設備；標高依梁和樓板找出樓層，切在上一層結構的底下。會取代現有的分界與個別圖號。<br>・每張圖用同一個比例。</span></span><button id="plSplit" title="依比例、柱線和樓層自動切">自動分圖</button></h2>
+      <div id="plCuts"></div>
+    </section>
+    <section class="tkg">
+      <h2 class="edh">區域外側的圖號<span class="help" tabindex="0">?<span class="tip">區域裡相鄰的圖號會自動帶入，這裡只填<b>整個區域外側</b>接的平面圖圖號，圖上會標 MATCH LINE、座標與 CONT. ON DWG.；沒有填就標 DRAWING LIMIT。</span></span></h2>
       <div class="tkc"><span>北</span><input type="text" id="plAdjN" class="plt" placeholder="DRAWING LIMIT" aria-label="北邊的圖號"></div>
       <div class="tkc"><span>南</span><input type="text" id="plAdjS" class="plt" placeholder="DRAWING LIMIT" aria-label="南邊的圖號"></div>
       <div class="tkc"><span>西</span><input type="text" id="plAdjW" class="plt" placeholder="DRAWING LIMIT" aria-label="西邊的圖號"></div>
@@ -7328,6 +7348,11 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // ============================================================
   // 每個物件各自取線並記住（planGeo），跨出 BOX 的才切開重算 → 合成一份網格算遮擋，再依類別分圖層投影。
   //   標註（planPlacer）：把畫好的線條點陣化，每個標註試不同方向與距離，挑壓到圖面、引線、其他標註最少的位置。
+  // 版面（mm，放大到 A1 之前）：四周留給柱號、尺寸、連接資訊、圖名；w、h＝圖面可用的寬高
+  var PLAN_S = { w: SHEETS.A1.w / SHEETS.A1.f, h: SHEETS.A1.h / SHEETS.A1.f, l: SHEET.l / SHEETS.A1.f, m: SHEET.m / SHEETS.A1.f, name: "A1" }, PLAN_M = { tb: 78, l: 36, t: 36, r: 14, b: 27 };
+  PLAN_M.w = PLAN_S.w - PLAN_S.l - PLAN_S.m - PLAN_M.tb - PLAN_M.l - PLAN_M.r; PLAN_M.h = PLAN_S.h - 2 * PLAN_S.m - PLAN_M.t - PLAN_M.b;
+  function planCap(sc) { var u = 1000 / sc / SHEETS.A1.f; return [PLAN_M.w / u, PLAN_M.h / u]; }   // 這個比例一張圖放得下幾公尺（東西、南北）
+  function planFit(W, D) { for (var k = 0; k < SHEET_SCALES.length; k++) { var c = planCap(SHEET_SCALES[k]); if (W <= c[0] + 1e-6 && D <= c[1] + 1e-6) return SHEET_SCALES[k]; } return SHEET_SCALES[k - 1]; }
   var PLAN_MAX_TRI = 500000, PLAN_LAY = ["cv", "st", "ac", "eq", "sp", "pp"], PLAN_EDGE = ["W", "E", "S", "N"];
   function planLayer(o) {
     var k = o.kind, id = String(o.sp["3DInteropClassID"] || ""), nm = tankName(o);
@@ -7373,7 +7398,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   function planSup(s) { return /^\s*([^-\s]+)/.exec(s) ? RegExp.$1 : s; }   // 「11C-A-CR20-20B(316L)」→「11C」
   function planGeo(o, cache) {
     var sig = (o.edit ? JSON.stringify(o.edit) : "") + "|" + useMeshes, g = cache.get(o);
-    if (!g || g.sig !== sig) { g = { sig: sig, M: sheetMesh([o], false, true) }; g.E = sheetEdges(g.M); sheetCurves(g.M, g.E); cache.set(o, g); }
+    if (!g || g.sig !== sig) {
+      if ((cache.tris || 0) > 1500000) { cache.clear(); cache.tris = 0; }   // 整廠連續出圖時，舊的先丟掉，記憶體才夠
+      g = { sig: sig, M: sheetMesh([o], false, true) }; g.E = sheetEdges(g.M); sheetCurves(g.M, g.E); cache.set(o, g); cache.tris = (cache.tris || 0) + g.M.T.length;
+    }
     return g;
   }
   // 範圍 R 內的物件 → { A 合併的網格（含切口）, E: { 圖層: 邊 }, L 物件 }
@@ -7476,20 +7504,104 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
         return best;
       } };
   }
-  // opt：{ range, scale, dim, hid, name, adj: { N, S, E, W }, ax: [東西向柱線, 南北向柱線], tag: { run, col, sup, eq, el } }；cache：各物件取好的線與投影結果
+  // 索引圖：同一層的分圖位置，這張畫斜線。map：[{ R 範圍, no 圖號, on 有沒有出圖, cur 是不是這張 }…]
+  function planKey(pen, map, x, y, w, h) {
+    var B = [Infinity, -Infinity, Infinity, -Infinity], names = planShort(map.map(function (c) { return c.no; }));
+    map.forEach(function (c) { B[0] = Math.min(B[0], c.R[0]); B[1] = Math.max(B[1], c.R[1]); B[2] = Math.min(B[2], c.R[2]); B[3] = Math.max(B[3], c.R[3]); });
+    var u = Math.min(w / (B[1] - B[0]), h / (B[3] - B[2])); pen.text(x - 1.5, y, "索引圖", 3.2, { b: 1 }); y += 3;
+    map.forEach(function (c, i) {
+      var a = x + (c.R[0] - B[0]) * u, b = x + (c.R[1] - B[0]) * u, t = y + (B[3] - c.R[3]) * u, e = y + (B[3] - c.R[2]) * u, s = names[i], sz = Math.min(2.2, (b - a - 0.6) / Math.max(1, textW(s, 1)), (e - t) * 0.7);
+      pen.poly("thin", [[a, t], [b, t], [b, e], [a, e]], true); if (!c.on) return;
+      if (c.cur) for (var d = a - (e - t) + 1.5; d < b; d += 1.5) {    // 45° 斜線，切在格子裡
+        var p = Math.max(a, d), q = Math.min(b, d + e - t); if (q > p) pen.line("co", p, e - (p - d), q, e - (q - d));
+      }
+      if (sz > 0.8) pen.text((a + b) / 2, (t + e) / 2 + sz * 0.36, s, sz, { mid: 1, b: c.cur ? 1 : 0 });
+    });
+  }
+  function planShort(L) {                                             // 一串圖號去掉共同的開頭（切在「-」後面），小格子才寫得下
+    var A = L.filter(Boolean), p = A.length > 1 ? A[0] : ""; A.forEach(function (s) { while (s.indexOf(p) !== 0) p = p.slice(0, -1); });
+    p = p.slice(0, p.lastIndexOf("-") + 1); return L.map(function (s) { return s ? s.slice(p.length) || s : ""; });
+  }
+  // ---------- 一個區域分成很多張：東西、南北、標高各有幾條分界，每一格是一張圖 ----------
+  // 有內容的格子：物件（用網格時逐三角形）的外框落在哪幾格。回傳 { id: { n 物件數, m 管線／設備／支撐數 } }，id＝"東西,南北,標高" 的序號
+  function planContent(items, E) {
+    var out = {};
+    function span(e, lo, hi) { var a = -1, b = -1; for (var i = 0; i + 1 < e.length; i++) if (e[i + 1] - e[i] > 1e-6 && lo < e[i + 1] - 1e-4 && hi > e[i] + 1e-4) { if (a < 0) a = i; b = i; } return a < 0 ? null : [a, b]; }
+    items.forEach(function (o) {
+      var lay = planLayer(o), main = lay === "pp" || lay === "eq" || lay === "sp", hit = {}, c = scene.center;
+      function put(lo, hi) {
+        var s = [0, 1, 2].map(function (k) { return span(E[k], lo[k], hi[k]); }); if (!s[0] || !s[1] || !s[2]) return false;
+        for (var i = s[0][0]; i <= s[0][1]; i++) for (var j = s[1][0]; j <= s[1][1]; j++) for (var k = s[2][0]; k <= s[2][1]; k++) hit[i + "," + j + "," + k] = 1;
+        return s.every(function (q) { return q[0] === q[1]; });
+      }
+      if (!put(o.bmin, o.bmax) && useMeshes && o.mesh && Object.keys(hit).length) {   // 跨好幾格：大型彎管、L 形結構的外框會包到空的格子，改看每個三角形
+        hit = {};
+        var m = o.mesh, xf = editXf(o), P = new Float64Array(m.vcount * 3), v = [0, 0, 0], i, k;
+        for (i = 0; i < m.vcount; i++) { meshVertex(o, i, xf, v); for (k = 0; k < 3; k++) P[3 * i + k] = v[k] + c[k]; }
+        for (i = 0; i < m.idx.length; i += 3) {
+          var lo = [0, 0, 0], hi = [0, 0, 0]; for (k = 0; k < 3; k++) { var a = P[3 * m.idx[i] + k], b = P[3 * m.idx[i + 1] + k], d = P[3 * m.idx[i + 2] + k]; lo[k] = Math.min(a, b, d); hi[k] = Math.max(a, b, d); }
+          put(lo, hi);
+        }
+      }
+      for (var id in hit) { var q = out[id] || (out[id] = { n: 0, m: 0 }); q.n++; if (main) q.m++; }
+    });
+    return out;
+  }
+  // 起始圖號往後編：最後一段數字遞增、位數不變；沒有數字時加 -001
+  function planNumber(start, i, many) {
+    var m = /^(.*?)(\d+)(\D*)$/.exec(start); if (!many && i === 0) return start;
+    if (!m) return start + "-" + ("00" + (i + 1)).slice(-3);
+    var n = String(parseInt(m[2], 10) + i); while (n.length < m[2].length) n = "0" + n; return m[1] + n + m[3];
+  }
+  // 自動分界（公尺）：等分成放得下的張數，再移到最近的兩柱中間（沒有柱就取整 0.5 m），並避開設備
+  function planSplit(lo, hi, cap, ax, eq, k) {
+    var W = hi - lo, C = [], n0 = Math.max(1, Math.ceil(W / cap - 1e-6)), i;
+    for (i = 1; i < ax.length; i++) C.push((ax[i - 1].x + ax[i].x) / 2);
+    for (var x = Math.ceil(lo * 2) / 2; x < hi; x += 0.5) if (!ax.length || x < ax[0].x - 1 || x > ax[ax.length - 1].x + 1) C.push(x);
+    C.sort(function (a, b) { return a - b; });
+    function cost(x) { return eq.reduce(function (n, o) { return n + (o.bmin[k] < x - 0.05 && o.bmax[k] > x + 0.05 ? 1 : 0); }, 0) * 3; }
+    for (var n = n0; n < n0 + 4; n++) {
+      var out = [], at = lo, ok = true;
+      for (i = 1; i < n && ok; i++) {
+        var t = at + (hi - at) / (n - i + 1), best = null, bc = Infinity;
+        C.forEach(function (x) { if (x <= at + 0.5 || x > at + cap || x >= hi - 0.5 || hi - x > cap * (n - i)) return; var c = Math.abs(x - t) + cost(x); if (c < bc) { bc = c; best = x; } });
+        if (best == null) ok = false; else { out.push(best); at = best; }
+      }
+      if (ok && hi - at <= cap + 1e-6) return out;
+    }
+    for (out = [], i = 1; i < n0; i++) out.push(lo + W * i / n0); return out;
+  }
+  // 樓層：梁、樓板、格柵的頂面依水平長度加權，集中在同一高程的就是一層 → 分界（切在那一層結構的底下，樓板和梁歸上面那張）
+  function planFloors(L, lo, hi) {
+    var F = [];
+    L.forEach(function (o) {
+      var l = planLayer(o), s = o.size, a = Math.max(s[0], s[1]), b = Math.min(s[0], s[1]);
+      if ((l !== "st" && l !== "cv") || s[2] > 1.2 || a < 1.5 || a < 2 * s[2] || (l === "cv" && b < 0.8)) return;
+      F.push({ t: o.bmax[2], b: o.bmin[2], w: l === "cv" ? Math.min(60, a * b) : a });
+    });
+    F.sort(function (a, b) { return a.t - b.t; });
+    var G = [], big = 0; F.forEach(function (f) { var g = G[G.length - 1]; if (!g || f.t - g.t > 0.35) G.push(g = { t: f.t, w: 0, b: Infinity, L: [] }); g.w += f.w; g.L.push(f); g.t = Math.max(g.t, f.t); big = Math.max(big, g.w); });
+    var out = [];
+    G.filter(function (g) { return g.w >= 0.3 * big; }).forEach(function (g) {
+      var B = g.L.map(function (f) { return f.b; }).sort(function (a, b) { return a - b; }), z = Math.floor(B[Math.floor(B.length / 10)] * 100 - 1e-6) / 100, p = out[out.length - 1];
+      if (z < lo + 2 || z > hi - 0.3) return;                         // 最下面一層本來就是底
+      if (p && z - p.z < 2.2) { if (g.w > p.w) { p.z = z; p.w = g.w; } } else out.push({ z: z, w: g.w });
+    });
+    return out.map(function (q) { return q.z; });
+  }
+  // opt：{ range, scale, dim, hid, name, adj: { N, S, E, W }, up／down 上下層圖號, map 索引圖, ax: [東西向柱線, 南北向柱線], tag: { run, col, sup, eq, el } }；cache：各物件取好的線與投影結果
   function buildPlan(opt, cache) {
     var R = opt.range, W = R[1] - R[0], D = R[3] - R[2], k, V = cache.V || (cache.V = sheetViews(null).top);
     if (!(W > 0.1 && D > 0.1 && R[5] - R[4] > 0.05)) return { err: "範圍太小：東要大於西、北要大於南、上要大於下。" };
-    var key = R.join(",") + "|" + opt.hid + "|" + opt.sig, G = cache.G;
-    if (!G || cache.key !== key) {
+    var key = R.join(",") + "|" + opt.hid + "|" + opt.sig, hit = (cache.old || (cache.old = [])).filter(function (o) { return o.key === key; })[0], G = hit && hit.G;   // 最近幾張圖的投影結果留著，切換回去不用重算
+    if (!G) {
       G = planScene(R, cache.geo); if (G.err) return G;
       if (!G.A.T.length) return { err: "這個範圍內沒有可以畫的物件。" };
       G.view = {}; PLAN_LAY.forEach(function (l) { if (!G.E[l].length) return; var r = sheetView2d(G.A, G.E[l], V, opt.hid); r.box = [R[0], R[2], R[1], R[3]]; G.view[l] = r; });
-      G.pipes = planPipes(G, R, V); cache.G = G; cache.key = key;
+      G.pipes = planPipes(G, R, V); cache.old.push({ key: key, G: G }); if (cache.old.length > 4) cache.old.shift();
     }
-    var S1 = SHEETS.A1, f = S1.f, S = { w: S1.w / f, h: S1.h / f, l: SHEET.l / f, m: SHEET.m / f, name: "A1" }, TB = 78, ML = 36, MT = 36, MR = 14, MB = 27;
-    var x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - TB, aw = dx - x0 - ML - MR, ah = y1 - y0 - MT - MB, sc = opt.scale;   // ML、MT：放柱號、尺寸、連接資訊；MR、MB：連接資訊、圖名
-    if (!sc) for (k = 0; k < SHEET_SCALES.length; k++) { sc = SHEET_SCALES[k]; if (W * 1000 / sc / f <= aw && D * 1000 / sc / f <= ah) break; }
+    var S1 = SHEETS.A1, f = S1.f, S = PLAN_S, TB = PLAN_M.tb, ML = PLAN_M.l, MT = PLAN_M.t, MR = PLAN_M.r, MB = PLAN_M.b;
+    var x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - TB, aw = PLAN_M.w, ah = PLAN_M.h, sc = opt.scale || planFit(W, D);
     var u = 1000 / sc / f, w = W * u, h = D * u;
     if (w > aw + 0.01 || h > ah + 0.01) return { err: "1:" + sc + " 放不下這個範圍（圖面最多 " + (aw / u).toFixed(1) + " × " + (ah / u).toFixed(1) + " m），請縮小範圍或改用較小的比例。" };
     var L = x0 + ML + (aw - w) / 2, T = y0 + MT + (ah - h) / 2, r = L + w, b = T + h, pen = sheetPen(), X = function (x) { return L + (x - R[0]) * u; }, Y = function (y) { return b - (y - R[2]) * u; };
@@ -7632,7 +7744,9 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     sheetNorth(pen, V, x0 + 10, y0 + 13);
     sheetTitle(pen, { tb: TB, title: "管線平面圖", name: opt.name, S: S });
     var note = ["尺寸單位 mm，管線尺寸量到管中心。", "座標與標高取自模型（EL＝模型 Z）。"];
-    pen.text(dx + 1.5, y0 + 5, "註記", 3.2, { b: 1 }); note.forEach(function (s, i) { pen.text(dx + 1.5, y0 + 10 + i * 4, s, 2.2, { lab: 1 }); });
+    pen.text(dx + 1.5, y0 + 5, "註記", 3.2, { b: 1 }); if (opt.up) note.push("上層平面圖：" + opt.up); if (opt.down) note.push("下層平面圖：" + opt.down);
+    note.forEach(function (s, i) { pen.text(dx + 1.5, y0 + 10 + i * 4, s, 2.2, { lab: 1, fit: TB - 3 }); });
+    if (opt.map) planKey(pen, opt.map, dx + 3, y0 + 16 + note.length * 4, TB - 6, 110);
     var list = sheetZoom(pen.list, f), Z = { name: "A1", w: S1.w, h: S1.h, f: f, plan: true };
     return { svg: sheetSvg(list, Z), list: list, S: Z, name: opt.name, scale: sc, clash: clash, stat: stat, axes: AX, count: G.L.length, tris: G.A.T.length };
   }
@@ -7649,7 +7763,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (useMeshes && meshLoading) r = { err: "網格還在載入，載入完會自動更新。" };
     else if (plan) try {
       if (shZoom) { shZoom = false; var pr = pl.set.range; sheetLook({ lo: [pr[0], pr[2], pr[4]], hi: [pr[1], pr[3], pr[5]] }); }
-      r = buildPlan(planOpt(), pl.cache);
+      if (!pl.cur) r = { err: "這個區域沒有要出的圖。請確認範圍，或在「圖面」點選格子並勾「出這張圖」。" }; else { r = buildPlan(planOpt(pl.cur), pl.cache); }
     } catch (err) { r = { err: "產生圖紙失敗：" + err.message }; }
     else try {
       sel = tank ? tk.sel : supPick();
@@ -7661,7 +7775,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (!tank && !plan) document.getElementById("supName").textContent = sel && sel.name ? sel.name : "";
     sheetPaper.innerHTML = r.svg || "<p></p>";
     if (r.err) sheetPaper.firstChild.textContent = r.err;
-    else if (plan) msg.textContent = r.count + " 個物件；標註 " + r.stat.run + " 條 PipeRun、" + r.stat.col + " 個柱位、" + r.stat.eq + " 座設備、" + r.stat.sup + " 組支撐" + (r.axes[0].length || r.axes[1].length ? "" : "；⚠ 找不到柱線，可在「柱號」指定座標") + (r.clash ? "；⚠ " + r.clash + " 個標註和其他標註重疊，請縮小範圍或放大比例" : "");
+    else if (plan) msg.textContent = (pl.grid.on.length > 1 ? r.name + "（共 " + pl.grid.on.length + " 張）；" : "") + r.count + " 個物件；標註 " + r.stat.run + " 條 PipeRun、" + r.stat.col + " 個柱位、" + r.stat.eq + " 座設備、" + r.stat.sup + " 組支撐" + (r.axes[0].length || r.axes[1].length ? "" : "；⚠ 找不到柱線，可在「柱號」指定座標") + (r.clash ? "；⚠ " + r.clash + " 個標註和其他標註重疊，請縮小範圍或放大比例" : "");
     else {
       var fitted = sel.items.filter(function (o) { return !(useMeshes && o.mesh); }).length;
       msg.textContent = sel.name + "（" + sel.items.length + " 個零件" + (fitted ? "，其中 " + fitted + " 個沒有網格，用推測形狀" : "") + (tank ? "；" + r.nozzles.length + " 個 Nozzle、" + r.platforms.length + " 塊平台、" + r.ladders.length + " 座爬梯" + (r.lost ? "；⚠ 表格有 " + r.lost + " 列放不下，請改用 A1" : "") : "") + (!r.around ? "" : r.around.err ? "；⚠ BOX 裡的周圍物件太多，請把 BOX 縮小" : "；周圍 " + r.around.items.length + " 個物件") + "）";
@@ -7961,7 +8075,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
 
   // ---------- 管線平面圖（Info 頁）：右側設定欄；範圍以半透明 BOX 顯示在模型上 ----------
   var pl = { cache: { geo: new Map() }, scene: null, all: null, sig: "", src: "", set: null };
-  function planDefault() { return { range: null, scale: 0, name: "", adj: { N: "", S: "", E: "", W: "" }, ax: ["", ""], tag: { run: true, col: true, sup: true, eq: true, el: false }, box: true }; }
+  function planDefault() { return { range: null, scale: 0, name: "", adj: { N: "", S: "", E: "", W: "" }, ax: ["", ""], tag: { run: true, col: true, sup: true, eq: true, el: false }, box: true, cut: [[], [], []], on: {}, no: {}, cur: "" }; }   // cut：東西、南北、標高的分界（公尺，由小到大）；on、no：個別格子的「出這張圖」與圖號，鍵是格子序號「東西,南北,標高」
   // 範圍、圖名、連接圖號、柱號跟著來源檔記住；換了別的模型只沿用標註的開關
   function planSync() {
     if (pl.scene === scene) return;
@@ -7974,24 +8088,91 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
         if (Array.isArray(o.range) && o.range.length === 6 && o.range.every(function (x) { return typeof x === "number" && isFinite(x); })) d.range = o.range;
         if (SHEET_SCALES.indexOf(o.scale) >= 0) d.scale = o.scale;
         d.name = String(o.name || ""); PLAN_EDGE.forEach(function (e) { d.adj[e] = String((o.adj || {})[e] || ""); }); d.ax = [0, 1].map(function (i) { return String((o.ax || [])[i] || ""); });
+        if (Array.isArray(o.cut)) d.cut = [0, 1, 2].map(function (k) { return (Array.isArray(o.cut[k]) ? o.cut[k] : []).filter(function (x) { return typeof x === "number" && isFinite(x); }).sort(function (a, b) { return a - b; }); });
+        for (k in o.on || {}) d.on[k] = !!o.on[k]; for (k in o.no || {}) d.no[k] = String(o.no[k]); d.cur = String(o.cur || "");
       }
     }
     pl.set = d; pl.all = planBounds(scene.items.filter(function (o) { return !!o.bmin && KIND_BY_ID[o.kind].on && o.kind !== "generic"; }), 0, 0.5);
     if (!d.range) d.range = pl.all.slice();
   }
   function planSig() { return scene.items.map(function (o, i) { return planShown(o) ? i + (o.edit ? JSON.stringify(o.edit) : "") : ""; }).join(",") + "|" + useMeshes + meshLoading; }   // 物件的顯示、調整有變才重畫；只是換選取不用
-  function planOpt() {
-    var s = pl.set, o = { sig: pl.sig, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, name: s.name.trim() || pl.src };
-    ["range", "scale", "adj", "ax", "tag"].forEach(function (k) { o[k] = s[k]; }); return o;
+  // 分界 → 格子與圖號：{ E 三個方向的邊, cells, on 要出的圖（依圖號順序）, scale 共用的比例 }；設定或物件沒變就沿用
+  function planGrid() {
+    var s = pl.set, R = s.range, key = JSON.stringify([R, s.cut, s.on, s.no, s.name, s.scale]) + pl.sig, ck = JSON.stringify([R, s.cut]) + pl.sig;
+    if (pl.grid && pl.grid.key === key) return pl.grid;
+    var E = [0, 1, 2].map(function (k) { return [R[2 * k]].concat(s.cut[k], [R[2 * k + 1]]).map(function (x) { return Math.max(R[2 * k], Math.min(R[2 * k + 1], x)); }); });   // 落在區域外的分界先夾住，格子序號才不會跟著範圍變
+    if (pl.ck !== ck) { pl.ck = ck; pl.content = planContent(scene.items.filter(planShown), E); }
+    var G = { key: key, E: E, cells: [], by: {}, on: [] };
+    for (var k = 0; k + 1 < E[2].length; k++) for (var j = E[1].length - 2; j >= 0; j--) for (var i = 0; i + 1 < E[0].length; i++) {   // 由下層到上層、由北到南、由西到東
+      var id = i + "," + j + "," + k, Q = [E[0][i], E[0][i + 1], E[1][j], E[1][j + 1], E[2][k], E[2][k + 1]], n = pl.content[id];
+      if (Q[1] - Q[0] < 0.1 || Q[3] - Q[2] < 0.1 || Q[5] - Q[4] < 0.05) continue;
+      var c = { id: id, at: [i, j, k], R: Q, n: n ? n.n : 0, on: s.on[id] != null ? s.on[id] : !!(n && n.m) }; G.cells.push(c); G.by[id] = c; if (c.on) G.on.push(c);
+    }
+    if (G.cells.length === 1 && s.on[G.cells[0].id] == null) { G.cells[0].on = true; G.on = [G.cells[0]]; }   // 只有一張時一律出圖
+    G.on.forEach(function (c, i) { c.auto = planNumber(s.name.trim() || pl.src || "PLAN", i, G.on.length > 1); c.no = (s.no[c.id] || "").trim() || c.auto; });
+    var w = 0, d = 0; G.on.forEach(function (c) { w = Math.max(w, c.R[1] - c.R[0]); d = Math.max(d, c.R[3] - c.R[2]); });
+    G.scale = s.scale || planFit(w, d);
+    return (pl.grid = G);
+  }
+  function planNext(G, c, k, d) {                                      // 往某個方向的下一格（跳過寬度是 0 的）；到區域邊界時是 null
+    var a = c.at.slice(); for (a[k] += d; a[k] >= 0 && a[k] + 1 < G.E[k].length; a[k] += d) if (G.by[a.join(",")]) return G.by[a.join(",")];
+    return null;
+  }
+  function planCur() {                                                // 目前這張；沒指定或已經不存在時取第一張要出的圖
+    var G = planGrid(); pl.cell = G.by[pl.set.cur] || G.on[0] || G.cells[0] || null; pl.cur = pl.cell && pl.cell.on ? pl.cell : null;
+  }
+  function planOpt(c) {
+    var s = pl.set, G = pl.grid, o = { sig: pl.sig, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, name: c.no, range: c.R, scale: G.scale, ax: s.ax, tag: s.tag, adj: {} };
+    [["W", 0, -1], ["E", 0, 1], ["S", 1, -1], ["N", 1, 1]].forEach(function (q) { var n = planNext(G, c, q[1], q[2]); o.adj[q[0]] = n ? n.no || "" : s.adj[q[0]]; });
+    [["down", -1], ["up", 1]].forEach(function (q) { var n = planNext(G, c, 2, q[1]); o[q[0]] = n && n.no; });
+    var L = G.cells.filter(function (x) { return x.at[2] === c.at[2]; });
+    if (L.length > 1) o.map = L.map(function (x) { return { R: x.R, no: x.no || "", on: x.on, cur: x === c }; });
+    return o;
   }
   var plPane = document.getElementById("planPane"), plRows = document.getElementById("plRange");
   plRows.innerHTML = ["西", "東", "南", "北", "下", "上"].map(function (n, i) {
     var a = "aria-label='範圍的" + n + "界（mm）'"; return "<div class='tkc' data-i='" + i + "'><span>" + n + "</span><input type='number' step='100' " + a + "><input type='range' step='100' " + a + "></div>";
   }).join("");
   document.getElementById("plScale").innerHTML = "<option value='0'>自動</option>" + SHEET_SCALES.filter(function (s) { return s >= 20 && s <= 500; }).map(function (s) { return "<option value='" + s + "'>1:" + s + "</option>"; }).join("");
+  // 分界清單：三個方向各一組；key＝方向、i＝第幾條
+  var PLAN_CUT = [["東西向", "東西向的分界（mm，東為正）"], ["南北向", "南北向的分界（mm，北為正）"], ["標高", "樓層的分界標高（mm）"]];
+  function fillCuts(skip) {
+    var s = pl.set;
+    if (skip && skip.closest("#plCuts") && skip.type) document.querySelectorAll("#plCuts .tkc").forEach(function (d) { d.querySelectorAll("input").forEach(function (e) { if (e !== skip) e.value = tkMm(s.cut[+d.dataset.k][+d.dataset.c]); }); });   // 正在改數值：不重建，才不會失去焦點
+    else document.getElementById("plCuts").innerHTML = PLAN_CUT.map(function (q, k) {
+      return "<div class='tkd'><div class='tke'><span>" + q[0] + "（" + (s.cut[k].length + 1) + (k === 2 ? " 層" : " 格") + "）</span><button data-add='" + k + "' title='在最寬的那一格中間加一條分界'>＋ 分界</button></div>" + s.cut[k].map(function (x, i) {
+        var a = "aria-label='" + q[1] + "' min='" + tkMm(s.range[2 * k]) + "' max='" + tkMm(s.range[2 * k + 1]) + "' value='" + tkMm(x) + "'";
+        return "<div class='tkc' data-k='" + k + "' data-c='" + i + "'><input type='number' step='100' " + a + "><input type='range' step='100' " + a + "><button data-del title='刪除這條分界' aria-label='刪除這條分界'>✕</button></div>";
+      }).join("") + "</div>";
+    }).join("");
+  }
+  // 小地圖：目前這一層的格子，底下淡淡畫出管線與設備的位置
+  function fillMap() {
+    var G = pl.grid, c = pl.cell, lv = document.getElementById("plLv"), Z = [], svg = "", k;
+    G.cells.forEach(function (x) { if (!Z.some(function (z) { return z.k === x.at[2]; })) Z.push({ k: x.at[2], R: x.R }); });
+    lv.innerHTML = Z.map(function (z) { var n = G.on.filter(function (x) { return x.at[2] === z.k; }).length; return "<option value='" + z.k + "'>" + planEl(z.R[4]) + " ～ " + planEl(z.R[5]) + "（" + n + " 張）</option>"; }).join(""); if (c) lv.value = c.at[2];
+    document.getElementById("plLvRow").hidden = Z.length < 2;
+    var L = c ? G.cells.filter(function (x) { return x.at[2] === c.at[2]; }) : [], R = pl.set.range, W = R[1] - R[0], D = R[3] - R[2], u = 288 / W, H = D * u;
+    if (H > 260) { u = 260 / D; H = 260; }
+    if (c && L.length > 1) {
+      var names = planShort(L.map(function (x) { return x.no || ""; }));
+      svg = "<svg viewBox='0 0 " + (W * u).toFixed(1) + " " + H.toFixed(1) + "' role='group' aria-label='這一層的分圖'><path class='bg' d='" + scene.items.filter(function (o) { return planShown(o) && (isPipingKind(o.kind) || o.kind === "equipment") && o.bmin[2] < c.R[5] && o.bmax[2] > c.R[4]; }).map(function (o) {
+        var a = Math.max(0, (o.bmin[0] - R[0]) * u), b = Math.min(W * u, (o.bmax[0] - R[0]) * u), t = Math.max(0, (R[3] - o.bmax[1]) * u), e = Math.min(H, (R[3] - o.bmin[1]) * u); return b > a && e > t ? "M" + a.toFixed(1) + " " + t.toFixed(1) + "H" + Math.max(b, a + 0.6).toFixed(1) + "V" + Math.max(e, t + 0.6).toFixed(1) + "H" + a.toFixed(1) + "Z" : "";
+      }).join("") + "'/>" + L.map(function (x, i) {
+        var a = (x.R[0] - R[0]) * u, t = (R[3] - x.R[3]) * u, w = (x.R[1] - x.R[0]) * u, h = (x.R[3] - x.R[2]) * u, s = x.on ? names[i] : "不出圖", sz = Math.min(12, (w - 3) / Math.max(1, textW(s, 1)), h * 0.7);
+        return "<g tabindex='0' role='button' data-id='" + x.id + "' class='" + (x === c ? "cur" : "") + (x.on ? "" : " off") + "' aria-label='" + esc(x.on ? x.no : "不出圖") + "'><title>" + esc((x.on ? x.no : "不出圖") + "（" + x.n + " 個物件）") + "</title><rect class='c' x='" + (a + 1).toFixed(1) + "' y='" + (t + 1).toFixed(1) + "' width='" + Math.max(1, w - 2).toFixed(1) + "' height='" + Math.max(1, h - 2).toFixed(1) + "'/>" + (sz > 4 ? "<text x='" + (a + w / 2).toFixed(1) + "' y='" + (t + h / 2 + sz * 0.36).toFixed(1) + "' font-size='" + sz.toFixed(1) + "'>" + esc(s) + "</text>" : "") + "</g>";
+      }).join("") + "</svg>";
+    }
+    document.getElementById("plMap").innerHTML = svg;
+    var no = document.getElementById("plNo"); if (no !== document.activeElement) no.value = c && c.on ? pl.set.no[c.id] || "" : ""; no.placeholder = c && c.on ? c.auto : ""; no.disabled = !(c && c.on);
+    document.getElementById("plOn").checked = !!(c && c.on); document.getElementById("plOn").disabled = !c;
+    document.getElementById("plPdf").disabled = document.getElementById("plDxf").disabled = !G.on.length || (useMeshes && meshLoading);
+    var dup = {}, bad = G.on.filter(function (x) { var y = dup[x.no]; dup[x.no] = 1; return y; });
+    if (!pl.busy) document.getElementById("plMsg").textContent = "共 " + G.on.length + " 張，1:" + G.scale + (bad.length ? "；⚠ 圖號重複：" + bad[0].no : "");
+  }
   function fillPlan(skip) {
     if (!scene) return;
-    var s = pl.set;
+    var s = pl.set; planCur(); fillCuts(skip); fillMap();
     function put(e, v) { if (e !== skip && e !== document.activeElement) e.value = v; }
     plRows.querySelectorAll("input").forEach(function (e) {
       var i = +e.parentNode.dataset.i, k = i >> 1 << 1; if (e.type === "range") { e.min = tkMm(pl.all[k]); e.max = tkMm(pl.all[k + 1]); if (e !== skip) e.value = tkMm(s.range[i]); } else put(e, tkMm(s.range[i]));
@@ -8009,6 +8190,11 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   plPane.addEventListener("input", function (e) {
     var t = e.target, d = t.closest(".tkc"); if (!scene) return;
     if (d && d.dataset.i) { var x = parseFloat(t.value); if (!isFinite(x)) return; pl.set.range[+d.dataset.i] = x / 1000; planChanged(t.type === "range", t); }   // 拖滑桿時只動 BOX，放開才重畫圖紙
+    else if (d && d.dataset.k) {                                      // 分界：夾在前後兩條之間，順序不會亂
+      var y = parseFloat(t.value), C = pl.set.cut[+d.dataset.k], i = +d.dataset.c, B = pl.set.range; if (!isFinite(y)) return;
+      C[i] = Math.max(i ? C[i - 1] + 0.1 : B[2 * d.dataset.k] + 0.1, Math.min(i + 1 < C.length ? C[i + 1] - 0.1 : B[2 * d.dataset.k + 1] - 0.1, y / 1000)); planChanged(t.type === "range", t);
+    }
+    else if (t.id === "plNo") { if (pl.cell) { pl.set.no[pl.cell.id] = t.value; if (!t.value.trim()) delete pl.set.no[pl.cell.id]; planChanged(false, t); } }
     else if (/^plAdj/.test(t.id)) { pl.set.adj[t.id.slice(5)] = t.value; planChanged(false, t); }
     else if (/^plAx/.test(t.id)) { pl.set.ax[+t.id.slice(4)] = t.value; planChanged(false, t); }
     else if (t.id === "plName") { pl.set.name = t.value; planChanged(false, t); }
@@ -8016,19 +8202,113 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   plPane.addEventListener("change", function (e) {
     var t = e.target; if (!scene) return;
     if (/^pl_/.test(t.id)) pl.set.tag[t.id.slice(3)] = t.checked; else if (t.id === "plScale") pl.set.scale = +t.value;
+    else if (t.id === "plOn") { if (pl.cell) { pl.set.cur = pl.cell.id; pl.set.on[pl.cell.id] = t.checked; } }
+    else if (t.id === "plLv") {                                        // 換樓層：同一個平面位置，那裡不出圖就取那一層第一張
+      var L = pl.grid.cells.filter(function (c) { return c.at[2] === +t.value; }), h = pl.cell.at, m = L.filter(function (c) { return c.on && c.at[0] === h[0] && c.at[1] === h[1]; })[0] || L.filter(function (c) { return c.on; })[0] || L[0]; pl.set.cur = m.id;
+    }
     else if (t.id === "plBox") { pl.set.box = t.checked; planChanged(true); return; } else if (!(t.closest(".tkc") && t.type === "range")) return;
     planChanged();
   });
+  function planPick(e) { var g = e.target.closest("#plMap g"); if (!g) return; e.preventDefault(); pl.set.cur = g.dataset.id; planChanged(); var n = document.querySelector("#plMap g.cur"); if (n) n.focus({ preventScroll: true }); }
+  document.getElementById("plMap").addEventListener("click", planPick);
+  document.getElementById("plMap").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") planPick(e); });
+  function planShift(k, at, d) {                                       // 增刪一條分界後，個別圖號與「不出圖」跟著格子移動：d＝1 第 at 格切成兩格、-1 第 at 與下一格合併
+    ["on", "no"].forEach(function (f) {
+      var o = {}; for (var id in pl.set[f]) { var a = id.split(",").map(Number); if (a[k] > at) a[k] += d; if (o[a.join(",")] === undefined) o[a.join(",")] = pl.set[f][id]; } pl.set[f] = o;
+    });
+    var u = pl.set.cur.split(",").map(Number); if (u.length === 3 && u[k] > at) { u[k] += d; pl.set.cur = u.join(","); }
+  }
+  document.getElementById("plCuts").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || !scene) return;
+    var k, i, C, E, w = 0, at = 0;
+    if (b.dataset.add) {
+      k = +b.dataset.add; C = pl.set.cut[k]; E = [pl.set.range[2 * k]].concat(C, [pl.set.range[2 * k + 1]]);
+      for (i = 0; i + 1 < E.length; i++) if (E[i + 1] - E[i] > w) { w = E[i + 1] - E[i]; at = i; }
+      if (w < 0.5) return;
+      C.splice(at, 0, Math.round((E[at] + E[at + 1]) / 2 * 10) / 10); planShift(k, at, 1);
+    } else { var d = b.closest(".tkc"); k = +d.dataset.k; pl.set.cut[k].splice(+d.dataset.c, 1); planShift(k, +d.dataset.c, -1); }
+    planChanged();
+  });
+  document.getElementById("plSplit").addEventListener("click", function () {
+    if (!scene) return;
+    var s = pl.set, R = s.range, cap = planCap(s.scale || 50), I = scene.items.filter(function (o) { return planShown(o) && [0, 1, 2].every(function (k) { return o.bmin[k] < R[2 * k + 1] && o.bmax[k] > R[2 * k]; }); });
+    var cols = planCols(scene.items.filter(function (o) { return !!o.bmin && KIND_BY_ID[o.kind].on; })), eq = I.filter(function (o) { return o.kind === "equipment"; });
+    s.cut = [0, 1].map(function (k) { return planSplit(R[2 * k], R[2 * k + 1], cap[k], planAxes(cols, k, s.ax[k]), eq, k); }).concat([planFloors(I, R[4], R[5])]);
+    s.on = {}; s.no = {}; s.cur = ""; planChanged();
+  });
+  // ---------- 全部輸出：一張一張算，中間讓畫面更新；再按一次按鈕就停止 ----------
+  function planBatch(btn, done) {
+    var msg = document.getElementById("plMsg"), lab = btn.textContent, other = document.getElementById(btn.id === "plPdf" ? "plDxf" : "plPdf");
+    if (pl.busy) { pl.busy = 0; return; }
+    if (!scene || !pl.grid) return;
+    var run = pl.busy = {}, sc = scene, L = pl.grid.on.slice(), O = L.map(planOpt), out = [], bad = [], i = 0; btn.textContent = "停止"; other.disabled = true;
+    function end(text) { pl.busy = null; btn.textContent = lab; if (scene) { fillMap(); if (text) msg.textContent = text; } }
+    (function step() {
+      if (pl.busy !== run || scene !== sc) { end("已停止"); return; }
+      if (i >= L.length) {
+        try { if (out.length) done(out); end((out.length ? "完成 " + out.length + " 張" : "沒有可以出的圖") + (bad.length ? "；⚠ 略過 " + bad.join("、") : "")); } catch (err) { end("輸出失敗：" + err.message); }
+        return;
+      }
+      msg.textContent = "第 " + (i + 1) + "／" + L.length + " 張…";
+      setTimeout(function () {
+        if (pl.busy !== run) { end("已停止"); return; }
+        var c = L[i], r; try { r = buildPlan(O[i], pl.cache); } catch (err) { r = { err: err.message }; }
+        if (r.err) bad.push(c.no + "（" + r.err.replace(/。$/, "") + "）"); else out.push({ no: c.no, r: btn.id === "plPdf" ? r.svg : new TextEncoder().encode(sheetDxf(r.list, r.scale, r.S).join("")) });
+        i++; step();
+      }, 20);
+    })();
+  }
+  document.getElementById("plPdf").addEventListener("click", function () {
+    planBatch(this, function (L) {
+      var box = document.getElementById("prAll"), A = SHEETS.A1; box.innerHTML = L.map(function (x) { return x.r; }).join(""); box.style.setProperty("--pw", A.w + "mm"); box.style.setProperty("--ph", A.h + "mm");
+      pageCss.textContent = "@page { size: " + A.w + "mm " + A.h + "mm; margin: 0; }"; document.body.classList.add("prAll"); window.print();
+    });
+  });
+  window.addEventListener("afterprint", function () { document.body.classList.remove("prAll"); document.getElementById("prAll").innerHTML = ""; });
+  document.getElementById("plDxf").addEventListener("click", function () {
+    planBatch(this, function (L) {
+      var used = {}, a = document.createElement("a");
+      a.href = URL.createObjectURL(zipStore(L.map(function (x) { var n = x.no.replace(/[\\\/:*?"<>|]/g, "_"), m = n, i = 2; while (used[m.toLowerCase()]) m = n + "_" + i++; used[m.toLowerCase()] = 1; return { name: m + ".dxf", data: x.r }; }))); a.download = (pl.src || "plan") + ".plans.zip";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    });
+  });
+  // 不壓縮的 ZIP（檔名 UTF-8）：[{ name, data: Uint8Array }…] → Blob
+  function zipStore(F) {
+    var T = [], parts = [], dir = [], at = 0, i, k, c, d = new Date(), tm = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, dt = d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate();
+    for (i = 0; i < 256; i++) { c = i; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; T[i] = c >>> 0; }
+    function rec(sig, f, L) { var b = new Uint8Array(L.reduce(function (n, x) { return n + x[0]; }, 4)), v = new DataView(b.buffer), p = 4; v.setUint32(0, sig, true); L.forEach(function (x) { if (x[0] === 2) v.setUint16(p, x[1], true); else v.setUint32(p, x[1], true); p += x[0]; }); return b; }
+    F.forEach(function (f) {
+      var n = new TextEncoder().encode(f.name), x = 0xFFFFFFFF, s = f.data.length; for (var i = 0; i < s; i++) x = T[(x ^ f.data[i]) & 255] ^ x >>> 8; x = (x ^ 0xFFFFFFFF) >>> 0;
+      var com = [[2, 20], [2, 0x800], [2, 0], [2, tm], [2, dt], [4, x], [4, s], [4, s], [2, n.length], [2, 0]];
+      parts.push(rec(0x04034b50, f, com), n, f.data); dir.push(rec(0x02014b50, f, [[2, 20]].concat(com, [[2, 0], [2, 0], [2, 0], [4, 0], [4, at]])), n); at += 30 + n.length + s;
+    });
+    var ds = dir.reduce(function (n, b) { return n + b.length; }, 0);
+    return new Blob(parts.concat(dir, [rec(0x06054b50, null, [[2, 0], [2, 0], [2, F.length], [2, F.length], [4, ds], [4, at], [2, 0]])]), { type: "application/zip" });
+  }
   document.getElementById("plAll").addEventListener("click", function () { pl.set.range = pl.all.slice(); planChanged(); });
   document.getElementById("plSel").addEventListener("click", function () {
     var L = selected ? [selected] : group ? group.idx.map(function (i) { return scene.items[i]; }) : []; L = L.filter(function (o) { return !!o.bmin; });
     if (L.length) { pl.set.range = planBounds(L, 1, 0.5); planChanged(); }
   });
-  function drawPlanBox(vp) {
-    var R = pl.set.range, o = scene.center, G = boxGeo(), col = TK_PAL[0], P = [], k, j;
-    [4, 5].forEach(function (z) { [[0, 2], [1, 2], [1, 3], [0, 3]].forEach(function (q) { P.push([R[q[0]] - o[0], R[q[1]] - o[1], R[z] - o[2]]); }); });
-    for (k = 0; k < 4; k++) { j = (k + 1) % 4; G.face([P[k + 4], P[j + 4], P[j], P[k]], col, 0.07); G.seg(P[k], P[k + 4], col, 0.9); G.seg(P[k], P[j], col, 0.9); G.seg(P[k + 4], P[j + 4], col, 0.9); }
-    boxDraw(vp, G, [{ q: P.slice(4), s: "上 " + planEl(R[5]), c: col }, { q: P.slice(0, 4), s: "下 " + planEl(R[4]), c: col }]);
+  function drawPlanBox(vp) {                                           // 每張圖一個 BOX：目前這張最明顯，同一層的次之，其他樓層與不出圖的只有淡線
+    var o = scene.center, G = boxGeo(), L = [], cur = pl.cell;
+    if (!pl.grid || !cur) { if (tkLbl.firstChild) tkLbl.innerHTML = ""; return; }
+    function box(R, col, fa, la) {
+      var P = [], k, j; [4, 5].forEach(function (z) { [[0, 2], [1, 2], [1, 3], [0, 3]].forEach(function (q) { P.push([R[q[0]] - o[0], R[q[1]] - o[1], R[z] - o[2]]); }); });
+      for (k = 0; k < 4; k++) { j = (k + 1) % 4; if (fa) G.face([P[k + 4], P[j + 4], P[j], P[k]], col, fa); G.seg(P[k], P[k + 4], col, la); G.seg(P[k], P[j], col, la); G.seg(P[k + 4], P[j + 4], col, la); }
+      return P;
+    }
+    var names = planShort(pl.grid.cells.map(function (c) { return c.no || ""; }));   // 旁邊的圖只寫短圖號，才不會擠在一起
+    pl.grid.cells.forEach(function (c, i) {
+      if (c === cur) return;
+      var same = c.at[2] === cur.at[2], col = TK_PAL[c.at[2] % TK_PAL.length]; if (!c.on && !same) return;
+      var P = box(c.R, c.on ? col : [0.5, 0.5, 0.5], same && c.on ? 0.03 : 0, !c.on ? 0.15 : same ? 0.6 : 0.25);
+      if (same && c.on) L.push({ q: [[(P[4][0] + P[6][0]) / 2, (P[4][1] + P[6][1]) / 2, P[4][2]]], s: names[i], c: col });
+    });
+    var col = TK_PAL[cur.at[2] % TK_PAL.length], P = box(cur.R, col, 0.13, 1);
+    if (pl.grid.on.length > 1 && cur.on) L.push({ q: [[(P[4][0] + P[6][0]) / 2, (P[4][1] + P[6][1]) / 2, P[4][2]]], s: "▶ " + cur.no, c: col });
+    else L.push({ q: P.slice(4), s: "上 " + planEl(cur.R[5]), c: col }, { q: P.slice(0, 4), s: "下 " + planEl(cur.R[4]), c: col });
+    boxDraw(vp, G, L);
   }
 
   // ============================================================
