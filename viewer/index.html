@@ -486,7 +486,7 @@
     <section class="tkg">
       <h2>圖紙</h2>
       <div class="row" id="plOpt"></div>
-      <div class="row"><label title="保溫外緣用細虛線畫，不會遮住管線"><input type="checkbox" id="pl_ins"> 管線保溫</label></div>
+      <div class="row"><label title="保溫外緣用細虛線畫，不會遮住管線"><input type="checkbox" id="pl_ins"> 管線保溫</label><label title="右上角的整場概略圖預設只畫土木結構；勾選後設備也畫"><input type="checkbox" id="pl_keq"> KEY PLAN 畫設備</label></div>
       <div class="row"><label for="plName">起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「圖面」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在「資訊欄 › 業主」。</span></span></label><input type="text" id="plName" class="plt"></div>
       <div class="row"><label for="plScale">比例</label><select id="plScale"></select></div>
     </section>
@@ -7832,8 +7832,9 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       } };
   }
   // 索引圖的底圖：整個模型由上往下看的外廓（公尺）。結構、土木、設備投影到格點上，補滿空洞再描邊；結構外面的管線另外描。離群的物件不算，免得整張縮得看不見
-  function planSite(items, cols) {
-    var A = items.filter(function (o) { return /^(cv|eq)$/.test(planLayer(o)) || (planLayer(o) === "st" && !/^(piping|instrument)/.test(planDisc(o))); }), R = [], k; if (!A.length) A = items; if (!A.length) return null;
+  function planSite(items, cols, eqOn) {                              // eqOn：設備也畫（預設只有土木結構）；沒有結構時退而用設備，再沒有就用全部物件
+    function isEq(o) { var l = planLayer(o); return l === "eq" || (l === "st" && planDisc(o) === "equipment"); }
+    var C = items.filter(function (o) { var l = planLayer(o); return l === "cv" || (l === "st" && /^(civil)?$/.test(planDisc(o))); }), Eq = eqOn || !C.length ? items.filter(isEq) : [], A = C.concat(Eq), R = [], k; if (!A.length) A = items; if (!A.length) return null;
     for (k = 0; k < 2; k++) {
       var v = A.map(function (o) { return o.center[k]; }).sort(function (a, b) { return a - b; }), n = v.length, q0 = v[Math.floor(n * 0.02)], q1 = v[Math.min(n - 1, Math.floor(n * 0.98))], ext = n < 20 ? Infinity : (q1 - q0) * 0.5 + 1; R.push([q0 - ext, q1 + ext]);
     }
@@ -7896,7 +7897,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
         G.forEach(function (e) { e.sort(function (a, b) { return a.c[1 - k] - b.c[1 - k]; }); for (var i = 1; i < e.length; i++) if (e[i].c[1 - k] - e[i - 1].c[1 - k] < 25) bay.push([e[i - 1].c, e[i].c]); });
       });
     });
-    var eq = A.filter(function (o) { return planLayer(o) === "eq"; });
+    var eq = A.filter(isEq);
     return { out: shape(A, 12, true), eq: eq.length && eq.length < A.length ? shape(eq, 6) : [], bay: bay };
   }
   // 索引圖（右上角方框）：整個模型的外廓，這張圖的範圍畫斜線並標 THIS AREA；x、y 是方框左上角。dir 同 buildPlan 的 keyDir，底圖跟著廠北轉
@@ -8615,7 +8616,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
 
   // ---------- 管線平面圖（Info 頁）：右側設定欄；範圍以半透明 BOX 顯示在模型上 ----------
   var pl = { cache: { geo: new Map() }, scene: null, all: null, sig: "", src: "", set: null };
-  function planDefault() { return { range: null, scale: 0, name: "", title: "", own: "", adj: { N: "", S: "", E: "", W: "" }, dir: ["0", "", ""], keyDir: ["0", "", ""], ax: ["", ""], tag: { run: true, col: true, sup: false, eq: true, bop: true, inst: true, ins: true }, inst: "", box: true, mid: false, col: {}, auto: true, cut: [[], [], []], on: {}, no: {}, cur: "" }; }   // cut：東西、南北、標高的分界（公尺，由小到大）；on、no：個別格子的「出這張圖」與圖號，鍵是格子序號「東西,南北,標高」
+  function planDefault() { return { range: null, scale: 0, name: "", title: "", own: "", adj: { N: "", S: "", E: "", W: "" }, dir: ["0", "", ""], keyDir: ["0", "", ""], ax: ["", ""], tag: { run: true, col: true, sup: false, eq: true, bop: true, inst: true, ins: true, keq: false }, inst: "", box: true, mid: false, col: {}, auto: true, cut: [[], [], []], on: {}, no: {}, cur: "" }; }   // cut：東西、南北、標高的分界（公尺，由小到大）；on、no：個別格子的「出這張圖」與圖號，鍵是格子序號「東西,南北,標高」
   // 範圍、圖名、連接圖號、柱號跟著來源檔記住；換了別的模型只沿用標註的開關
   function planSync() {
     if (pl.scene === scene) return;
@@ -8716,7 +8717,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var s = pl.set, G = pl.grid, o = { sig: pl.sig, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, name: c.no, range: c.R, scale: G.scale, ax: s.ax, cols: planColAll(), tag: s.tag, inst: s.inst, adj: {} };
     [["W", 0, -1], ["E", 0, 1], ["S", 1, -1], ["N", 1, 1]].forEach(function (q) { var n = planNext(G, c, q[1], q[2]); o.adj[q[0]] = n ? refNo(n) : s.adj[q[0]]; });
     [["down", -1], ["up", 1]].forEach(function (q) { var n = planNext(G, c, 2, q[1]); o[q[0]] = refNo(n); });
-    var key = pl.sig + JSON.stringify(s.col); if (!pl.site || pl.site.key !== key) pl.site = { key: key, S: planSite(scene.items.filter(planShown), planColAll()) };
+    var key = pl.sig + JSON.stringify(s.col) + s.tag.keq; if (!pl.site || pl.site.key !== key) pl.site = { key: key, S: planSite(scene.items.filter(planShown), planColAll(), s.tag.keq) };
     var T = planTbLoad(), at = G.on.indexOf(c); o.tb = { title: s.title, no: c.no, ownNo: ownNo(c), idx: at + 1, n: G.on.length }; for (var k in T) o.tb[k] = T[k];
     o.site = pl.site.S; ["dir", "keyDir"].forEach(function (k) { o[k] = s[k].map(function (x, i) { var t = String(x).trim().replace(/°$/, ""); return t !== "" && isFinite(+t) ? +t : i ? null : 0; }); });
     return o;
