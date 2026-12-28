@@ -490,7 +490,7 @@
       <div class="row"><label for="plScale">比例</label><select id="plScale"></select></div>
     </section>
     <section class="tkg" id="plTb">
-      <h2 class="edh">資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（「圖紙」的起始圖號往後編，四周 MATCHLINE 也用這個號碼）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。<br>・LOGO 用 <b>DXF</b> 檔（ASCII，檔案裡只留 LOGO）時，PDF 和輸出的 DXF 都有，在 DXF 裡是一個圖塊；用 PNG、JPG 只出現在 PDF。預設放進格子，大小和位置可以改。</span></span></h2>
+      <h2 class="edh">資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（「圖紙」的起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。<br>・LOGO 用 <b>DXF</b> 檔（ASCII，檔案裡只留 LOGO）時，PDF 和輸出的 DXF 都有，在 DXF 裡是一個圖塊；用 PNG、JPG 只出現在 PDF。預設放進格子，大小和位置可以改。</span></span></h2>
       <div class="tbg"><span>工程名稱</span><textarea class="plt" rows="2" data-tb="proj" placeholder="FOR" aria-label="工程名稱（FOR）"></textarea>
         <span>圖名</span><textarea class="plt" rows="2" id="plTitle" placeholder="管線平面圖" aria-label="圖名（TITLE）"></textarea></div>
       <div class="row"><label><input type="checkbox" data-tb="cnt"> 圖名後面加張數（1/3）</label></div>
@@ -528,7 +528,7 @@
       <div id="plCuts"></div>
     </section>
     <section class="tkg">
-      <h2 class="edh">區域外側的圖號<span class="help" tabindex="0">?<span class="tip">區域裡相鄰的圖號會自動帶入，這裡只填<b>整個區域外側</b>接的平面圖圖號，圖上會標 MATCHLINE SEE DWG. No. 與圖號，同一側接兩張圖時用逗號分開；沒有填就標 DRAWING LIMIT。</span></span></h2>
+      <h2 class="edh">區域外側的圖號<span class="help" tabindex="0">?<span class="tip">區域裡相鄰的圖號會自動帶入，這裡只填<b>整個區域外側</b>接的平面圖圖號（業主圖號），圖上會標 MATCHLINE SEE DWG. No. 與圖號，同一側接兩張圖時用逗號分開；沒有填就標 DRAWING LIMIT。</span></span></h2>
       <div class="tkc"><span>北</span><input type="text" id="plAdjN" class="plt" placeholder="DRAWING LIMIT" aria-label="北邊的圖號"></div>
       <div class="tkc"><span>南</span><input type="text" id="plAdjS" class="plt" placeholder="DRAWING LIMIT" aria-label="南邊的圖號"></div>
       <div class="tkc"><span>西</span><input type="text" id="plAdjW" class="plt" placeholder="DRAWING LIMIT" aria-label="西邊的圖號"></div>
@@ -8629,11 +8629,13 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     box.querySelectorAll("[data-tb]").forEach(function (e) { var a = tbAt(e.dataset.tb), v = a[0][a[1]]; if (e.type === "checkbox") e.checked = v; else if (e !== document.activeElement) e.value = v; });
   }
   function planOpt(c) {
+    function ownNo(x) { return x.no && s.own.trim() ? planNumber(s.own.trim(), Math.max(0, G.on.indexOf(x)), G.on.length > 1) : ""; }
+    function refNo(x) { return x ? ownNo(x) || x.no || "" : ""; }        // 圖上指到別張圖：業主圖號；沒填業主的起始圖號時用公司圖號
     var s = pl.set, G = pl.grid, o = { sig: pl.sig, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, name: c.no, range: c.R, scale: G.scale, ax: s.ax, cols: planColAll(), tag: s.tag, adj: {} };
-    [["W", 0, -1], ["E", 0, 1], ["S", 1, -1], ["N", 1, 1]].forEach(function (q) { var n = planNext(G, c, q[1], q[2]); o.adj[q[0]] = n ? n.no || "" : s.adj[q[0]]; });
-    [["down", -1], ["up", 1]].forEach(function (q) { var n = planNext(G, c, 2, q[1]); o[q[0]] = n && n.no; });
+    [["W", 0, -1], ["E", 0, 1], ["S", 1, -1], ["N", 1, 1]].forEach(function (q) { var n = planNext(G, c, q[1], q[2]); o.adj[q[0]] = n ? refNo(n) : s.adj[q[0]]; });
+    [["down", -1], ["up", 1]].forEach(function (q) { var n = planNext(G, c, 2, q[1]); o[q[0]] = refNo(n); });
     var key = pl.sig + JSON.stringify(s.col); if (!pl.site || pl.site.key !== key) pl.site = { key: key, S: planSite(scene.items.filter(planShown), planColAll()) };
-    var T = planTbLoad(), at = G.on.indexOf(c); o.tb = { title: s.title, no: c.no, ownNo: s.own.trim() ? planNumber(s.own.trim(), Math.max(0, at), G.on.length > 1) : "", idx: at + 1, n: G.on.length }; for (var k in T) o.tb[k] = T[k];
+    var T = planTbLoad(), at = G.on.indexOf(c); o.tb = { title: s.title, no: c.no, ownNo: ownNo(c), idx: at + 1, n: G.on.length }; for (var k in T) o.tb[k] = T[k];
     o.site = pl.site.S; ["dir", "keyDir"].forEach(function (k) { o[k] = s[k].map(function (x, i) { var t = String(x).trim().replace(/°$/, ""); return t !== "" && isFinite(+t) ? +t : i ? null : 0; }); });
     return o;
   }
