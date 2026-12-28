@@ -517,7 +517,7 @@
       <div class="row"><label for="plScale">比例</label><select id="plScale"></select></div>
     </section>
     <section class="tkg" id="plTb">
-      <h2 class="edh">資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（「圖紙」的起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span></h2>
+      <h2 class="edh">資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（「圖紙」的起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；有「BOX 總表」時也會存進總表檔（含 LOGO 的內容），換電腦開檔就會帶回；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span></h2>
       <div class="tbg"><span>工程名稱</span><textarea class="plt" rows="2" data-tb="proj" placeholder="FOR" aria-label="工程名稱（FOR）"></textarea>
         <span>圖名</span><textarea class="plt" rows="2" id="plTitle" placeholder="管線平面圖" aria-label="圖名（TITLE）"></textarea></div>
       <div class="row"><label><input type="checkbox" data-tb="cnt"> 圖名後面加張數（1/3）</label></div>
@@ -8743,19 +8743,26 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   function planCur() {                                                // 目前這張；沒指定或已經不存在時取第一張要出的圖
     var G = planGrid(); pl.cell = G.by[pl.set.cur] || G.on[0] || G.cells[0] || null; pl.cur = pl.cell && pl.cell.on ? pl.cell : null;
   }
-  // 資訊欄的手動內容：業主、公司、工程、簽核、版次換模型也沿用；圖名與業主圖號跟著模型檔（pl.set.title、pl.set.own）
+  // 資訊欄的手動內容：業主、公司、工程、簽核、版次換模型也沿用，有 BOX 總表時一起存進總表檔（LOGO 存內容，不是路徑）；圖名與業主圖號跟著模型檔（pl.set.title、pl.set.own）
   var planTb = null;
   function planTbLoad() {
-    if (planTb) return planTb;
-    var o = null, T = planTb = { own: { sh: "", name: "", proj: "", logo: "", ar: 1, vec: null, size: "100", dx: "0", dy: "0" }, co: { sh: "", name: "", proj: "", logo: "", ar: 1, vec: null, size: "100", dx: "0", dy: "0" }, proj: "", cnt: true, sign: [["", ""], ["", ""], ["", ""], ["", ""]], rev: [] };
-    try { o = JSON.parse(localStorage.getItem("planTitle") || "null"); } catch (e) {} if (!o) return T;
+    if (!planTb) { var o = null; try { o = JSON.parse(localStorage.getItem("planTitle") || "null"); } catch (e) {} planTb = planTbRead(o); }
+    return planTb;
+  }
+  function planTbRead(o) {                                            // 整理瀏覽器或總表檔裡的內容；沒有內容時傳回空白的欄位
+    var T = { own: { sh: "", name: "", proj: "", logo: "", ar: 1, vec: null, size: "100", dx: "0", dy: "0" }, co: { sh: "", name: "", proj: "", logo: "", ar: 1, vec: null, size: "100", dx: "0", dy: "0" }, proj: "", cnt: true, sign: [["", ""], ["", ""], ["", ""], ["", ""]], rev: [] };
+    if (!o) return T;
     ["own", "co"].forEach(function (k) { var a = o[k] || {}; ["sh", "name", "proj"].forEach(function (f) { T[k][f] = String(a[f] || ""); }); if (/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(a.logo) && a.ar > 0) { T[k].logo = a.logo; T[k].ar = +a.ar; } if (logoOk(a.vec)) T[k].vec = a.vec; ["size", "dx", "dy"].forEach(function (f) { if (a[f] != null) T[k][f] = String(a[f]); }); });
     T.proj = String(o.proj || ""); T.cnt = o.cnt !== false;
     if (Array.isArray(o.sign)) T.sign = T.sign.map(function (q, i) { return q.map(function (x, j) { return String((o.sign[i] || [])[j] || ""); }); });
     if (Array.isArray(o.rev)) T.rev = o.rev.slice(0, 20).map(function (q) { return [0, 1, 2, 3, 4, 5].map(function (j) { return String((q || [])[j] == null ? "" : q[j]); }); });
     return T;
   }
-  function planTbSave() { var m = ""; try { localStorage.setItem("planTitle", JSON.stringify(planTb)); } catch (e) { m = "瀏覽器的儲存空間不夠，這次的內容關掉網頁後不會留著（LOGO 換小一點的圖）"; } document.getElementById("tbMsg").textContent = m; }
+  function planTbHas() { return JSON.stringify(planTbLoad()) !== JSON.stringify(planTbRead(null)); }
+  function planTbSave(quiet) {                                        // quiet：從總表檔帶進來的，不算修改
+    if (!quiet) { if (bm.areas.length) bmTouch(); else bm.tbIn = false; }
+    var m = ""; try { localStorage.setItem("planTitle", JSON.stringify(planTb)); } catch (e) { m = "瀏覽器的儲存空間不夠，這次的內容關掉網頁後不會留著（LOGO 換小一點的圖）"; } document.getElementById("tbMsg").textContent = m;
+  }
   function tbAt(k) { var a = k.split("."), T = planTbLoad(), f = a.pop(); a.forEach(function (x) { T = T[x]; }); return [T, f]; }
   function fillTb(all) {                                              // all：LOGO 按鈕、版次列也重建
     var T = planTbLoad(), box = document.getElementById("plTb");
@@ -9028,7 +9035,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // ============================================================
   var BM_F = ["range", "cut", "scale", "name", "title", "own", "dir", "keyDir", "ax", "mid", "col", "auto"], BM_T = 0.01;   // BM_T：兩個面差多少以內算貼齊（公尺）
   var BM_SIDE = [["W", 0, "西"], ["E", 1, "東"], ["S", 2, "南"], ["N", 3, "北"]], BM_SNAP = 0.5, BM_GAP = 2;   // 拖滑桿時多近會吸附；兩區相距多少以內提醒有縫隙
-  var bm = { name: "", areas: [], ver: 0, dirty: false, show: true, snap: true, sel: "", file: null, stamp: 0, list: null }, bmPane = document.getElementById("bmPane"), bmTimer = 0, bmStoreT = 0;
+  var bm = { name: "", areas: [], ver: 0, dirty: false, show: true, snap: true, sel: "", file: null, stamp: 0, list: null, tbIn: false }, bmPane = document.getElementById("bmPane"), bmTimer = 0, bmStoreT = 0;
   function bmClone(x) { return JSON.parse(JSON.stringify(x)); }
   function bmId(p) { var m = 0; bm.areas.forEach(function (a) { [a].concat(a.boxes).forEach(function (o) { var q = /^([A-Z])(\d+)$/.exec(o.id); if (q && q[1] === p) m = Math.max(m, +q[2]); }); }); return p + (Math.max(m, bm["last" + p] || 0) + 1); }
   function bmNew(p) { var id = bmId(p); bm["last" + p] = +id.slice(1); return id; }
@@ -9039,7 +9046,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   }
   function bmSoon() { clearTimeout(bmTimer); bmTimer = setTimeout(bmTable, 60); }   // 晚一點再重建表格：在表格裡按 Tab 時，等焦點移到下一格
   function bmStore() {
-    var m = ""; try { if (bm.areas.length) localStorage.setItem("boxMaster", JSON.stringify({ dirty: bm.dirty, data: bmData() })); else localStorage.removeItem("boxMaster"); } catch (e) { m = "瀏覽器的儲存空間不夠，總表沒有自動備份，請記得存檔"; } bm.warn = m;
+    var m = ""; try { if (bm.areas.length) localStorage.setItem("boxMaster", JSON.stringify({ dirty: bm.dirty, tbIn: bm.tbIn, data: bmData() })); else localStorage.removeItem("boxMaster"); } catch (e) { m = "瀏覽器的儲存空間不夠，總表沒有自動備份，請記得存檔"; } bm.warn = m;
   }
   function bmBy(id) { return bm.areas.filter(function (a) { return a.id === id; })[0] || null; }
   function bmGrp(g) { return g ? bm.areas.filter(function (a) { return a.grp === g; })[0] || null : null; }
@@ -9278,7 +9285,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // ---------- 存檔、開檔 ----------
   function bmData() { return { format: "navis-box-v1", name: bm.name, areas: bm.areas }; }
   function bmFileText() {                                             // 檔案另外附上算好的座標與相鄰圖號，給其他程式讀；開檔時重新計算
-    var D = bmClone(bmData()), L = bmList(); D.savedAt = new Date().toISOString(); D.unit = "m";
+    var D = bmClone(bmData()), L = bmList(); D.savedAt = new Date().toISOString(); D.unit = "m"; if (planTbHas()) D.titleBlock = planTbLoad();
     D.areas.forEach(function (a) { a.boxes.forEach(function (b) { var q = L.filter(function (x) { return x.id === b.id; })[0]; if (!q) return; b.box = q.R; if (q.on) { var N = bmNear(q, L); b.near = {}; BM_SIDE.concat([["up"], ["down"]]).forEach(function (e) { b.near[e[0]] = bmRefs(N[e[0]].filter(function (s) { return s.q !== null; })); }); } }); });
     return JSON.stringify(D, null, 1);
   }
@@ -9304,11 +9311,20 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     });
   }
   function bmSet(D, areas, dirty) { bm.name = String(D.name || ""); bm.areas = areas; bm.lastA = bm.lastB = 0; bm.sel = ""; bm.msg = ""; pl.area = null; bmTouch(true); bm.dirty = !!dirty; }
+  // 帶入總表檔的資訊欄：以檔案為準；目前的內容沒有存在任何總表檔（tbIn 為 false）時先問，才不會蓋掉
+  function bmTitle(o) {
+    if (!o || typeof o !== "object") { bm.tbIn = false; return planTbHas() ? "。檔案裡沒有資訊欄，沿用目前的內容，存檔時會一起存入" : ""; }
+    var T = planTbRead(o); if (JSON.stringify(T) !== JSON.stringify(planTbLoad())) {
+      if (!bm.tbIn && planTbHas() && !confirm("總表裡的資訊欄（業主、公司、LOGO、簽核、版次）和目前這台電腦上的不同。要改用總表裡的嗎？\n（按「取消」會保留目前的，下次存檔時寫進總表）")) { bm.dirty = true; return "。資訊欄保留目前的內容，還沒存進總表"; }
+      planTb = T; planTbSave(true); fillTb(true);
+    }
+    bm.tbIn = true; return "，含資訊欄";
+  }
   function bmOpen(f, handle, noScene) {
     if (bm.dirty && bm.areas.length && !confirm("目前的總表有修改還沒存檔。要放棄這些修改，改開「" + f.name + "」嗎？")) return Promise.resolve();
     return f.text().then(function (t) {
       var D, A; try { D = JSON.parse(t); A = bmRead(D); } catch (e) { alert("打不開總表：" + e.message); return; }
-      bmSet(D, A, false); if (!bm.name) bm.name = f.name.replace(/\.boxes\.json$|\.json$/i, ""); bm.file = handle || null; bm.stamp = f.lastModified; bmShowPane(true); bmSay("已開啟 " + f.name + "：" + A.length + " 區");
+      bmSet(D, A, false); if (!bm.name) bm.name = f.name.replace(/\.boxes\.json$|\.json$/i, ""); bm.file = handle || null; bm.stamp = f.lastModified; bmShowPane(true); bmSay("已開啟 " + f.name + "：" + A.length + " 區" + bmTitle(D.titleBlock));
       pl.scene = null;                                                // 重新比對模型裡的建築
       if (noScene) return; if (!scene || scene.meta.bm) return bmScene(); if (!sheetEl.hidden && sheetKind === "plan") renderSheet(); bmLook();
     });
@@ -9317,7 +9333,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   function bmDown(text, name, type) { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
   function bmSave(as) {
     if (!bm.areas.length) return Promise.resolve(); var v = bm.ver, name = bmName() + ".boxes.json", text = bmFileText();
-    function done(s) { if (bm.ver === v) bm.dirty = false; bmStore(); bmTable(); bmSay(s); }
+    function done(s) { if (bm.ver === v) bm.dirty = false; bm.tbIn = true; bmStore(); bmTable(); bmSay(s); }
     if (!window.showSaveFilePicker) { bmDown(text, name, "application/json"); done("已下載 " + name); return Promise.resolve(); }
     var pick = bm.file && !as ? Promise.resolve(bm.file) : window.showSaveFilePicker({ suggestedName: name, types: [{ description: "BOX 總表", accept: { "application/json": [".json"] } }] }).then(function (h) { bm.stamp = 0; return h; });
     return pick.then(function (h) {
@@ -9406,7 +9422,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (b) bmLook([q]); if (q.a === pl.area && !plPane.hidden && !e.target.dataset.f && pl.set.cur !== q.cell) { pl.set.cur = q.cell; planChanged(); } requestDraw();
   });
   try { (function (o) { if (o) { bm.show = o.show !== false; bm.snap = o.snap !== false; } })(JSON.parse(localStorage.getItem("boxOpt") || "null")); } catch (e) {}
-  try { (function (o) { if (o) { bmSet(o.data, bmRead(o.data), o.dirty); } })(JSON.parse(localStorage.getItem("boxMaster") || "null")); } catch (e) {}
+  try { (function (o) { if (o) { bmSet(o.data, bmRead(o.data), o.dirty); bm.tbIn = !!o.tbIn; } })(JSON.parse(localStorage.getItem("boxMaster") || "null")); } catch (e) {}
   bmTable();
 
   // ============================================================
