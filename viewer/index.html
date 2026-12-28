@@ -511,7 +511,7 @@
     </section>
     <section class="tkg">
       <h2>標註</h2>
-      <div id="plTags"><label><input type="checkbox" id="pl_run"> PipeRun</label><label title="在 PipeRun 下面加一行管底標高（不含保溫）"><input type="checkbox" id="pl_bop"> BOP EL.</label><label><input type="checkbox" id="pl_col"> 柱位號碼</label><label><input type="checkbox" id="pl_eq"> 設備位號</label><label title="只寫第一個「-」前面的文字，例如 11C"><input type="checkbox" id="pl_sup"> 支撐</label></div>
+      <div id="plTags"><label><input type="checkbox" id="pl_run"> PipeRun</label><label title="在 PipeRun 下面加一行管底標高（不含保溫）"><input type="checkbox" id="pl_bop"> BOP EL.</label><label><input type="checkbox" id="pl_col"> 柱位號碼</label><label><input type="checkbox" id="pl_eq"> 設備位號</label><label title="預設不顯示；只寫第一個「-」前面的文字，例如 11C"><input type="checkbox" id="pl_sup"> 支撐名稱</label></div>
     </section>
   </div>
   <div id="tankPane" class="shPane" hidden>
@@ -8177,14 +8177,14 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
 
   // ---------- 管線平面圖（Info 頁）：右側設定欄；範圍以半透明 BOX 顯示在模型上 ----------
   var pl = { cache: { geo: new Map() }, scene: null, all: null, sig: "", src: "", set: null };
-  function planDefault() { return { range: null, scale: 0, name: "", adj: { N: "", S: "", E: "", W: "" }, ax: ["", ""], tag: { run: true, col: true, sup: true, eq: true, bop: true }, box: true, mid: false, col: {}, auto: true, cut: [[], [], []], on: {}, no: {}, cur: "" }; }   // cut：東西、南北、標高的分界（公尺，由小到大）；on、no：個別格子的「出這張圖」與圖號，鍵是格子序號「東西,南北,標高」
+  function planDefault() { return { range: null, scale: 0, name: "", adj: { N: "", S: "", E: "", W: "" }, ax: ["", ""], tag: { run: true, col: true, sup: false, eq: true, bop: true }, box: true, mid: false, col: {}, auto: true, cut: [[], [], []], on: {}, no: {}, cur: "" }; }   // cut：東西、南北、標高的分界（公尺，由小到大）；on、no：個別格子的「出這張圖」與圖號，鍵是格子序號「東西,南北,標高」
   // 範圍、圖名、連接圖號、柱號跟著來源檔記住；換了別的模型只沿用標註的開關
   function planSync() {
     if (pl.scene === scene) return;
     pl.scene = scene; pl.cache = { geo: new Map() }; pl.src = prefixOf(lastPropsName || "") || "";
     var d = planDefault(), o = null, old = false; try { o = JSON.parse(localStorage.getItem("planSet") || "null"); } catch (e) {}
     if (o) {
-      for (var k in d.tag) if (o.tag && typeof o.tag[k] === "boolean") d.tag[k] = o.tag[k];
+      for (var k in d.tag) if (o.tag && typeof o.tag[k] === "boolean" && (k !== "sup" || o.tv === 2)) d.tag[k] = o.tag[k];   // tv：第 2 版起支撐標註預設不顯示，更早存的「開」只是舊預設值，不沿用
       if (typeof o.box === "boolean") d.box = o.box;
       if (o.src === pl.src && o.v === 2) {                           // v：第 2 版起開啟時自動分圖，更早存的範圍與分界不沿用
         old = true; d.mid = !!o.mid; d.auto = o.auto !== false; for (k in o.col || {}) d.col[k] = !!o.col[k];
@@ -8320,7 +8320,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   }
   function planSelBtn() { ["plSel", "plColAdd", "plColDel"].forEach(function (id) { document.getElementById(id).disabled = !(selected || (group && group.idx.length)); }); }
   function planChanged(drag, skip) {
-    var o = { src: pl.src, v: 2 }; for (var k in pl.set) o[k] = pl.set[k];
+    var o = { src: pl.src, v: 2, tv: 2 }; for (var k in pl.set) o[k] = pl.set[k];
     try { localStorage.setItem("planSet", JSON.stringify(o)); } catch (e) {}
     fillPlan(skip); requestDraw(); clearTimeout(sheetTimer); if (!drag) sheetTimer = setTimeout(function () { if (!sheetEl.hidden && sheetKind === "plan") renderSheet(); }, 350);
   }
