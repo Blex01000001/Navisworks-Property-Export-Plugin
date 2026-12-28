@@ -8930,7 +8930,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var L = selected ? [selected] : group ? group.idx.map(function (i) { return scene.items[i]; }) : []; L = L.filter(function (o) { return !!o.bmin; });
     if (L.length) { pl.set.range = planBounds(L, 1, 0.5); planChanged(); }
   });
-  function drawPlanBox(vp) {                                           // 每張圖一個 BOX：目前這張最明顯，同一層的次之，其他樓層與不出圖的只有淡線
+  var PLAN_CUR = [0.09, 0.62, 0.35], PLAN_PAL = [TK_PAL[0], TK_PAL[1], [0.85, 0.15, 0.45], TK_PAL[3]];   // 綠色只給目前這張，各樓層不用綠色
+  function drawPlanBox(vp) {                                           // 每張圖一個 BOX：目前這張是綠色、最明顯，同一層的次之，其他樓層與不出圖的只有淡線
     var o = scene.center, G = boxGeo(), L = [], cur = pl.cell;
     if (!pl.grid || !cur) { if (tkLbl.firstChild) tkLbl.innerHTML = ""; return; }
     function box(R, col, fa, la) {
@@ -8941,11 +8942,11 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var names = planShort(pl.grid.cells.map(function (c) { return c.no || ""; }));   // 旁邊的圖只寫短圖號，才不會擠在一起
     pl.grid.cells.forEach(function (c, i) {
       if (c === cur) return;
-      var same = c.at[2] === cur.at[2], col = TK_PAL[c.at[2] % TK_PAL.length]; if (!c.on && !same) return;
+      var same = c.at[2] === cur.at[2], col = PLAN_PAL[c.at[2] % PLAN_PAL.length]; if (!c.on && !same) return;
       var P = box(c.R, c.on ? col : [0.5, 0.5, 0.5], same && c.on ? 0.03 : 0, !c.on ? 0.15 : same ? 0.6 : 0.25);
       if (same && c.on) L.push({ q: [[(P[4][0] + P[6][0]) / 2, (P[4][1] + P[6][1]) / 2, P[4][2]]], s: names[i], c: col });
     });
-    var col = TK_PAL[cur.at[2] % TK_PAL.length], P = box(cur.R, col, 0.13, 1);
+    var col = PLAN_CUR, P = box(cur.R, col, 0.16, 1);
     if (pl.grid.on.length > 1 && cur.on) L.push({ q: [[(P[4][0] + P[6][0]) / 2, (P[4][1] + P[6][1]) / 2, P[4][2]]], s: "▶ " + cur.no, c: col });
     else L.push({ q: P.slice(4), s: "上 " + planEl(cur.R[5]), c: col }, { q: P.slice(0, 4), s: "下 " + planEl(cur.R[4]), c: col });
     var C = planColAll(), g = planMain(C, pl.set.range), R = pl.set.range, og = [0.95, 0.5, 0.05]; C = C.filter(function (q) { return q.g === g; });   // 認到的柱子與柱號
