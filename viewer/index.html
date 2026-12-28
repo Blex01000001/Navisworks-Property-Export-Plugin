@@ -230,7 +230,7 @@
   #shView button:first-child { border-radius: 6px 0 0 6px; } #shView button:last-child { border-radius: 0 6px 6px 0; } #shView button.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
   .tbg { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; font-size: 13px; margin: 4px 0; } .tbg > span { color: var(--muted); white-space: nowrap; } .tbg > * { min-width: 0; }
   .tbg .plt { width: 100%; max-width: none; box-sizing: border-box; } .tbg textarea { resize: vertical; font-family: inherit; } #plTb details { border-top: 1px solid var(--line); padding: 5px 0; } #plTb summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-  [data-logo] { display: flex; align-items: center; gap: 8px; } [data-logo] img { max-width: 110px; max-height: 34px; background: #fff; border: 1px solid var(--line); border-radius: 4px; } .lgb { cursor: pointer; border: 1px solid var(--line); border-radius: 6px; padding: 2px 9px; } .lgb:hover, .lgb:focus-within { border-color: var(--accent); } .lgb input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  [data-logo] { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; } .lgp { flex: 0 0 100%; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .lgp[hidden] { display: none; } .lgp label { display: block; min-width: 0; font-size: 12px; color: var(--muted); }  [data-logo] img { max-width: 110px; max-height: 34px; background: #fff; border: 1px solid var(--line); border-radius: 4px; } .lgb { cursor: pointer; border: 1px solid var(--line); border-radius: 6px; padding: 2px 9px; } .lgb:hover, .lgb:focus-within { border-color: var(--accent); } .lgb input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .rv { display: grid; grid-template-columns: 1fr 1fr 1fr 1.4fr auto; gap: 4px; padding: 6px 0; } .rv + .rv { border-top: 1px solid var(--line); } .rv .plt { width: 100%; max-width: none; box-sizing: border-box; } .rv input:nth-child(2) { grid-column: 2 / 5; } .rv input:nth-child(6) { grid-column: 4 / 6; } .rv button { grid-column: 5; grid-row: 1; justify-self: end; padding: 1px 7px; font-size: 12px; } #tbMsg { font-size: 12px; color: var(--muted); }
   .dirs { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 8px; align-items: center; font-size: 13px; } .dirs > * { min-width: 0; } .dirs select, .dirs .plt { width: 100%; max-width: none; box-sizing: border-box; } .dirs span { color: var(--muted); white-space: nowrap; } .dirs b { font-weight: 600; }
   .shPane .plt { flex: 1; min-width: 0; max-width: 200px; font-size: 13px; } .shPane .tkc .plt { max-width: none; } #plTags { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 13px; }
@@ -490,20 +490,20 @@
       <div class="row"><label for="plScale">比例</label><select id="plScale"></select></div>
     </section>
     <section class="tkg" id="plTb">
-      <h2 class="edh">資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（「圖紙」的起始圖號往後編，四周 MATCHLINE 也用這個號碼）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。<br>・LOGO 只出現在 PDF；DXF 放不了圖片，只有名稱。</span></span></h2>
+      <h2 class="edh">資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（「圖紙」的起始圖號往後編，四周 MATCHLINE 也用這個號碼）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。<br>・LOGO 用 <b>DXF</b> 檔（ASCII，檔案裡只留 LOGO）時，PDF 和輸出的 DXF 都有，在 DXF 裡是一個圖塊；用 PNG、JPG 只出現在 PDF。預設放進格子，大小和位置可以改。</span></span></h2>
       <div class="tbg"><span>工程名稱</span><textarea class="plt" rows="2" data-tb="proj" placeholder="FOR" aria-label="工程名稱（FOR）"></textarea>
         <span>圖名</span><textarea class="plt" rows="2" id="plTitle" placeholder="管線平面圖" aria-label="圖名（TITLE）"></textarea></div>
       <div class="row"><label><input type="checkbox" data-tb="cnt"> 圖名後面加張數（1/3）</label></div>
         <details><summary>業主</summary><div class="tbg">
           <span>簡稱</span><input type="text" class="plt" data-tb="own.sh" placeholder="放在 PROJ. NO. 前面" aria-label="業主簡稱">
           <span>名稱</span><textarea class="plt" rows="2" data-tb="own.name" placeholder="可以換行" aria-label="業主名稱"></textarea>
-          <span>LOGO</span><div data-logo="own"><label class="lgb"><input type="file" accept="image/*" aria-label="業主 LOGO 圖檔">選圖檔</label><img alt="業主 LOGO" hidden><button data-ldel hidden title="拿掉 LOGO">✕</button></div>
+          <span>LOGO</span><div data-logo="own"><label class="lgb"><input type="file" accept="image/*,.dxf" aria-label="業主 LOGO 檔案">選 DXF 或圖檔</label><img alt="業主 LOGO" hidden><button data-ldel hidden title="拿掉 LOGO">✕</button><div class="lgp" hidden><label title="大小（%，100＝剛好放進格子）">大小 %<input type="number" step="5" class="plt" data-tb="own.size" aria-label="業主 LOGO 大小（%，100＝剛好放進格子）"></label><label title="往右移（圖紙上的 mm，往左填負的）">右 mm<input type="number" step="1" class="plt" data-tb="own.dx" aria-label="業主 LOGO 往右移（圖紙上的 mm，往左填負的）"></label><label title="往上移（圖紙上的 mm，往下填負的）">上 mm<input type="number" step="1" class="plt" data-tb="own.dy" aria-label="業主 LOGO 往上移（圖紙上的 mm，往下填負的）"></label></div></div>
           <span>專案編號</span><input type="text" class="plt" data-tb="own.proj" aria-label="業主專案編號">
           <span>起始圖號</span><input type="text" id="plOwn" class="plt" placeholder="例如 AA-0001" aria-label="業主的起始圖號"></div></details>
         <details><summary>公司</summary><div class="tbg">
           <span>簡稱</span><input type="text" class="plt" data-tb="co.sh" placeholder="放在 PROJ. NO. 前面" aria-label="公司簡稱">
           <span>名稱</span><textarea class="plt" rows="2" data-tb="co.name" placeholder="可以換行" aria-label="公司名稱"></textarea>
-          <span>LOGO</span><div data-logo="co"><label class="lgb"><input type="file" accept="image/*" aria-label="公司 LOGO 圖檔">選圖檔</label><img alt="公司 LOGO" hidden><button data-ldel hidden title="拿掉 LOGO">✕</button></div>
+          <span>LOGO</span><div data-logo="co"><label class="lgb"><input type="file" accept="image/*,.dxf" aria-label="公司 LOGO 檔案">選 DXF 或圖檔</label><img alt="公司 LOGO" hidden><button data-ldel hidden title="拿掉 LOGO">✕</button><div class="lgp" hidden><label title="大小（%，100＝剛好放進格子）">大小 %<input type="number" step="5" class="plt" data-tb="co.size" aria-label="公司 LOGO 大小（%，100＝剛好放進格子）"></label><label title="往右移（圖紙上的 mm，往左填負的）">右 mm<input type="number" step="1" class="plt" data-tb="co.dx" aria-label="公司 LOGO 往右移（圖紙上的 mm，往左填負的）"></label><label title="往上移（圖紙上的 mm，往下填負的）">上 mm<input type="number" step="1" class="plt" data-tb="co.dy" aria-label="公司 LOGO 往上移（圖紙上的 mm，往下填負的）"></label></div></div>
           <span>專案編號</span><input type="text" class="plt" data-tb="co.proj" aria-label="公司專案編號">
           </div></details>
         <details><summary>簽核</summary><div class="dirs"><span>DWG.</span><input type="text" class="plt" data-tb="sign.0.0" placeholder="姓名" aria-label="DWG. 姓名"><input type="text" class="plt" data-tb="sign.0.1" placeholder="日期" aria-label="DWG. 日期"><span>DSGN.</span><input type="text" class="plt" data-tb="sign.1.0" placeholder="姓名" aria-label="DSGN. 姓名"><input type="text" class="plt" data-tb="sign.1.1" placeholder="日期" aria-label="DSGN. 日期"><span>CHK.</span><input type="text" class="plt" data-tb="sign.2.0" placeholder="姓名" aria-label="CHK. 姓名"><input type="text" class="plt" data-tb="sign.2.1" placeholder="日期" aria-label="CHK. 日期"><span>APPR.</span><input type="text" class="plt" data-tb="sign.3.0" placeholder="姓名" aria-label="APPR. 姓名"><input type="text" class="plt" data-tb="sign.3.1" placeholder="日期" aria-label="APPR. 日期"></div></details>
@@ -5933,6 +5933,7 @@
       text: function (x, y, s, size, o) { if (s !== "") { o = o || {}; L.push({ k: "T", x: x, y: y, s: String(s), size: size, mid: o.mid, b: o.b, fit: o.fit, rot: o.rot, lab: o.lab, c: o.c }); } },
       fill: function (pts) { L.push({ k: "F", pts: pts }); },
       img: function (x, y, w, h, src) { L.push({ k: "I", x: x, y: y, w: w, h: h, src: src }); },   // 點陣圖（LOGO）：只有 SVG 畫得出來，DXF 略過
+      vec: function (x, y, w, v, name) { L.push({ k: "V", x: x, y: y, w: w, v: v, name: name }); },   // 向量 LOGO（logoDxf 的結果）：x、y 是左下角；DXF 裡是一個圖塊
       dim: function (a, b, at, from, vert, mm) { L.push({ k: "D", a: a, b: b, at: at, from: from, vert: vert, mm: mm }); }
     };
   }
@@ -5958,6 +5959,138 @@
       return o;
     });
   }
+  // ---------- 向量 LOGO：讀 ASCII DXF（線、弧、雲形線、填色、圖塊、文字），攤平成折線、填色多邊形與文字 ----------
+  // → { w, h, e: [["P", 顏色, 封閉, [x, y…]] 折線、["F", 顏色, [[x, y…]…]] 填色（奇偶）、["T", 顏色, x, y, 字高, 對齊 0/1/2, 角度, 文字]…], skip: 讀不懂的 }；y 向上、長邊 1000、顏色是 ACI 色號；失敗時 { err }
+  function aciHex(c) {
+    if (c === 7 || !(c > 0 && c < 256)) return "#000000"; var B = { 1: "ff0000", 2: "ffff00", 3: "00ff00", 4: "00ffff", 5: "0000ff", 6: "ff00ff", 8: "808080", 9: "c0c0c0", 250: "000000", 251: "656565", 252: "666666", 253: "999999", 254: "cccccc", 255: "ffffff" };
+    if (B[c]) return "#" + B[c];
+    var h = (Math.floor(c / 10) - 1) / 4, v = [255, 165, 127, 76, 38][(c % 10) >> 1], lo = c % 2 ? v / 2 : 0;   // 10～249：色相每 15° 一組，個位數是明暗，奇數較淡
+    return "#" + [5, 3, 1].map(function (n) { var k = (n + h) % 6; return ("0" + Math.floor(v - (v - lo) * Math.max(0, Math.min(k, 4 - k, 1)) + 1e-9).toString(16)).slice(-2); }).join("");
+  }
+  function rgbAci(n) { var best = 7, bd = Infinity; for (var c = 1; c < 256; c++) { var h = c === 7 ? 0 : parseInt(aciHex(c).slice(1), 16), d = 0; [16, 8, 0].forEach(function (s) { var x = (h >> s & 255) - (n >> s & 255); d += x * x; }); if (d < bd) { bd = d; best = c; } } return best; }
+  function logoDxf(buf) {
+    var B = new Uint8Array(buf), raw = "", i; for (i = 0; i < Math.min(B.length, 4000); i++) raw += String.fromCharCode(B[i]);
+    if (/^AutoCAD Binary DXF/.test(raw)) return { err: "這是二進位 DXF，請在 AutoCAD 另存成一般（ASCII）DXF" };
+    if (/^AC10\d\d/.test(raw)) return { err: "這是 DWG，請在 AutoCAD 另存成 DXF" };
+    var ver = /\$ACADVER\s+1\s+AC(\d+)/.exec(raw), cp = /\$DWGCODEPAGE\s+3\s+(\S+)/i.exec(raw), enc = ver && +ver[1] >= 1021 ? "utf-8" : { ANSI_950: "big5", ANSI_936: "gbk", ANSI_932: "shift_jis", ANSI_949: "euc-kr" }[cp && cp[1].toUpperCase()] || "windows-1252";
+    var ln = new TextDecoder(enc).decode(B).split(/\r\n|\r|\n/), ent = [], cur = null;
+    for (i = 0; i + 1 < ln.length; i += 2) { var c = parseInt(ln[i], 10); if (c === 0) ent.push(cur = { t: ln[i + 1].trim(), g: [] }); else if (cur && isFinite(c)) cur.g.push([c, ln[i + 1]]); }
+    function val(e, c, d) { for (var i = 0; i < e.g.length; i++) if (e.g[i][0] === c) return e.g[i][1].trim(); return d; }
+    function num(e, c, d) { var x = parseFloat(val(e, c)); return isFinite(x) ? x : d || 0; }
+    var lay = {}, blk = {}, body = [], sec = "", b = null, pl = null, out = [], skip = {}, pts = 0;
+    ent.forEach(function (e) {
+      if (e.t === "SECTION") { sec = val(e, 2); return; } if (e.t === "ENDSEC") { sec = ""; b = pl = null; return; }
+      if (sec === "TABLES") { if (e.t === "LAYER") lay[val(e, 2, "").toUpperCase()] = { c: val(e, 420) != null ? rgbAci(num(e, 420)) : Math.abs(num(e, 62, 7)), off: num(e, 62, 7) < 0 || (num(e, 70) & 1) > 0 }; return; }
+      if (sec !== "BLOCKS" && sec !== "ENTITIES") return;
+      if (e.t === "BLOCK") { b = blk[val(e, 2, "").toUpperCase()] = { x: num(e, 10), y: num(e, 20), e: [] }; return; } if (e.t === "ENDBLK") { b = null; return; }
+      if (e.t === "VERTEX") { if (pl) pl.v.push(e); return; } if (e.t === "SEQEND") { pl = null; return; } pl = null;
+      if (e.t === "POLYLINE") { e.v = []; pl = e; }
+      if (sec === "BLOCKS") { if (b) b.e.push(e); } else body.push(e);
+    });
+    var model = body.filter(function (e) { return num(e, 67) !== 1; }); if (model.length) body = model;   // 模型空間優先，空的才用圖紙空間
+    function mul(M, N) { return [M[0] * N[0] + M[2] * N[1], M[1] * N[0] + M[3] * N[1], M[0] * N[2] + M[2] * N[3], M[1] * N[2] + M[3] * N[3], M[0] * N[4] + M[2] * N[5] + M[4], M[1] * N[4] + M[3] * N[5] + M[5]]; }
+    function ap(M, p) { return [M[0] * p[0] + M[2] * p[1] + M[4], M[1] * p[0] + M[3] * p[1] + M[5]]; }
+    function arc(c, u, v, a, z) { var n = Math.max(2, Math.ceil(Math.abs(z - a) / (Math.PI / 24))), L = []; for (var i = 0; i <= n; i++) { var t = a + (z - a) * i / n, x = Math.cos(t), y = Math.sin(t); L.push([c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y]); } return L; }   // c＋cos·u＋sin·v
+    function ccw(a, z) { while (z <= a + 1e-9) z += 2 * Math.PI; return z; }
+    function bulged(P, closed) {                                      // P：[x, y, 凸度]
+      var L = [], n = P.length; for (var i = 0; i < n; i++) {
+        var p = P[i], q = P[(i + 1) % n]; L.push([p[0], p[1]]); if (!p[2] || (i === n - 1 && !closed)) continue;
+        var t = 4 * Math.atan(p[2]), k = (1 - p[2] * p[2]) / (4 * p[2]), dx = q[0] - p[0], dy = q[1] - p[1], c = [(p[0] + q[0]) / 2 - dy * k, (p[1] + q[1]) / 2 + dx * k], r = Math.hypot(p[0] - c[0], p[1] - c[1]), a = Math.atan2(p[1] - c[1], p[0] - c[0]); L = L.concat(arc(c, [r, 0], [0, r], a, a + t).slice(1, -1));
+      }
+      return L;
+    }
+    function spline(d, K, C, W) {                                     // de Boor
+      var n = C.length, L = []; if (n < 2) return C; if (K.length < n + d + 1) return C; var step = Math.max(6, Math.ceil(48 / (n - d)));
+      for (var s = d; s < n; s++) {
+        if (K[s + 1] - K[s] < 1e-12) continue;
+        for (var j = L.length ? 1 : 0; j <= step; j++) {
+          var t = K[s] + (K[s + 1] - K[s]) * j / step, D = []; for (var i = 0; i <= d; i++) { var c = C[s - d + i], w = W[s - d + i] || 1; D.push([c[0] * w, c[1] * w, w]); }
+          for (var r = 1; r <= d; r++) for (i = d; i >= r; i--) { var k0 = K[s - d + i], den = K[i + 1 + s - r] - k0, a = den ? (t - k0) / den : 0; D[i] = D[i].map(function (x, q) { return x * a + D[i - 1][q] * (1 - a); }); }
+          L.push([D[d][0] / D[d][2], D[d][1] / D[d][2]]);
+        }
+      }
+      return L;
+    }
+    function hatch(e) {                                               // 邊界 → 多邊形；一個欄位一個欄位依序讀
+      var g = e.g, i = 0, out = []; while (i < g.length && g[i][0] !== 91) i++; if (i >= g.length) return out; var np = parseInt(g[i++][1], 10);
+      function f(c) { return i < g.length && g[i][0] === c ? parseFloat(g[i++][1]) : null; }
+      function pt(c) { var x = f(c), y = f(c + 10); return [x || 0, y || 0]; }
+      for (var p = 0; p < np && i < g.length; p++) {
+        while (i < g.length && g[i][0] !== 92) i++; var fl = f(92), L = [], n, j;
+        if (fl & 2) { var hb = f(72); f(73); n = f(93); for (j = 0; j < n; j++) { var q = pt(10); if (g[i] && g[i][0] === 42) q.push(f(42)); L.push(q); } L = bulged(L, true); }
+        else {
+          n = f(93); for (j = 0; j < n; j++) {
+            var ty = f(72), S = [], c, u, a, z, w, k;
+            if (ty === 1) S = [pt(10), pt(11)];
+            else if (ty === 2 || ty === 3) { c = pt(10); if (ty === 3) u = pt(11); w = f(40); a = f(50) / DEG; z = f(51) / DEG; if (ty === 2) u = [w, 0]; var v = ty === 2 ? [0, w] : [-u[1] * w, u[0] * w]; if (f(73) === 0) S = arc(c, u, v, -a, -ccw(a, z)); else S = arc(c, u, v, a, ccw(a, z)); }
+            else if (ty === 4) { var d = f(94), K = [], C = [], W = []; f(73); f(74); k = f(95); var m = f(96); while (k-- > 0) K.push(f(40)); while (m-- > 0) { C.push(pt(10)); if (g[i] && g[i][0] === 42) W.push(f(42)); } if (g[i] && g[i][0] === 97 && g[i + 1] && g[i + 1][0] === 11) { k = f(97); while (k-- > 0) pt(11); if (g[i] && g[i][0] === 12) pt(12); if (g[i] && g[i][0] === 13) pt(13); } S = spline(d, K, C, W); }
+            else break;
+            var e0 = L[L.length - 1]; if (e0 && S.length > 1 && Math.hypot(e0[0] - S[0][0], e0[1] - S[0][1]) > Math.hypot(e0[0] - S[S.length - 1][0], e0[1] - S[S.length - 1][1]) + 1e-9) S.reverse(); L = L.concat(S);
+          }
+        }
+        if (L.length > 2) out.push(L);
+      }
+      return out;
+    }
+    function clean(s) { return s.replace(/\\U\+([0-9A-F]{4})/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/%%[uok]/gi, "").replace(/%%d/gi, "°").replace(/%%c/gi, "Ø"); }
+    function run(L, M, pc, pl, deep) {
+      L.forEach(function (e) {
+        var ln = val(e, 8, "0").toUpperCase(), l = ln === "0" && pl ? pl : lay[ln] || { c: 7 }; if (l.off || num(e, 60) === 1) return;
+        var c = val(e, 420) != null ? rgbAci(num(e, 420)) : num(e, 62, 256); c = c === 256 ? l.c : c === 0 ? pc : c;
+        var N = num(e, 230, 1) < 0 && !/^(LINE|ELLIPSE|SPLINE|POINT|MTEXT|3DFACE)$/.test(e.t) ? mul(M, [-1, 0, 0, 1, 0, 0]) : M, p = [num(e, 10), num(e, 20)], q = [num(e, 11), num(e, 21)];
+        function poly(P, closed) { P = P.map(function (x) { return ap(N, x); }); pts += P.length; out.push(["P", c, closed ? 1 : 0, P]); }
+        function fill(A) { A = A.map(function (P) { pts += P.length; return P.map(function (x) { return ap(N, x); }); }); if (A.length) out.push(["F", c, A]); }
+        function text(s, p, h, al, up, ang) { var a = ap(N, p), d = ap(N, [p[0] + Math.cos(ang) * h, p[1] + Math.sin(ang) * h]), v = [d[0] - a[0], d[1] - a[1]], k = Math.hypot(v[0], v[1]); if (s.trim() && k > 0) out.push(["T", c, a[0] + v[1] * up, a[1] - v[0] * up, k, al, Math.atan2(v[1], v[0]) * DEG, s]); }   // up：基準線往下移幾倍字高
+        if (pts > 40000) return;
+        if (e.t === "LINE") poly([p, q]);
+        else if (e.t === "LWPOLYLINE") { var P = []; e.g.forEach(function (g) { if (g[0] === 10) P.push([parseFloat(g[1]), 0, 0]); else if (P.length && g[0] === 20) P[P.length - 1][1] = parseFloat(g[1]); else if (P.length && g[0] === 42) P[P.length - 1][2] = parseFloat(g[1]); }); poly(bulged(P, num(e, 70) & 1), num(e, 70) & 1); }
+        else if (e.t === "POLYLINE") { if (num(e, 70) & 80) { skip[e.t] = 1; return; } poly(bulged(e.v.filter(function (v) { return !(num(v, 70) & 16); }).map(function (v) { return [num(v, 10), num(v, 20), num(v, 42)]; }), num(e, 70) & 1), num(e, 70) & 1); }
+        else if (e.t === "CIRCLE" || e.t === "ARC") { var R = num(e, 40), a = e.t === "ARC" ? num(e, 50) / DEG : 0, z = e.t === "ARC" ? ccw(a, num(e, 51) / DEG) : 2 * Math.PI; poly(arc(p, [R, 0], [0, R], a, z), e.t === "CIRCLE"); }
+        else if (e.t === "ELLIPSE") { var k = num(e, 40, 1) * (num(e, 230, 1) < 0 ? -1 : 1), a0 = num(e, 41), a1 = ccw(a0, num(e, 42, 2 * Math.PI)); poly(arc(p, q, [-q[1] * k, q[0] * k], a0, a1), a1 - a0 > 2 * Math.PI - 1e-6); }
+        else if (e.t === "SPLINE") { var K = [], W = [], C = [], F = []; e.g.forEach(function (g) { var x = parseFloat(g[1]); if (g[0] === 40) K.push(x); else if (g[0] === 41) W.push(x); else if (g[0] === 10) C.push([x, 0]); else if (g[0] === 20) C[C.length - 1][1] = x; else if (g[0] === 11) F.push([x, 0]); else if (g[0] === 21) F[F.length - 1][1] = x; }); poly(C.length ? spline(num(e, 71, 3), K, C, W) : F, num(e, 70) & 1); }
+        else if (e.t === "HATCH") { if (num(e, 70) === 1 || num(e, 450) === 1) fill(hatch(e)); else skip["HATCH（花紋）"] = 1; }
+        else if (e.t === "SOLID" || e.t === "TRACE") fill([[p, q, [num(e, 13), num(e, 23)], [num(e, 12), num(e, 22)]]]);
+        else if (e.t === "TEXT" || e.t === "ATTRIB") {
+          var h = num(e, 72), v = e.t === "TEXT" ? num(e, 73) : num(e, 74), use = (h || v) && h !== 3 && h !== 5 && val(e, 11) != null; if (h === 4) v = 2; if (num(e, 70) & 1 && e.t === "ATTRIB") return;
+          text(clean(val(e, 1, "")), use ? q : p, num(e, 40, 1), use ? h === 2 ? 2 : h ? 1 : 0 : 0, use ? [0, 0, 0.5, 1][v] || 0 : 0, num(e, 50) / DEG);
+        } else if (e.t === "MTEXT") {
+          var s = e.g.filter(function (g) { return g[0] === 3 || g[0] === 1; }).map(function (g) { return g[1]; }).join(""), at = num(e, 71, 1), H = num(e, 40, 1), an = val(e, 11) != null ? Math.atan2(q[1], q[0]) : num(e, 50) / DEG;
+          s = clean(s).replace(/\\P/g, "\n").replace(/\\[ACFHQTWfp][^;]*;/g, "").replace(/\\S([^;^#\/]*)[\^#\/]([^;]*);/g, "$1/$2").replace(/\\[LlOoKkN]/g, "").replace(/\\~/g, " ").replace(/[{}]/g, "").split("\n");
+          s.forEach(function (x, i) { var r = Math.floor((at - 1) / 3), tot = 1 + (s.length - 1) * 1.667; text(x, p, H, (at - 1) % 3, i * 1.667 + 1 - [0, tot / 2, tot][r], an); });
+        } else if (e.t === "INSERT" || e.t === "DIMENSION") {
+          var bk = blk[val(e, 2, "").toUpperCase()]; if (!bk || deep > 8) return; var ins = e.t === "INSERT", sx = ins ? num(e, 41, 1) : 1, sy = ins ? num(e, 42, 1) : 1, ro = ins ? num(e, 50) / DEG : 0, cs = Math.cos(ro), sn = Math.sin(ro);
+          for (var x = 0; x < (ins ? num(e, 70, 1) || 1 : 1); x++) for (var y = 0; y < (ins ? num(e, 71, 1) || 1 : 1); y++) { var ox = x * num(e, 44), oy = y * num(e, 45); run(bk.e, mul(mul(N, [cs, sn, -sn, cs, (ins ? p[0] : 0) + cs * ox - sn * oy, (ins ? p[1] : 0) + sn * ox + cs * oy]), [sx, 0, 0, sy, -bk.x * sx, -bk.y * sy]), c, l, deep + 1); }
+        } else if (!/^(POINT|ATTDEF|VIEWPORT|LEADER|XLINE|RAY)$/.test(e.t)) skip[e.t] = 1;
+      });
+    }
+    run(body, [1, 0, 0, 1, 0, 0], 7, null, 0);
+    if (pts > 40000) return { err: "圖形太複雜（超過 40000 個點），請只留 LOGO 再存檔" };
+    var X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity; function box(p) { X0 = Math.min(X0, p[0]); X1 = Math.max(X1, p[0]); Y0 = Math.min(Y0, p[1]); Y1 = Math.max(Y1, p[1]); }
+    out = out.filter(function (o) { return JSON.stringify(o).indexOf("null") < 0 || o[0] === "T"; });
+    out.forEach(function (o) {
+      if (o[0] === "P") o[3].forEach(box); else if (o[0] === "F") o[2].forEach(function (P) { P.forEach(box); });
+      else { var a = o[6] / DEG, w = textW(o[7], o[4] * 1.35), x = -w * o[5] / 2; [[x, 0], [x + w, 0], [x, o[4]], [x + w, o[4]]].forEach(function (p) { box([o[2] + p[0] * Math.cos(a) - p[1] * Math.sin(a), o[3] + p[0] * Math.sin(a) + p[1] * Math.cos(a)]); }); }
+    });
+    var no = Object.keys(skip), k = 1000 / Math.max(X1 - X0, Y1 - Y0); if (!out.length || !isFinite(k) || k <= 0) return { err: "檔案裡沒有看得懂的圖形" + (no.length ? "（只有 " + no.join("、") + "）" : "") };
+    function rd(x) { return Math.round(x * 10) / 10; } function flat(P) { var L = []; P.forEach(function (p) { var x = rd((p[0] - X0) * k), y = rd((p[1] - Y0) * k), n = L.length; if (!n || L[n - 2] !== x || L[n - 1] !== y) L.push(x, y); }); return L; }
+    var E = out.map(function (o) { return o[0] === "P" ? ["P", o[1], o[2], flat(o[3])] : o[0] === "F" ? ["F", o[1], o[2].map(flat).filter(function (P) { return P.length > 5; })] : ["T", o[1], rd((o[2] - X0) * k), rd((o[3] - Y0) * k), rd(o[4] * k), o[5], rd(o[6]), o[7]]; })
+      .filter(function (o) { return o[0] === "P" ? o[3].length > 3 : o[0] === "F" ? o[2].length : o[4] > 0; });
+    return E.length ? { w: Math.max(1, rd((X1 - X0) * k)), h: Math.max(1, rd((Y1 - Y0) * k)), e: E, skip: no } : { err: "檔案裡沒有看得懂的圖形" };
+  }
+  function logoOk(v) {                                                // 從瀏覽器讀回來的內容先檢查再用
+    function n(x) { return typeof x === "number" && isFinite(x); } function P(a) { return Array.isArray(a) && a.length % 2 === 0 && a.every(n); }
+    return !!v && v.w > 0 && v.h > 0 && Array.isArray(v.e) && v.e.every(function (o) { return Array.isArray(o) && n(o[1]) && (o[0] === "P" ? P(o[3]) : o[0] === "F" ? Array.isArray(o[2]) && o[2].every(P) : o[0] === "T" && o.slice(2, 7).every(n) && typeof o[7] === "string"); });
+  }
+  function logoSvg(v, x, y, k) {                                      // x、y＝左下角、k＝放大倍率
+    function f(n) { return Math.round(n * 1000) / 1000; }
+    function d(P, z) { var s = ""; for (var i = 0; i < P.length; i += 2) s += (i ? "L" : "M") + f(x + P[i] * k) + " " + f(y - P[i + 1] * k); return s + (z ? "Z" : ""); }
+    return "<g>" + v.e.map(function (o) {
+      var c = aciHex(o[1]);
+      if (o[0] === "P") return "<path style='stroke:" + c + ";stroke-width:.18;fill:none' d='" + d(o[3], o[2]) + "'/>";
+      if (o[0] === "F") return "<path style='fill:" + c + ";fill-rule:evenodd;stroke:none' d='" + o[2].map(function (P) { return d(P, 1); }).join("") + "'/>";
+      return "<text style='fill:" + c + ";stroke:none' transform='translate(" + f(x + o[2] * k) + " " + f(y - o[3] * k) + ") rotate(" + -o[6] + ")' font-size='" + f(o[4] * k * 1.35) + "' text-anchor='" + ["start", "middle", "end"][o[5]] + "'>" + esc(o[7]) + "</text>";
+    }).join("") + "</g>";
+  }
   function sheetSvg(list, S) {
     S = S || SHEET;
     function f(x) { return Math.round(x * 1000) / 1000; }
@@ -5978,6 +6111,7 @@
         var w = textW(e.s, e.size), pos = e.rot ? "transform='translate(" + f(e.x) + " " + f(e.y) + ") rotate(-90)'" : "x='" + f(e.x) + "' y='" + f(e.y) + "'";
         txt += "<text " + pos + " font-size='" + e.size + "'" + (e.lab ? " class='lab'" : "") + (e.mid ? " text-anchor='middle'" : "") + (e.b ? " font-weight='600'" : "") + (e.fit && w > e.fit ? " textLength='" + e.fit + "' lengthAdjust='spacingAndGlyphs'" : "") + ">" + esc(e.s) + "</text>";
       } else if (e.k === "I") txt += "<image x='" + f(e.x) + "' y='" + f(e.y) + "' width='" + f(e.w) + "' height='" + f(e.h) + "' href='" + esc(e.src) + "'/>";
+      else if (e.k === "V") txt += logoSvg(e.v, e.x, e.y, e.w / e.v.w);
       else if (e.k === "D") sheetDimParts(e).forEach(one);
     }
     list.forEach(one);
@@ -5989,7 +6123,7 @@
   var SHEET_LAYERS = [["SUP-VISIBLE", 7, "CONTINUOUS", 35], ["SUP-HIDDEN", 8, "HIDDEN", 18], ["SUP-CENTER", 1, "CENTER", 13], ["SUP-PIPE", 6, "PHANTOM", 18],
     ["SUP-DIM", 3, "CONTINUOUS", 13], ["SUP-BORDER", 7, "CONTINUOUS", 70], ["SUP-FRAME", 7, "CONTINUOUS", 18], ["SUP-TEXT", 7, "CONTINUOUS", 18], ["SUP-ADJACENT", 6, "PHANTOM", 13],
     ["PLAN-PIPE", 7, "CONTINUOUS", 35], ["PLAN-EQUIPMENT", 5, "CONTINUOUS", 30], ["PLAN-SUPPORT", 4, "CONTINUOUS", 18], ["PLAN-STEEL", 8, "CONTINUOUS", 18], ["PLAN-CIVIL", 8, "CONTINUOUS", 13], ["PLAN-ACCESS", 9, "CONTINUOUS", 13],
-    ["PLAN-GRID", 1, "CENTER", 13], ["PLAN-CALLOUT", 2, "CONTINUOUS", 13], ["PLAN-MATCHLINE", 7, "PHANTOM", 70], ["PLAN-FRAME", 7, "CONTINUOUS", 30]]; // 第 10 個以後只有管線平面圖用，其他圖不寫進 DXF
+    ["PLAN-GRID", 1, "CENTER", 13], ["PLAN-CALLOUT", 2, "CONTINUOUS", 13], ["PLAN-MATCHLINE", 7, "PHANTOM", 70], ["PLAN-FRAME", 7, "CONTINUOUS", 30], ["PLAN-LOGO", 7, "CONTINUOUS", 18]]; // 第 10 個以後只有管線平面圖用，其他圖不寫進 DXF
   var SHEET_LAYER_OF = { vis: 0, hid: 1, cl: 2, ph: 3, dim: 4, bord: 5, thin: 6, sym: 6, fill: 6, adj: 8, pp: 9, eq: 10, sp: 11, st: 12, cv: 13, ac: 14, gl: 15, co: 16, ld: 16, ml: 17, frm: 18 };
   function sheetDxf(list, sc, S) {
     S = S || SHEET;
@@ -6002,11 +6136,25 @@
     var hMS = H(), hPS = H(), hRoot = H(), hGrp = H(), hSty = H(), hLay = H(), hLM = H(), hLP = H(), hPsn = H(), hPs = H(), hMl = H(), hMs = H();
     list = list.filter(function (e) { return e.k !== "I"; }); var dims = list.filter(function (e) { return e.k === "D"; });
     dims.forEach(function (d, i) { d.name = "*D" + (i + 1); d.h = H(); });
+    var logos = list.filter(function (e) { return e.k === "V"; }); logos.forEach(function (d) { d.h = H(); });
     function layer(e) { return SHEET_LAYERS[e.k === "T" ? (e.c ? SHEET_LAYER_OF[e.c] : 7) : SHEET_LAYER_OF[e.k === "F" ? "fill" : e.c || "dim"]][0]; }
     function ent(type, own, lay, sub) { g(0, type, 5, H(), 330, own, 100, "AcDbEntity", 8, lay, 100, sub); }
     function line(own, lay, p) { ent("LINE", own, lay, "AcDbLine"); g(10, X(p[0]), 20, Y(p[1]), 30, 0, 11, X(p[2]), 21, Y(p[3]), 31, 0); }
     function lwp(own, lay, pts) { ent("LWPOLYLINE", own, lay, "AcDbPolyline"); g(90, pts.length, 70, 0); pts.forEach(function (p) { g(10, X(p[0]), 20, Y(p[1])); }); }
+    function logo(e) {                                                // 圖塊內容：左下角是 (0,0)
+      var k = e.w / e.v.w * sc, lay = "PLAN-LOGO";
+      function head(t, c) { g(0, t, 5, H(), 330, e.h, 100, "AcDbEntity", 8, lay, 62, c); }
+      function xy(P) { for (var i = 0; i < P.length; i += 2) g(10, n(P[i] * k), 20, n(P[i + 1] * k)); }
+      e.v.e.forEach(function (o) {
+        if (o[0] === "P") { head("LWPOLYLINE", o[1]); g(100, "AcDbPolyline", 90, o[3].length / 2, 70, o[2] ? 1 : 0); xy(o[3]); }
+        else if (o[0] === "F") {
+          head("HATCH", o[1]); g(100, "AcDbHatch", 10, 0, 20, 0, 30, 0, 210, 0, 220, 0, 230, 1, 2, "SOLID", 70, 1, 71, 0, 91, o[2].length);
+          o[2].forEach(function (P, i) { g(92, i ? 2 : 3, 72, 0, 73, 1, 93, P.length / 2); xy(P); g(97, 0); }); g(75, 0, 76, 1, 98, 1, 10, 0, 20, 0);
+        } else { head("TEXT", o[1]); g(100, "AcDbText", 10, n(o[2] * k), 20, n(o[3] * k), 30, 0, 40, n(o[4] * k), 1, dxfStr(o[7]), 50, o[6], 7, "SUPPORT"); if (o[5]) g(72, o[5], 11, n(o[2] * k), 21, n(o[3] * k), 31, 0); g(100, "AcDbText"); }
+      });
+    }
     function put(e, own, lay) {
+      if (e.k === "V") { ent("INSERT", own, "PLAN-LOGO", "AcDbBlockReference"); g(2, e.name, 10, X(e.x), 20, Y(e.y), 30, 0); return; }
       lay = lay || layer(e);
       if (e.k === "L") line(own, lay, e.p);
       else if (e.k === "P") {
@@ -6070,13 +6218,13 @@
       rec("DIMSTYLE", nm, "AcDbDimStyleTableRecord");
       g(70, 0, 40, n(sc * F), 41, DIM_ARR, 42, DIM_EXT, 44, DIM_EXT, 140, DIM_TXT, 147, DIM_GAP, 73, 0, 74, 0, 77, 1, 78, 8, 271, 0, 340, hSty);
     });
-    g(0, "ENDTAB"); table("BLOCK_RECORD", 2 + dims.length);
-    var blk = [["*Model_Space", hMS], ["*Paper_Space", hPS]].concat(dims.map(function (d) { return [d.name, d.h, d]; }));
+    g(0, "ENDTAB"); table("BLOCK_RECORD", 2 + dims.length + logos.length);
+    var blk = [["*Model_Space", hMS], ["*Paper_Space", hPS]].concat(dims.concat(logos).map(function (d) { return [d.name, d.h, d]; }));
     blk.forEach(function (b) { rec("BLOCK_RECORD", b[0], "AcDbBlockTableRecord", b[1]); g(340, b[1] === hMS ? hLM : b[1] === hPS ? hLP : 0); });
     g(0, "ENDTAB", 0, "ENDSEC", 0, "SECTION", 2, "BLOCKS");
     blk.forEach(function (b) {
-      g(0, "BLOCK", 5, H(), 330, b[1], 100, "AcDbEntity", 8, "0", 100, "AcDbBlockBegin", 2, b[0], 70, b[2] ? 1 : 0, 10, 0, 20, 0, 30, 0, 3, b[0], 1, "");
-      if (b[2]) sheetDimParts(b[2]).forEach(function (e) { put(e, b[1], "SUP-DIM"); });
+      g(0, "BLOCK", 5, H(), 330, b[1], 100, "AcDbEntity", 8, "0", 100, "AcDbBlockBegin", 2, b[0], 70, b[2] && b[2].k === "D" ? 1 : 0, 10, 0, 20, 0, 30, 0, 3, b[0], 1, "");
+      if (b[2] && b[2].k === "V") logo(b[2]); else if (b[2]) sheetDimParts(b[2]).forEach(function (e) { put(e, b[1], "SUP-DIM"); });
       g(0, "ENDBLK", 5, H(), 330, b[1], 100, "AcDbEntity", 8, "0", 100, "AcDbBlockEnd");
     });
     g(0, "ENDSEC", 0, "SECTION", 2, "ENTITIES");
@@ -7743,10 +7891,16 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     ["", "DWG.", "DSGN.", "CHK.", "APPR."].forEach(function (s, i) { var g = F.concat([1]); mid(g[i], g[i + 1], y + 3.5, s, 2); mid(g[i], g[i + 1], y + 8.8, i ? o.sign[i - 1][0] : "BY", 2); mid(g[i], g[i + 1], y + 14.1, i ? o.sign[i - 1][1] : "DATE", i ? 1.8 : 2); });
     row(16.4); pen.text(x0 + 1.5, y + 3.4, "TITLE", 2); block((o.title.trim() || "管線平面圖") + (o.cnt ? "  (" + o.idx + "/" + o.n + ")" : ""), x0 + 2, x1 - 2, y + 3.4, 12, 3.6);
     row(11); pen.text(x0 + 1.5, y + 3.4, "FOR", 2); block(o.proj, x0 + 2, x1 - 2, y + 3, 7.6, 3.8);
-    [[13.5, o.co], [14.7, o.own]].forEach(function (q) {              // LOGO 在左、名稱在右，合起來置中
+    [[13.5, o.co, "LOGO_COMPANY"], [14.7, o.own, "LOGO_OWNER"]].forEach(function (q) {              // LOGO 在左、名稱在右，合起來置中
       row(q[0]); var c = q[1], L = lines(c.name), h = q[0] - 3, lw = 0, tw = L.length ? Math.max.apply(null, L.map(function (s) { return textW(s, Math.min(4, h / L.length / 1.35)); })) : 0, g = 0;
-      if (c.logo) { lw = h * c.ar; var mx = L.length ? 26 : w - 6; if (lw > mx) lw = mx; g = L.length ? 3 : 0; }
-      tw = Math.min(tw, w - 5 - lw - g); var a = x0 + (w - lw - g - tw) / 2; if (c.logo) pen.img(a, y + q[0] / 2 - lw / c.ar / 2, lw, lw / c.ar, c.logo); block(c.name, a + lw + g, a + lw + g + tw, y + 1.5, h, 4);
+      var ar = c.vec ? c.vec.w / c.vec.h : c.logo ? c.ar : 0; if (ar) { lw = Math.min(h * ar, L.length ? 26 : w - 6); g = L.length ? 3 : 0; }
+      tw = Math.min(tw, w - 5 - lw - g); var a = x0 + (w - lw - g - tw) / 2, f = SHEETS.A1.f;
+      if (ar) {                                                       // 大小（%）以原本的中心縮放，左右、上下是圖紙上的 mm
+        function nv(k, d) { var t = String(c[k]).trim(), x = +t; return t !== "" && isFinite(x) ? x : d; }
+        var lz = lw * Math.max(1, nv("size", 100)) / 100, cx = a + lw / 2 + nv("dx", 0) / f, cy = y + q[0] / 2 - nv("dy", 0) / f;
+        if (c.vec) pen.vec(cx - lz / 2, cy + lz / ar / 2, lz, c.vec, q[2]); else pen.img(cx - lz / 2, cy - lz / ar / 2, lz, lz / ar, c.logo);
+      }
+      block(c.name, a + lw + g, a + lw + g + tw, y + 1.5, h, 4);
     });
     F = [0, 0.075, 0.53, 0.63, 0.73, 0.83, 1]; row(5.1, F.slice(1, 6)); ["REV.", "DESCRIPTION", "BY", "CHK.", "APPR.", "DATE"].forEach(function (s, i) { mid(F[i], F[i + 1], y + 3.3, s, 2); });
     for (var i = 0; i < Math.max(4, rev.length); i++) { row(4, F.slice(1, 6)); if (rev[i]) rev[i].forEach(function (s, j) { if (j === 1) pen.text(X(F[1]) + 0.8, y + 2.8, s.trim(), 2.1, { fit: w * (F[2] - F[1]) - 1.4 }); else mid(F[j], F[j + 1], y + 2.8, s, 2.1); }); }   // 第一版緊貼表頭，新的往上加
@@ -8453,9 +8607,9 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   var planTb = null;
   function planTbLoad() {
     if (planTb) return planTb;
-    var o = null, T = planTb = { own: { sh: "", name: "", proj: "", logo: "", ar: 1 }, co: { sh: "", name: "", proj: "", logo: "", ar: 1 }, proj: "", cnt: true, sign: [["", ""], ["", ""], ["", ""], ["", ""]], rev: [] };
+    var o = null, T = planTb = { own: { sh: "", name: "", proj: "", logo: "", ar: 1, vec: null, size: "100", dx: "0", dy: "0" }, co: { sh: "", name: "", proj: "", logo: "", ar: 1, vec: null, size: "100", dx: "0", dy: "0" }, proj: "", cnt: true, sign: [["", ""], ["", ""], ["", ""], ["", ""]], rev: [] };
     try { o = JSON.parse(localStorage.getItem("planTitle") || "null"); } catch (e) {} if (!o) return T;
-    ["own", "co"].forEach(function (k) { var a = o[k] || {}; ["sh", "name", "proj"].forEach(function (f) { T[k][f] = String(a[f] || ""); }); if (/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(a.logo) && a.ar > 0) { T[k].logo = a.logo; T[k].ar = +a.ar; } });
+    ["own", "co"].forEach(function (k) { var a = o[k] || {}; ["sh", "name", "proj"].forEach(function (f) { T[k][f] = String(a[f] || ""); }); if (/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(a.logo) && a.ar > 0) { T[k].logo = a.logo; T[k].ar = +a.ar; } if (logoOk(a.vec)) T[k].vec = a.vec; ["size", "dx", "dy"].forEach(function (f) { if (a[f] != null) T[k][f] = String(a[f]); }); });
     T.proj = String(o.proj || ""); T.cnt = o.cnt !== false;
     if (Array.isArray(o.sign)) T.sign = T.sign.map(function (q, i) { return q.map(function (x, j) { return String((o.sign[i] || [])[j] || ""); }); });
     if (Array.isArray(o.rev)) T.rev = o.rev.slice(0, 20).map(function (q) { return [0, 1, 2, 3, 4, 5].map(function (j) { return String((q || [])[j] == null ? "" : q[j]); }); });
@@ -8467,7 +8621,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var T = planTbLoad(), box = document.getElementById("plTb");
     if (all) {
       document.getElementById("tbRev").innerHTML = T.rev.map(function (q, i) { return "<div class='rv'>" + ["版次", "說明", "BY", "CHK.", "APPR.", "日期"].map(function (n, j) { return "<input type='text' class='plt' data-tb='rev." + i + "." + j + "' placeholder='" + n + "' aria-label='第 " + (i + 1) + " 列" + n + "'>"; }).join("") + "<button data-rdel='" + i + "' title='刪除這一版' aria-label='刪除第 " + (i + 1) + " 列'>✕</button></div>"; }).join("");
-      box.querySelectorAll("[data-logo]").forEach(function (b) { var c = T[b.dataset.logo]; b.querySelector("img").hidden = !c.logo; if (c.logo) b.querySelector("img").src = c.logo; b.querySelector("[data-ldel]").hidden = !c.logo; });
+      box.querySelectorAll("[data-logo]").forEach(function (b) {
+        var c = T[b.dataset.logo], m = b.querySelector("img"), on = !!(c.logo || c.vec); m.hidden = !on; b.querySelector("[data-ldel]").hidden = !on; b.querySelector(".lgp").hidden = !on;
+        if (on) m.src = c.vec ? "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='" + c.vec.w + "' height='" + c.vec.h + "' viewBox='0 0 " + c.vec.w / 10 + " " + c.vec.h / 10 + "'>" + logoSvg(c.vec, 0, c.vec.h / 10, 0.1) + "</svg>") : c.logo; else m.removeAttribute("src");
+      });
     }
     box.querySelectorAll("[data-tb]").forEach(function (e) { var a = tbAt(e.dataset.tb), v = a[0][a[1]]; if (e.type === "checkbox") e.checked = v; else if (e !== document.activeElement) e.value = v; });
   }
@@ -8567,10 +8724,17 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   plPane.addEventListener("change", function (e) {
     var t = e.target; if (!scene || t.dataset.tb) return;
     if (t.type === "file") {                                          // LOGO：縮到 800 px 以內的 PNG 再記住
-      var f = t.files[0], im = new Image(), who = t.closest("[data-logo]").dataset.logo; t.value = ""; if (!f) return; var u = URL.createObjectURL(f);
+      var f = t.files[0], im = new Image(), who = t.closest("[data-logo]").dataset.logo; t.value = ""; if (!f) return;
+      if (/\.(dxf|dwg)$/i.test(f.name)) {
+        var rd = new FileReader(); rd.onload = function () {
+          var v, note = document.getElementById("tbMsg"); try { v = logoDxf(rd.result); } catch (err) { v = { err: "讀不懂這個 DXF（" + err.message + "）" }; } if (v.err) { note.textContent = v.err; return; }
+          var T = planTbLoad()[who], no = v.skip; delete v.skip; T.vec = v; T.logo = ""; T.size = "100"; T.dx = T.dy = "0"; planTbSave(); fillTb(true); if (no.length && !note.textContent) note.textContent = "有些圖形讀不懂，沒有畫出來：" + no.join("、") + "。可以在 AutoCAD 先炸開（EXPLODE）再存檔"; planChanged();
+        }; rd.readAsArrayBuffer(f); return;
+      }
+      var u = URL.createObjectURL(f);
       im.onload = function () {
         var w = im.naturalWidth || 400, h = im.naturalHeight || 200, k = Math.min(1, 800 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-        var T = planTbLoad()[who]; T.logo = c.toDataURL("image/png"); T.ar = c.width / c.height; planTbSave(); fillTb(true); planChanged();
+        var T = planTbLoad()[who]; T.logo = c.toDataURL("image/png"); T.ar = c.width / c.height; T.vec = null; T.size = "100"; T.dx = T.dy = "0"; planTbSave(); fillTb(true); planChanged();
       };
       im.onerror = function () { URL.revokeObjectURL(u); document.getElementById("tbMsg").textContent = "讀不到這個圖檔，請用 PNG 或 JPG"; }; im.src = u; return;
     }
@@ -8585,7 +8749,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   document.getElementById("plTb").addEventListener("click", function (e) {
     var b = e.target.closest("button"), T = planTbLoad(); if (!b || !scene) return;
     if (b.id === "tbAdd") { var q = T.rev[T.rev.length - 1], n = q ? /^\d+$/.test(q[0]) ? String(+q[0] + 1) : "" : "0"; T.rev.push([n, "", q ? q[2] : "", q ? q[3] : "", q ? q[4] : "", ""]); }
-    else if (b.dataset.rdel) T.rev.splice(+b.dataset.rdel, 1); else if (b.dataset.ldel != null) { T[b.closest("[data-logo]").dataset.logo].logo = ""; } else return;
+    else if (b.dataset.rdel) T.rev.splice(+b.dataset.rdel, 1); else if (b.dataset.ldel != null) { var lg = T[b.closest("[data-logo]").dataset.logo]; lg.logo = ""; lg.vec = null; } else return;
     planTbSave(); fillTb(true); planChanged();
   });
   fillTb(true);
