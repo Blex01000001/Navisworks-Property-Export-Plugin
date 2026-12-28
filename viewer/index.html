@@ -545,7 +545,8 @@
     </section>
     <section class="tkg">
       <h2>標註</h2>
-      <div id="plTags"><label><input type="checkbox" id="pl_run"> PipeRun</label><label title="在 PipeRun 下面加一行管底標高（不含保溫）"><input type="checkbox" id="pl_bop"> BOP EL.</label><label><input type="checkbox" id="pl_col"> 柱位號碼</label><label><input type="checkbox" id="pl_eq"> 設備位號</label><label title="錶頭與控制閥，畫成圓圈"><input type="checkbox" id="pl_inst"> 儀控位號</label><label title="預設不顯示；只寫第一個「-」前面的文字，例如 11C"><input type="checkbox" id="pl_sup"> 支撐名稱</label></div>
+      <div id="plTags"><label><input type="checkbox" id="pl_run"> PipeRun</label><label title="在 PipeRun 下面加一行管底標高（不含保溫）"><input type="checkbox" id="pl_bop"> BOP EL.</label><label><input type="checkbox" id="pl_col"> 柱位號碼</label><label><input type="checkbox" id="pl_eq"> 設備位號</label><label title="位號開頭在「儀控代號」裡的，畫成圓圈"><input type="checkbox" id="pl_inst"> 儀控位號</label><label title="預設不顯示；只寫第一個「-」前面的文字，例如 11C"><input type="checkbox" id="pl_sup"> 支撐名稱</label></div>
+      <div class="row"><label for="plInst" style="white-space:nowrap">儀控代號<span class="help" tabindex="0">?<span class="tip">儀表在模型裡是管線底下的子物件，所以用<b>位號開頭的代號</b>辨認：名稱是「代號＋數字」就標圓圈，例如 HV-1032、PSV-1201A。<br>・用逗號分開，可以自己增減；清空就回到預設。<br>・記在這台電腦的瀏覽器裡，換模型也沿用。</span></span></label><textarea rows="3" id="plInst" class="plt" spellcheck="false" aria-label="儀控代號，用逗號分開" placeholder="XV,HV,LV,FV,PV,TV,PSV,LT,PT,TT,FT,FE,MTE,RO,PG,TG,LG"></textarea></div>
     </section>
   </div>
   <div id="tankPane" class="shPane" hidden>
@@ -7641,11 +7642,15 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   function planLetter(i) { return (i > 25 ? planLetter(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + i % 26); }
   function planCoord(k, x) { var v = Math.round(x * 1000); return (k ? (v < 0 ? "S " : "N ") : v < 0 ? "W " : "E ") + Math.abs(v); }   // 和 SP3D 的 Location 同一種寫法
   function planEl(z) { var v = Math.round(z * 1000); return "EL" + (v < 0 ? "-" : "+") + Math.abs(v); }
-  // 儀控位號 → [類型, 編號]（「HV-1032」→ HV、1032）；o 不是錶頭或控制閥時是 null。控制閥的 Short Code 有填時（例如 Ball Valve），看名稱是不是 V 結尾的儀表位號；V-112-36 這種手動閥編號不算
-  function planInst(o) {
-    var n = String(o.sp.Name || "").trim(), m = /^(?:\d+[A-Z]?[-_ ])?([A-Z]{1,5})[-_ ]?(\d[\w.\/-]*)$/i.exec(n);
-    if (o.kind !== "instrument" && o.kind !== "cvalve" && !(o.kind === "valve" && m && /^[AFHKLMPSTUXZ][A-Z]{0,3}V$/.test(m[1]) && !/^(PSV|PRV|TSV)$/.test(m[1]))) return null;
-    return m ? [m[1].toUpperCase(), m[2]] : /\d/.test(n) ? [n] : null;
+  // 儀控位號 → [類型, 編號]（「HV-1032」→ HV、1032）。儀表是管線底下的子物件，分類不可靠，所以看位號開頭的代號在不在清單 codes 裡；
+  //   自己的名稱沒有位號時往上層找（位號寫在群組節點、形狀是沒有名稱的子節點），不是就 null
+  var PLAN_INST = "XV,HV,LV,FV,PV,TV,PSV,LT,PT,TT,FT,FE,MTE,RO,PG,TG,LG";
+  function planCodes(s) { var o = {}; (String(s || "").trim() || PLAN_INST).toUpperCase().split(/[^A-Z]+/).forEach(function (x) { if (x) o[x] = true; }); return o; }
+  function planInst(o, codes) {
+    if (/^(structure|support|logical|equipment|port|volume)$/.test(o.kind)) return null;
+    var N = [o.sp.Name, tankName(o)].concat((o.src.path || []).slice(-3).reverse());
+    for (var i = 0; i < N.length; i++) { var m = /^(?:\d+[A-Z]?[-_ ])?([A-Z]{1,5})[-_ ]?(\d[\w.\/-]*)$/i.exec(String(N[i] || "").trim()); if (m && codes[m[1].toUpperCase()]) return [m[1].toUpperCase(), m[2]]; }
+    return null;
   }
   function planSup(s) { return /^\s*([^-\s]+)/.exec(s) ? RegExp.$1 : s; }   // 「11C-A-CR20-20B(316L)」→「11C」
   function planGeo(o, cache) {
@@ -8211,9 +8216,9 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       for (var n in E) if (tag(tips("E" + n, E[n]), [n], 3.2, { b: 1 })) stat.eq++;
     })();
     if (opt.tag.inst) (function () {                                  // 錶頭、控制閥：圓圈裡上面類型、下面編號，折線引線；同一個位號（本體＋致動器）標一次
-      var E = {}, rc = 4.3, stub = 2.5;
+      var E = {}, rc = 4.3, stub = 2.5, codes = planCodes(opt.inst);
       G.L.forEach(function (o) {
-        var t = planInst(o); if (!t || !G.own.has(o)) return;
+        var t = planInst(o, codes); if (!t || !G.own.has(o)) return;
         var id = t.join("-"), q = E[id] || (E[id] = { t: t, L: [], lo: o.bmin.slice(), hi: o.bmax.slice() }); q.L.push(o); for (var k = 0; k < 3; k++) { q.lo[k] = Math.min(q.lo[k], o.bmin[k]); q.hi[k] = Math.max(q.hi[k], o.bmax[k]); }
       });
       for (var id in E) {
@@ -8610,7 +8615,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
 
   // ---------- 管線平面圖（Info 頁）：右側設定欄；範圍以半透明 BOX 顯示在模型上 ----------
   var pl = { cache: { geo: new Map() }, scene: null, all: null, sig: "", src: "", set: null };
-  function planDefault() { return { range: null, scale: 0, name: "", title: "", own: "", adj: { N: "", S: "", E: "", W: "" }, dir: ["0", "", ""], keyDir: ["0", "", ""], ax: ["", ""], tag: { run: true, col: true, sup: false, eq: true, bop: true, inst: true, ins: true }, box: true, mid: false, col: {}, auto: true, cut: [[], [], []], on: {}, no: {}, cur: "" }; }   // cut：東西、南北、標高的分界（公尺，由小到大）；on、no：個別格子的「出這張圖」與圖號，鍵是格子序號「東西,南北,標高」
+  function planDefault() { return { range: null, scale: 0, name: "", title: "", own: "", adj: { N: "", S: "", E: "", W: "" }, dir: ["0", "", ""], keyDir: ["0", "", ""], ax: ["", ""], tag: { run: true, col: true, sup: false, eq: true, bop: true, inst: true, ins: true }, inst: "", box: true, mid: false, col: {}, auto: true, cut: [[], [], []], on: {}, no: {}, cur: "" }; }   // cut：東西、南北、標高的分界（公尺，由小到大）；on、no：個別格子的「出這張圖」與圖號，鍵是格子序號「東西,南北,標高」
   // 範圍、圖名、連接圖號、柱號跟著來源檔記住；換了別的模型只沿用標註的開關
   function planSync() {
     if (pl.scene === scene) return;
@@ -8618,7 +8623,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var d = planDefault(), o = null, old = false; try { o = JSON.parse(localStorage.getItem("planSet") || "null"); } catch (e) {}
     if (o) {
       for (var k in d.tag) if (o.tag && typeof o.tag[k] === "boolean" && (k !== "sup" || o.tv === 2)) d.tag[k] = o.tag[k];   // tv：第 2 版起支撐標註預設不顯示，更早存的「開」只是舊預設值，不沿用
-      if (typeof o.box === "boolean") d.box = o.box;
+      if (typeof o.box === "boolean") d.box = o.box; if (typeof o.inst === "string") d.inst = o.inst;
       if (o.src === pl.src && o.v === 2) {                           // v：第 2 版起開啟時自動分圖，更早存的範圍與分界不沿用
         old = true; d.mid = !!o.mid; d.auto = o.auto !== false; for (k in o.col || {}) d.col[k] = !!o.col[k];
         if (Array.isArray(o.range) && o.range.length === 6 && o.range.every(function (x) { return typeof x === "number" && isFinite(x); })) d.range = o.range;
@@ -8708,7 +8713,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   function planOpt(c) {
     function ownNo(x) { return x.no && s.own.trim() ? planNumber(s.own.trim(), Math.max(0, G.on.indexOf(x)), G.on.length > 1) : ""; }
     function refNo(x) { return x ? ownNo(x) || x.no || "" : ""; }        // 圖上指到別張圖：業主圖號；沒填業主的起始圖號時用公司圖號
-    var s = pl.set, G = pl.grid, o = { sig: pl.sig, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, name: c.no, range: c.R, scale: G.scale, ax: s.ax, cols: planColAll(), tag: s.tag, adj: {} };
+    var s = pl.set, G = pl.grid, o = { sig: pl.sig, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, name: c.no, range: c.R, scale: G.scale, ax: s.ax, cols: planColAll(), tag: s.tag, inst: s.inst, adj: {} };
     [["W", 0, -1], ["E", 0, 1], ["S", 1, -1], ["N", 1, 1]].forEach(function (q) { var n = planNext(G, c, q[1], q[2]); o.adj[q[0]] = n ? refNo(n) : s.adj[q[0]]; });
     [["down", -1], ["up", 1]].forEach(function (q) { var n = planNext(G, c, 2, q[1]); o[q[0]] = refNo(n); });
     var key = pl.sig + JSON.stringify(s.col); if (!pl.site || pl.site.key !== key) pl.site = { key: key, S: planSite(scene.items.filter(planShown), planColAll()) };
@@ -8776,7 +8781,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       return { n: n, h: "<button data-i='" + x.i + "' aria-pressed='" + !q.off + "' title='" + esc((q.off ? "不當柱位，點一下加回" : "點一下去掉這個柱位") + "（" + (q.L[0].sp["Section Name"] || Math.round(q.w * 1000) + " mm") + "，" + planCoord(0, q.c[0]) + "、" + planCoord(1, q.c[1]) + "）") + "'>" + esc(n) + "</button>" };
     }).sort(function (a, b) { return a.n.localeCompare(b.n, "en", { numeric: true }); }).map(function (x) { return x.h; }).join("");
     [0, 1].forEach(function (k) { document.getElementById("plAx" + k).placeholder = nm[k].length ? nm[k].join(",") : "自動"; });
-    PLAN_EDGE.forEach(function (e) { put(document.getElementById("plAdj" + e), s.adj[e]); }); put(document.getElementById("plAx0"), s.ax[0]); put(document.getElementById("plAx1"), s.ax[1]); put(document.getElementById("plTitle"), s.title); put(document.getElementById("plOwn"), s.own); plPane.querySelectorAll("[data-dir]").forEach(function (e) { put(e, s[e.dataset.dir][+e.dataset.i]); });
+    PLAN_EDGE.forEach(function (e) { put(document.getElementById("plAdj" + e), s.adj[e]); }); put(document.getElementById("plAx0"), s.ax[0]); put(document.getElementById("plAx1"), s.ax[1]); put(document.getElementById("plTitle"), s.title); put(document.getElementById("plInst"), s.inst.trim() || PLAN_INST); put(document.getElementById("plOwn"), s.own); plPane.querySelectorAll("[data-dir]").forEach(function (e) { put(e, s[e.dataset.dir][+e.dataset.i]); });
     for (var k in s.tag) document.getElementById("pl_" + k).checked = s.tag[k];
   }
   function planSelBtn() { ["plSel", "plColAdd", "plColDel"].forEach(function (id) { document.getElementById(id).disabled = !(selected || (group && group.idx.length)); }); }
@@ -8788,6 +8793,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   plPane.addEventListener("input", function (e) {
     var t = e.target, d = t.closest(".tkc"); if (!scene) return;
     if (t.dataset.tb) { var tb = tbAt(t.dataset.tb); tb[0][tb[1]] = t.type === "checkbox" ? t.checked : t.value; planTbSave(); planChanged(false, t); }
+    else if (t.id === "plInst") { pl.set.inst = t.value.trim() === PLAN_INST ? "" : t.value; planChanged(false, t); }
     else if (t.id === "plTitle" || t.id === "plOwn") { pl.set[t.id === "plOwn" ? "own" : "title"] = t.value; planChanged(false, t); }
     else if (d && d.dataset.i) { var x = parseFloat(t.value); if (!isFinite(x)) return; pl.set.range[+d.dataset.i] = x / 1000; pl.set.auto = false; planChanged(t.type === "range", t); }   // 拖滑桿時只動 BOX，放開才重畫圖紙
     else if (d && d.dataset.k) {                                      // 分界：夾在前後兩條之間，順序不會亂
