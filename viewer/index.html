@@ -206,7 +206,7 @@
   .shBar { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
   .shBar button { padding: 2px 8px; font-size: 12px; }
   .shBar label { display: flex; align-items: center; gap: 4px; } #sheetOpt { display: flex; gap: 14px; } #plOpt:empty { display: none; } #plOpt { font-size: 13px; margin-right: auto; } body.planOn .shInfo { align-items: center; order: 9; flex: 1 0 100%; flex-wrap: wrap; gap: 0 12px; }
-  .shInfo { display: flex; gap: 12px; flex: 1; min-width: 0; } #shSize { flex: none; max-width: 100%; white-space: normal; font-size: 13px; } #shName { font-size: 13px; overflow-wrap: anywhere; } #shSize:empty, #shName:empty { display: none; } #shScale { margin: 0; font-size: 13px; font-weight: 600; padding: 1px 4px; } #shScale.man { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+  .shInfo { display: flex; gap: 12px; flex: 1; min-width: 0; } #shSize { flex: none; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; } #shName { font-size: 13px; white-space: normal; overflow-wrap: anywhere; } #shSize:empty, #shName:empty { display: none; } #shScale { flex: none; margin: 0 0 0 auto; font-size: 13px; font-weight: 600; padding: 1px 4px; } #shScale.man { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
   #sheetMsg { flex: 1 1 60px; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
   #sheetPaper { flex: 1; min-height: 0; padding: 12px; overflow: hidden; background: var(--line); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
   #sheetPaper svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; }
@@ -249,7 +249,7 @@
   @page { size: A3 landscape; margin: 0; }
   @media print {
     body:has(#sheet:not([hidden])) { display: block; }
-    body:has(#sheet:not([hidden])) > :not(main), #sheet:not([hidden]) .shBar { display: none; }
+    body:has(#sheet:not([hidden])) > :not(main), #sheet:not([hidden]) .shBar, #sheet:not([hidden]) #shSize { display: none; }
     main:has(#sheet:not([hidden])) { position: static; overflow: visible; background: none; }
     main:has(#sheet:not([hidden])) > :not(#sheet) { display: none; }
     #bmPane { display: none !important; } body.prAll #sheet { display: none !important; } body.prAll #prAll { display: block !important; } #prAll svg { display: block; width: var(--pw); height: var(--ph); break-after: page; } #prAll svg:last-child { break-after: auto; }
@@ -528,8 +528,9 @@
   <div id="measLbl"></div>
   <div id="tkLbl"></div>
   <div id="sheet" role="region" aria-label="工程圖紙" hidden>
-    <div class="shBar"><b>預覽</b><span class="shInfo"><b id="shSize" title="這張圖的圖紙大小與圖名"></b><select id="shScale" aria-label="這張圖的比例" title="這張圖的比例：改了就記住這張是手動比例，其他張不變；選「自動」恢復" hidden></select><b id="shName"></b><span id="sheetMsg" role="status"></span></span><span id="plOpt"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
+    <div class="shBar"><b>預覽</b><span class="shInfo"><b id="shName" title="這張圖的圖名"></b><span id="sheetMsg" role="status"></span><select id="shScale" aria-label="這張圖的比例" title="這張圖的比例：改了就記住這張是手動比例，其他張不變；選「自動」恢復" hidden></select></span><span id="plOpt"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
     <div id="sheetPaper"></div>
+    <b id="shSize" title="這張圖的圖紙大小"></b>
   </div>
   <div id="shSplit" role="separator" aria-orientation="vertical" aria-label="模型與圖紙的分界" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="左右拖曳調整模型與圖紙的大小；雙擊恢復平分"></div>
   <div id="plFloat" class="bmMsg" role="status"></div>
@@ -8500,7 +8501,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.getElementById("sheetPrint").disabled = document.getElementById("sheetDxf").disabled = !r.svg;
     applySheetView();
   }
-  // 預覽上方：圖紙大小、這張的比例（可以改）、圖名；c＝目前這張，沒有就清空。放不下的比例不能選
+  // 預覽上方：圖名（左）、這張的比例（右，可以改），最下方：圖紙大小；c＝目前這張，沒有就清空。放不下的比例不能選
   function fillScale(c) {
     var e = document.getElementById("shScale"); document.getElementById("shSize").textContent = c ? "A1（" + SHEETS.A1.w + " × " + SHEETS.A1.h + " mm）" : ""; document.getElementById("shName").textContent = c ? c.no : ""; e.hidden = !c; if (!c) return;
     e.innerHTML = "<option value='0'>1:" + pl.grid.scale + (pl.set.scale ? "（共用）" : "（自動）") + "</option>" + SHEET_SCALES.filter(function (x) { return x >= 20 && x <= 500 || x === c.sc; }).map(function (x) { var ok = planFits(c.R, x, pl.set.dir[0]); return "<option value='" + x + "'" + (ok || x === c.sc ? "" : " disabled") + ">1:" + x + (x === c.sc ? "（手動）" : ok ? "" : "（放不下）") + "</option>"; }).join("");
