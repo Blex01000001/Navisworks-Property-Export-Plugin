@@ -272,14 +272,15 @@
   #plColMsg { color: var(--muted); font-size: 12px; } #plCuts .tke { font-size: 13px; } #plCuts .tkn { padding-bottom: 3px; }
   /* 「平面圖」頁：控制項在工具列，內容多的放在按鈕下方的面板；還沒開平面圖時不能按 */
   #page-plan .rb { min-width: 52px; padding: 4px; } #page-plan .grp { padding: 4px 6px 2px; } #page-plan .st + .st { margin-left: 6px; } #page-plan .st + .rb { margin-left: 2px; }
-  #page-plan select { margin-left: 0; } #page-plan .st .plt { width: 118px; padding: 1px 4px; font-size: 12px; } #page-plan .st input[type=number] { width: 46px; } #plBld { width: 150px; }
+  #page-plan select { margin-left: 0; } #page-plan .st .plt { width: 118px; padding: 1px 4px; font-size: 12px; } #plBld { width: 150px; }
   #page-plan [inert] { opacity: .45; }
   #bmState { max-width: 120px; overflow: hidden; text-overflow: ellipsis; } #plMsg { margin-left: 8px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; } #plMsg.warn { color: var(--danger); }
   @media (max-width: 1700px) { /* 筆電寬度：縮小按鈕與欄位 */
     #page-plan .rb { min-width: 44px; padding: 4px 1px; font-size: 11.5px; } #page-plan .grp { padding: 4px 4px 2px; } #page-plan .gb { gap: 2px; } #page-plan .ic { width: 26px; height: 26px; }
-    #plBld { width: 122px; } #page-plan .st input[type=number] { width: 40px; } #bmState { max-width: 80px; }
+    #plBld { width: 122px; } #bmState { max-width: 80px; }
   }
   body.planOn.sideOn { --infoW: 320px; } body.planOn.sideOn aside.right { display: block; } body.planOn.noInfo #infoWrap { display: none; } #plSide .tkg:first-child, #plSide > .tkg { margin-top: 0; } #plSide + #infoWrap { margin-top: 20px; } #plSide[hidden] + #infoWrap { margin-top: 0; }
+  #plSplit { margin-left: auto; padding: 1px 10px; font-size: 12px; } .plCnt { gap: 8px; } .shPane .plCnt label { gap: 3px; flex: 1; min-width: 0; white-space: nowrap; } .plCnt input[type=number] { flex: 1; width: 0; min-width: 0; }
   .plp { width: 330px; overflow: auto; padding: 8px 12px 10px; user-select: text; } .plp h2 { display: flex; align-items: center; margin: 0 0 6px; font-size: 13px; color: var(--text); }
   .page .plp .row { height: auto; padding: 3px 0; font-size: 13px; } .page .plp select { padding: 3px 6px; font-size: 13px; } #plTb .plt { max-width: none; } #plTb .lgp input[type=number] { width: 100%; box-sizing: border-box; } #plLv { max-width: 215px; }
   #plFloat { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 8; max-width: min(560px, calc(100% - 20px)); padding: 6px 12px; border-radius: 6px; color: var(--text); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.18); pointer-events: none; }
@@ -449,7 +450,7 @@
     <div class="grp" data-plan>
       <div class="gb">
         <div class="st"><div class="row"><select id="plBld" aria-label="建築或自訂區域"></select></div><div class="row"><button id="plSel" title="用選取的物件當範圍，四周多留 1 m">選取的</button><button id="plAll" title="整個模型">全部</button></div></div>
-        <button class="rb" id="plSideB" data-side="range" title="在右邊欄位調整區域範圍與每一條分界（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M8 12h8 M12 8v8"/></svg><span class="bl">範圍／分界</span></button>
+        <button class="rb" id="plSideB" data-side="range" title="在右邊欄位分圖，調整區域範圍與每一條分界（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M8 12h8 M12 8v8"/></svg><span class="bl">範圍／分界</span></button>
       </div>
       <div class="gt">區域<span class="help" tabindex="0">?<span class="tip">要出圖的整個區域或建築（模型座標，mm）；東、北為正，西、南為負，上、下是標高。超出的部分切掉。<br>・「建築」：開啟時自動選柱子最多的那一棟並依柱位分圖；換一棟會重新分圖。<br>・<b>自訂區域</b>：在「建築」選「自訂區域」，再設定範圍，到「分圖」填要切幾張；不會動到總表裡已經有的區域。<br>・「選取的」：用目前選取的物件加 1 m；「全部」：整個模型。兩個都會開始自訂區域。</span></span></div>
     </div>
@@ -459,13 +460,6 @@
         <div class="st"><div class="row"><button id="plColAdd" title="把選取的物件當成柱子">是柱子</button><button id="plColDel" title="選取的物件不要當成柱子">不是柱子</button></div><div class="row"><label title="同一棟建築裡，斷面相同的直立構件一起改"><input type="checkbox" id="plSame"> 含同斷面</label></div><div class="row"><button id="plColAuto" title="清除指定，回到自動判斷">自動判斷</button></div></div>
       </div>
       <div class="gt">柱子<span class="help" tabindex="0">?<span class="tip">自動分圖依柱位切，所以先確認柱子對不對；模型上以橘色框標出認到的柱子。<br>・自動判斷：名稱是柱號的（例如 <b>2_A</b>）、構件編號 C 開頭的優先；都沒有時才看形狀。<br>・斷面不到其他柱一半的小柱自動略過（清單裡劃掉的）。<br>・清單每一格是一個柱位，點一下去掉，再點一下加回。<br>・漏掉的：在模型或選集樹選取物件，按「是柱子」或「不是柱子」；勾「含同斷面」時，同一棟裡斷面相同的直立構件一起改。分界沒有手動調過時會重新分圖。<br>・柱號取自柱子的名稱；沒有名稱時由西到東 1、2、3…，由南到北 A、B、C…。要改就依序輸入，用逗號隔開，或直接指定座標（mm），例如 <b>A=255000,B=263800</b>。</span></span></div>
-    </div>
-    <div class="grp" data-plan>
-      <div class="gb">
-        <button class="rb" id="plSplit" title="依比例、柱線和樓層自動切"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path class="a" d="M12 4v16 M4 10h16 M4 15h8"/></svg><span class="bl">自動分圖</span></button>
-        <div class="st"><div class="row"><label for="plN0">東西切</label><input type="number" id="plN0" min="1" max="50" step="1" data-n="0" aria-label="東西切切成幾張"><span>張</span></div><div class="row"><label for="plN1">南北切</label><input type="number" id="plN1" min="1" max="50" step="1" data-n="1" aria-label="南北切切成幾張"><span>張</span></div><div class="row"><label for="plN2">標高切</label><input type="number" id="plN2" min="1" max="50" step="1" data-n="2" aria-label="標高切切成幾層"><span>層</span></div></div>
-      </div>
-      <div class="gt">分圖<span class="help" tabindex="0">?<span class="tip">把區域切成很多張圖，每條分界都可以改數值或拖滑桿。<br>・「自動分圖」：依目前的比例（自動時用 1:50）切成放得下的張數，平面分界取在柱線上（可改成兩柱中間）並避開設備；標高依梁和樓板找出樓層，切在上一層結構的底下。會取代現有的分界與個別圖號。<br>・<b>切成幾張</b>：直接填東西向、南北向、標高各切幾張，會平均切，附近（1/4 張以內）有柱線或樓層就貼上去；要完全平均，把「平面分界位置」改成「平均切」。之後改範圍會跟著重切，自己移動某個方向的分界後，那個方向就不再重切。<br>・每張圖用同一個比例。</span></span></div>
     </div>
     <div class="grp" data-plan>
       <div class="gb">
@@ -560,7 +554,8 @@
       </div>
     </section>
   </div>
-  <div id="plSide" class="shPane" hidden><div class="plSec" data-side="range" hidden><section class="tkg"><h2>區域範圍（mm）</h2><div id="plRange"></div></section>
+  <div id="plSide" class="shPane" hidden><div class="plSec" data-side="range" hidden><section class="tkg"><h2>分圖<span class="help" tabindex="0">?<span class="tip">把區域切成很多張圖，每條分界都可以改數值或拖滑桿。<br>・「自動分圖」：依目前的比例（自動時用 1:50）切成放得下的張數，平面分界取在柱線上（可改成兩柱中間）並避開設備；標高依梁和樓板找出樓層，切在上一層結構的底下。會取代現有的分界與個別圖號。<br>・<b>切成幾張</b>：直接填東西向、南北向、標高各切幾張，會平均切，附近（1/4 張以內）有柱線或樓層就貼上去；要完全平均，把「平面分界位置」改成「平均切」。之後改範圍會跟著重切，自己移動某個方向的分界後，那個方向就不再重切。<br>・每張圖用同一個比例。</span></span><button id="plSplit" title="依比例、柱線和樓層自動切">自動分圖</button></h2><div class="row plCnt"><label>東西<input type="number" id="plN0" min="1" max="50" step="1" data-n="0" aria-label="東西切成幾張">張</label><label>南北<input type="number" id="plN1" min="1" max="50" step="1" data-n="1" aria-label="南北切成幾張">張</label><label>標高<input type="number" id="plN2" min="1" max="50" step="1" data-n="2" aria-label="標高切成幾層">層</label></div></section>
+    <section class="tkg"><h2>區域範圍（mm）</h2><div id="plRange"></div></section>
     <section class="tkg"><h2>分界（mm）</h2><div class="row"><label for="plCutAt">平面分界位置</label><select id="plCutAt"><option value="0">柱線上</option><option value="1">兩柱中間</option><option value="2">平均切，不貼柱線</option></select></div><div id="plCuts"></div></section></div>
     <section class="tkg plSec" data-side="map" hidden><h2>選圖</h2><div class="row" id="plLvRow"><label for="plLv">樓層</label><select id="plLv"></select></div><div id="plMap"></div><div class="row"><label for="plNo">圖號</label><input type="text" id="plNo" class="plt" title="這張的圖號"></div><div class="row"><label><input type="checkbox" id="plOn"> 出這張圖</label></div></section>
     <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2>資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；有「Volume 總表」時也會存進總表檔（含 LOGO 的內容），換電腦開檔就會帶回；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span></h2><div class="tbg"><span>起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「選圖」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt" aria-label="起始圖號">
@@ -8971,7 +8966,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
         return "<div class='tkc' data-k='" + k + "' data-c='" + i + "'><input type='number' step='100' " + a + "><input type='range' step='100' " + a + "><button data-del title='刪除這條分界' aria-label='刪除這條分界'>✕</button></div>";
       }).join("");
     });
-    plPane.querySelectorAll("[data-n]").forEach(function (e) { if (e !== document.activeElement || !skip) e.value = s.cut[+e.dataset.n].length + 1; });
+    plSide.querySelectorAll("[data-n]").forEach(function (e) { if (e !== document.activeElement || !skip) e.value = s.cut[+e.dataset.n].length + 1; });
   }
   function planBig(G) {                                               // 放不進 A1 的提醒
     var c = planCap(G.scale), n; if (planRot(+pl.set.dir[0]).swap) c.reverse(); n = G.on.filter(function (x) { return x.R[1] - x.R[0] > c[0] + 0.01 || x.R[3] - x.R[2] > c[1] + 0.01; }).length;
