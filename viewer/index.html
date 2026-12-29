@@ -216,7 +216,7 @@
   body.shOn:not(.shSheet):not(.shModel) #cv { width: var(--shX, 50%); }
   /* 模型與圖紙中間的分隔線：左右拖曳改比例 */
   #shSplit { display: none; position: absolute; top: 0; bottom: 0; left: var(--shX, 50%); width: 11px; margin-left: -5px; z-index: 7; cursor: col-resize; touch-action: none; outline: none; }
-  body.shOn:not(.shSheet):not(.shModel) #shSplit { display: block; } body.bmOn #shSplit { bottom: 42%; }
+  body.shOn:not(.shSheet):not(.shModel) #shSplit { display: block; } body.bmOn #shSplit { bottom: var(--bmH, 42%); }
   #shSplit::before { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 3px; } #shSplit:hover::before, #shSplit:focus-visible::before, #shSplit.drag::before { background: var(--accent); }
   #shSplit::after { content: ""; position: absolute; top: 50%; left: 2px; width: 7px; height: 36px; margin-top: -18px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 4px; background: var(--panel); }
   body.shOn:not(.shSheet):not(.shModel) #meshStat { left: calc(var(--shX, 50%) / 2); max-width: calc(var(--shX, 50%) - 20px); }
@@ -259,8 +259,11 @@
   #prAll { display: none; }
   /* 管線平面圖：分圖的小地圖 */
   .bmMsg { font-size: 12px; color: var(--muted); } #plBm [hidden] { display: none; }
-  #bmPane { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; z-index: 7; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); } #bmPane[hidden], #bmPane [hidden] { display: none; }
-  body.bmOn #cv { height: 58%; } body.bmOn #sheet { bottom: 42%; }
+  #bmPane { position: absolute; left: 0; right: 0; bottom: 0; height: var(--bmH, 42%); z-index: 7; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); } #bmPane[hidden], #bmPane [hidden] { display: none; }
+  body.bmOn #cv { height: calc(100% - var(--bmH, 42%)); } body.bmOn #sheet { bottom: var(--bmH, 42%); }
+  #bmSplit { position: absolute; left: 0; right: 0; top: -6px; height: 11px; z-index: 1; cursor: row-resize; touch-action: none; outline: none; }
+  #bmSplit::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 3px; } #bmSplit:hover::before, #bmSplit:focus-visible::before, #bmSplit.drag::before { background: var(--accent); }
+  #bmSplit::after { content: ""; position: absolute; left: 50%; top: 2px; width: 36px; height: 7px; margin-left: -18px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 4px; background: var(--panel); }
   .bmBar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 5px 10px; font-size: 13px; } .bmBar button { padding: 2px 8px; font-size: 12px; } .bmBar .plt { width: 120px; } .bmBar select { max-width: 170px; font-size: 13px; } .bmBar label { white-space: nowrap; } #bmAreaSet { display: flex; gap: 4px; } #bmShut { margin-left: auto; }
   .bmInfo { padding: 0 10px 4px; font-size: 12px; min-height: 20px; } #bmBody { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); } #bmBody .hint { padding: 0 10px; }
   #bmBody table { border-collapse: separate; border-spacing: 0; font-size: 12px; white-space: nowrap; } #bmBody th { position: sticky; top: 0; z-index: 1; background: var(--bg); text-align: left; font-weight: 600; } #bmBody th, #bmBody td { padding: 2px 8px; border-bottom: 1px solid var(--line); } #bmBody .n { text-align: right; font-variant-numeric: tabular-nums; } #bmBody i { color: var(--muted); font-style: normal; }
@@ -536,6 +539,7 @@
   <div id="plFloat" class="bmMsg" role="status"></div>
   <div id="prAll" aria-hidden="true"></div>
   <div id="bmPane" role="region" aria-label="Volume 總表" hidden>
+    <div id="bmSplit" role="separator" aria-orientation="horizontal" aria-label="總表與上方畫面的分界" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="上下拖曳調整總表的高度；雙擊恢復預設"></div>
     <div class="bmBar"><b>Volume 總表</b><input type="text" id="bmName" class="plt" placeholder="名稱" aria-label="總表名稱"><button id="bmOpenB" title="開啟 .boxes.json">開啟</button><button id="bmSave" title="存回同一個檔案；第一次會問存在哪裡">存檔</button><button id="bmSaveAs">另存</button><button id="bmCsv" title="下載 CSV，Excel 可以直接開">匯出 CSV</button><input type="file" id="bmFile" accept=".json" hidden>
       <select id="bmArea" aria-label="範圍"></select><span id="bmAreaSet" hidden><input type="text" id="bmAreaName" class="plt" aria-label="範圍名稱"><button id="bmRenum" title="這個範圍由起始圖號重新編號">重新編號</button><button id="bmDel" title="從總表刪除這個範圍">刪除</button></span><button id="bmUndo2" title="回到總表上一步的樣子" disabled>復原</button>
       <label><input type="checkbox" id="bmBad"> 只看有問題的</label><label><input type="checkbox" class="bmShow"> 在 3D 顯示</label><button id="bmAll" title="3D 畫面對準全部 Volume">看全廠</button><button id="bmShut" title="關閉表格" aria-label="關閉表格">✕</button></div>
@@ -8655,17 +8659,22 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     resetSheetView(); resize();
   }
   // 模型與圖紙的分界：拖曳、方向鍵調整，雙擊恢復平分；三種圖共用，記在瀏覽器
-  var shSplit = document.getElementById("shSplit"), shPct = 50;
-  function shSplitAt(x, save) {
-    shPct = isFinite(x) ? Math.max(15, Math.min(85, x)) : 50; document.body.style.setProperty("--shX", shPct.toFixed(2) + "%"); shSplit.setAttribute("aria-valuenow", Math.round(shPct));
-    if (save) try { localStorage.setItem("shSplit", shPct.toFixed(2)); } catch (e) {}
+  // 可拖曳的分界：css＝記位置（%）的變數、keys＝往小、往大的方向鍵、at(e, r)＝游標在外框 r 裡的百分比；存在 localStorage（鍵＝元素 id）
+  function splitter(id, css, def, keys, at) {
+    var el = document.getElementById(id), pct = def;
+    function set(x, save) {
+      pct = isFinite(x) ? Math.max(15, Math.min(85, x)) : def; document.body.style.setProperty(css, pct.toFixed(2) + "%"); el.setAttribute("aria-valuenow", Math.round(pct));
+      if (save) try { localStorage.setItem(id, pct.toFixed(2)); } catch (e) {}
+    }
+    try { set(parseFloat(localStorage.getItem(id))); } catch (e) { set(def); }
+    el.addEventListener("pointerdown", function (e) { if (e.button) return; el.setPointerCapture(e.pointerId); el.classList.add("drag"); });
+    el.addEventListener("pointermove", function (e) { if (!el.classList.contains("drag")) return; set(at(e, document.querySelector("main").getBoundingClientRect())); resize(); });
+    ["pointerup", "pointercancel"].forEach(function (t) { el.addEventListener(t, function () { if (el.classList.contains("drag")) { el.classList.remove("drag"); set(pct, true); } }); });
+    el.addEventListener("dblclick", function () { set(def, true); resize(); });
+    el.addEventListener("keydown", function (e) { var d = keys.indexOf(e.key); if (d >= 0) { set(pct + (d ? 2 : -2), true); resize(); e.preventDefault(); } });
   }
-  try { shSplitAt(parseFloat(localStorage.getItem("shSplit") || "50")); } catch (e) { shSplitAt(50); }
-  shSplit.addEventListener("pointerdown", function (e) { if (e.button) return; shSplit.setPointerCapture(e.pointerId); shSplit.classList.add("drag"); });
-  shSplit.addEventListener("pointermove", function (e) { if (!shSplit.classList.contains("drag")) return; var r = shSplit.parentNode.getBoundingClientRect(); shSplitAt((e.clientX - r.left) / r.width * 100); resize(); });
-  ["pointerup", "pointercancel"].forEach(function (t) { shSplit.addEventListener(t, function () { if (shSplit.classList.contains("drag")) { shSplit.classList.remove("drag"); shSplitAt(shPct, true); } }); });
-  shSplit.addEventListener("dblclick", function () { shSplitAt(50, true); resize(); });
-  shSplit.addEventListener("keydown", function (e) { var d = { ArrowLeft: -2, ArrowRight: 2 }[e.key]; if (d) { shSplitAt(shPct + d, true); resize(); e.preventDefault(); } });
+  splitter("shSplit", "--shX", 50, ["ArrowLeft", "ArrowRight"], function (e, r) { return (e.clientX - r.left) / r.width * 100; });
+  splitter("bmSplit", "--bmH", 42, ["ArrowDown", "ArrowUp"], function (e, r) { return (r.bottom - e.clientY) / r.height * 100; });
   function setPane(kind) {                                            // kind："support"／"tank"／"plan"／""（關閉）
     var tank = kind === "tank", plan = kind === "plan", at = tank ? "tk" : plan ? "pl" : "sup";
     if (tank && !tk.on) tk.sel = null;
