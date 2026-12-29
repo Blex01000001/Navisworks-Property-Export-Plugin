@@ -201,7 +201,7 @@
   #sheet[hidden] { display: none; }
   .shBar { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
   .shBar button { padding: 2px 8px; font-size: 12px; }
-  .shBar label { display: flex; align-items: center; gap: 4px; } #sheetOpt { display: flex; gap: 14px; }
+  .shBar label { display: flex; align-items: center; gap: 4px; } #sheetOpt { display: flex; gap: 14px; } #plOpt:empty { display: none; } #plOpt { font-size: 13px; margin-right: auto; } body.planOn #sheetMsg { order: 9; flex: 1 0 100%; }
   #sheetMsg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
   #sheetPaper { flex: 1; min-height: 0; padding: 12px; overflow: hidden; background: var(--line); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
   #sheetPaper svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; }
@@ -437,10 +437,10 @@
   <div class="page" id="page-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
     <div class="grp">
       <div class="gb">
-        <button class="rb" id="planBtn" title="顯示或關閉平面圖的預覽（切換）" aria-pressed="false" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M7 4v16 M17 4v16"/><path class="a" d="M3 9h10v11 M3 12h7v8"/></svg><span class="bl">管線平面圖</span></button>
-        <div class="st" data-plan><div class="row"><label><input type="checkbox" id="plBox"> 在模型上顯示 Volume</label></div><div class="row" id="plOpt"></div></div>
+        <button class="rb" id="planBtn" title="顯示或關閉平面圖的預覽（切換）" aria-pressed="false" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M7 4v16 M17 4v16"/><path class="a" d="M3 9h10v11 M3 12h7v8"/></svg><span class="bl">預覽平面圖</span></button>
+        <button class="rb" id="plBox" data-plan title="在 3D 模型上顯示或隱藏 Volume（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path class="a" d="M4 7.500l8 4.500 8-4.500 M12 12v9"/></svg><span class="bl">顯示 Volume</span></button>
       </div>
-      <div class="gt">預覽<span class="help" tabindex="0">?<span class="tip"><b>管線平面圖</b>：按一下顯示圖紙預覽（和 3D 模型並排），再按一下關掉；關掉時 Volume 和這一頁的設定照常可以用。<br>・由上往下看，畫出土木、鋼構、樓梯、爬梯、欄杆、設備、管線和支撐，一個 Volume 一張 A1。<br>・先在這一頁設定整個區域的範圍，再按「自動分圖」依平面與樓層分成多張；分界可以自己移動、增刪。<br>・圖號、相鄰與上下層圖號、索引圖自動帶入；「全部 PDF」「全部 DXF」一次輸出。<br>・柱線由模型裡的柱自動找，兩個方向的柱號可以改。<br>・PipeRun、柱位、設備、支撐的標註自動找空白處放。<br>・旁邊沒有圖就標 DRAWING LIMIT；要接別的區域時，把各區加入「Volume 總表」。<br>・不想畫的物件，在選集樹或「顯示」頁的類別把它隱藏。不畫保溫。</span></span></div>
+      <div class="gt">預覽<span class="help" tabindex="0">?<span class="tip"><b>預覽平面圖</b>：按一下顯示圖紙預覽（和 3D 模型並排），再按一下關掉；尺寸、隱藏線在預覽畫面的上方；關掉時 Volume 和這一頁的設定照常可以用。<br>・由上往下看，畫出土木、鋼構、樓梯、爬梯、欄杆、設備、管線和支撐，一個 Volume 一張 A1。<br>・先在這一頁設定整個區域的範圍，再按「自動分圖」依平面與樓層分成多張；分界可以自己移動、增刪。<br>・圖號、相鄰與上下層圖號、索引圖自動帶入；「全部 PDF」「全部 DXF」一次輸出。<br>・柱線由模型裡的柱自動找，兩個方向的柱號可以改。<br>・PipeRun、柱位、設備、支撐的標註自動找空白處放。<br>・旁邊沒有圖就標 DRAWING LIMIT；要接別的區域時，把各區加入「Volume 總表」。<br>・不想畫的物件，在選集樹或「顯示」頁的類別把它隱藏。不畫保溫。</span></span></div>
     </div>
     <div class="grp" data-plan>
       <div class="gb">
@@ -513,7 +513,7 @@
   <div id="measLbl"></div>
   <div id="tkLbl"></div>
   <div id="sheet" role="region" aria-label="工程圖紙" hidden>
-    <div class="shBar"><b>預覽</b><span id="sheetMsg" role="status"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
+    <div class="shBar"><b>預覽</b><span id="sheetMsg" role="status"></span><span id="plOpt"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
     <div id="sheetPaper"></div>
   </div>
   <div id="shSplit" role="separator" aria-orientation="vertical" aria-label="模型與圖紙的分界" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="左右拖曳調整模型與圖紙的大小；雙擊恢復平分"></div>
@@ -8226,6 +8226,15 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       if (A.length > 2) sheetDimRow(pen, A.map(m), A, o - 14, o - 10, !!k);
       A = [A[0], A[A.length - 1]]; sheetDimRow(pen, A.map(m), A, o - 21, o - (AX[k].length > 2 ? 15 : 10), !!k);
     });
+    // 四條邊界的座標（模型的東西、南北向）：東西兩界寫在上緣外側、南北兩界寫在左緣外側，都靠著自己那條邊界的角落；角落內側有柱線穿過時改寫到外側
+    var corner = [[], []];                                            // 占掉的位置 [中心, 半寬]：0 上緣、1 左緣，四周連接的箭頭要避開
+    ["W", "E", "N", "S"].forEach(function (e, i) {
+      var j = { W: 0, E: 1, S: 2, N: 3 }[Q.edge(e)], s = planCoord(j >> 1, RW[j]), k = i >> 1, m = k ? Y : X, at = [L, r, T, b][i], d = i % 2 ? -1 : 1, w3 = textW(s, 3) + 0.4;
+      function hit(d) { return AX[k].some(function (a) { var t = (m(a.x) - at) * d; return t > 0.5 && t < w3 + 1.6; }); }
+      if (hit(d) && !hit(-d)) d = -d;
+      var c = at + d * (1 + w3 / 2); if (k) pen.text(L - 1.4, c, s, 3, { mid: 1, rot: 1, c: "co" }); else pen.text(c, T - 1.4, s, 3, { mid: 1, c: "co" });
+      corner[k].push([c, w3 / 2 + 1.5]);
+    });
     // 一個引線標註：指的點、文字（可多行）；near＝貼著物件放時不畫引線
     function tag(pts, lines, size, o) {
       o = o || {};
@@ -8381,7 +8390,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
         for (var x = sg.a + 2; x <= sg.b - 2; x += 0.5) {
           var c = 0.02 * Math.abs(x - want) + 2 * Math.max(0, a0 - x + bw / 2 - 12, x + bw / 2 - a1 - 12);
           axs.forEach(function (y) { if (Math.abs(y - x) < bw / 2 + 5) c += 60; }); num.forEach(function (y) { if (Math.abs(y - x) < 5.5) c += 20; });
-          if (!out) busy[k].forEach(function (q) { if (Math.abs(q[0] - x) < q[1]) c += q[2]; }); used.forEach(function (y) { if (Math.abs(y - x) < bw + 4) c += 200; });
+          if (out) corner[k].forEach(function (q) { if (Math.abs(q[0] - x) < q[1]) c += 60; }); else busy[k].forEach(function (q) { if (Math.abs(q[0] - x) < q[1]) c += q[2]; }); used.forEach(function (y) { if (Math.abs(y - x) < bw + 4) c += 200; });
           if (c < bc) { bc = c; best = x; }
         }
         used.push(best);
@@ -8454,7 +8463,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   [[sheetBtn, "support"], [tankBtn, "tank"]].forEach(function (b) {
     b[0].addEventListener("click", function () { var on = sheetEl.hidden || sheetKind !== b[1]; sheetKind = b[1]; shZoom = on; if (on) supSel = null; showSheet(on); syncSheetBtn(); });
   });
-  // 平面圖：切到「平面圖」頁就能設定（預覽先關著），「管線平面圖」只切換預覽；預覽關著時離開這一頁就結束
+  // 平面圖：切到「平面圖」頁就能設定（預覽先關著），「預覽平面圖」只切換預覽；預覽關著時離開這一頁就結束
   function planGo(pv) { sheetKind = "plan"; shMode = pv ? "split" : "model"; supSel = null; planZoom(); showSheet(true); syncSheetBtn(); }
   function planZoom() { shZoom = shMode !== "model" && pl.seen !== scene; if (shZoom) pl.seen = scene; }   // 每個模型第一次打開預覽時才對準，之後保留使用者的視角
   function planTab() {
@@ -8581,7 +8590,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (tank && !tk.on) tk.sel = null;
     tk.on = tank; document.body.classList.toggle("shOn", !!kind);
     tkPane.hidden = !tank; supPane.hidden = kind !== "support"; planOpen(plan); document.getElementById("infoWrap").hidden = tank;   // 支撐圖的設定欄下面保留物件屬性
-    if (kind) {                                                       // 切換按鈕（平面圖沒有）、尺寸、隱藏線只有一份，放進目前的設定欄
+    if (kind) {                                                       // 切換按鈕（平面圖沒有）、尺寸、隱藏線只有一份，放進目前的設定欄（平面圖放在預覽畫面上方）
       if (!plan) document.getElementById(at + "ViewAt").appendChild(document.getElementById("shView"));
       document.getElementById(at + "Opt").appendChild(document.getElementById("sheetOpt"));
     }
@@ -8978,7 +8987,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     plRows.querySelectorAll("input").forEach(function (e) {
       var i = +e.parentNode.dataset.i, k = i >> 1 << 1; if (e.type === "range") { e.min = tkMm(pl.all[k]); e.max = tkMm(pl.all[k + 1]); if (e !== skip) e.value = tkMm(s.range[i]); } else put(e, tkMm(s.range[i]));
     });
-    put(document.getElementById("plName"), s.name); document.getElementById("plScale").value = s.scale; document.getElementById("plBox").checked = s.box;
+    put(document.getElementById("plName"), s.name); document.getElementById("plScale").value = s.scale; var vb = document.getElementById("plBox"); vb.classList.toggle("on", s.box); vb.setAttribute("aria-pressed", s.box);
     planSelBtn(); document.getElementById("plCutAt").value = s.even ? "2" : s.mid ? "1" : "0";
     var B = planBlds(), e = document.getElementById("plBld"), at = pl.area ? pl.area.id : "", BR = B.map(function (b, i) { if (!at && !s.free && b.R.join() === bmRaw(b, s.range)) at = "b" + i; return bmGrp(b.g) ? "" : "<option value=\"b" + i + "\">" + esc(b.name) + "（" + b.n + " 支柱）</option>"; }).join("");
         e.innerHTML = BR + bm.areas.map(function (a) { return "<option value=\"" + a.id + "\">" + esc(a.name) + (B.some(function (b) { return b.g && b.g === a.grp; }) ? "（已在總表）" : "（總表的其他區域）") + "</option>"; }).join("") + "<option value=\"-1\">" + (at ? "＋ 自訂區域" : "自訂區域") + "</option>"; e.value = at || "-1";
@@ -9039,9 +9048,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     else if (t.id === "plLv") {                                        // 換樓層：同一個平面位置，那裡不出圖就取那一層第一張
       var L = pl.grid.cells.filter(function (c) { return c.at[2] === +t.value; }), h = pl.cell.at, m = L.filter(function (c) { return c.on && c.at[0] === h[0] && c.at[1] === h[1]; })[0] || L.filter(function (c) { return c.on; })[0] || L[0]; pl.set.cur = m.id;
     }
-    else if (t.id === "plBox") { pl.set.box = t.checked; planChanged(true); return; } else if (!(t.closest(".tkc") && t.type === "range")) return;
+    else if (!(t.closest(".tkc") && t.type === "range")) return;
     planChanged();
   });
+  document.getElementById("plBox").addEventListener("click", function () { if (scene) { pl.set.box = !pl.set.box; planChanged(true); } });
   document.getElementById("plTb").addEventListener("click", function (e) {
     var b = e.target.closest("button"), T = planTbLoad(); if (!b || !scene) return;
     if (b.id === "tbAdd") { var q = T.rev[T.rev.length - 1], n = q ? /^\d+$/.test(q[0]) ? String(+q[0] + 1) : "" : "0"; T.rev.push([n, "", q ? q[2] : "", q ? q[3] : "", q ? q[4] : "", ""]); }
@@ -9515,7 +9525,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.getElementById("bmSum").textContent = bm.areas.length ? n + " 張" + (bad ? "，⚠ " + bad + " 張有問題" : "") + (bm.dirty ? "；● 有修改還沒存檔" : "") + (bm.warn ? "；⚠ " + bm.warn : "") : "";
     ["bmSave", "bmSaveAs", "bmCsv", "bmAll"].forEach(function (id) { document.getElementById(id).disabled = !bm.areas.length; });
     var f = document.activeElement, key = f && f.closest && f.closest("#bmBody") && f.dataset.f ? [f.closest("tr").dataset.id, f.dataset.f] : null, body = document.getElementById("bmBody");
-    body.innerHTML = !rows.length ? "<p class=\"hint\">" + (bm.areas.length ? "沒有符合的 Volume。" : "總表還是空的。載入一區的模型，在 Info 頁按「管線平面圖」分好圖，再按「加入總表」；或按上方「開啟」開既有的總表檔。") + "</p>" : "<table><thead><tr><th></th>" + BM_COL.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" + rows.map(function (r) {
+    body.innerHTML = !rows.length ? "<p class=\"hint\">" + (bm.areas.length ? "沒有符合的 Volume。" : "總表還是空的。載入一區的模型，在「平面圖」頁分好圖，再按「加入總表」；或按上方「開啟」開既有的總表檔。") + "</p>" : "<table><thead><tr><th></th>" + BM_COL.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" + rows.map(function (r) {
       return "<tr data-id=\"" + r.q.id + "\" class=\"" + (r.q.id === bm.sel ? "sel" : "") + (r.on ? "" : " off") + "\"><td><button data-look title=\"3D 畫面對準這個 Volume\" aria-label=\"對準 " + esc(r.no) + "\">◎</button></td>" + BM_COL.map(function (c) {
         var k = c[0]; if (BM_EDIT[k]) return "<td><input type=\"text\" class=\"plt\" data-f=\"" + k + "\" value=\"" + esc(r.q.b[k]) + "\"" + (k === "title" && r.q.a.set.title ? " placeholder=\"" + esc(r.q.a.set.title) + "\"" : "") + " aria-label=\"" + c[1] + "\"></td>";
         if (k === "on") return "<td><input type=\"checkbox\" data-f=\"on\"" + (r.on ? " checked" : "") + " aria-label=\"出圖\"></td>";
