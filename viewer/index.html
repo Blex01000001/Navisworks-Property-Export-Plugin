@@ -274,10 +274,10 @@
   #page-plan .rb { min-width: 52px; padding: 4px; } #page-plan .grp { padding: 4px 6px 2px; } #page-plan .st + .st { margin-left: 6px; } #page-plan .st + .rb { margin-left: 2px; }
   #page-plan select { margin-left: 0; } #page-plan .st .plt { width: 118px; padding: 1px 4px; font-size: 12px; } #plBld { width: 150px; }
   #page-plan [inert] { opacity: .45; }
-  #bmState { max-width: 120px; overflow: hidden; text-overflow: ellipsis; } #plMsg { margin-left: 8px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; } #plMsg.warn { color: var(--danger); }
+  .bmJoin { position: sticky; bottom: -16px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; margin: 12px 0 -16px; padding: 8px 0 16px; background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; } #bmState { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); } #bmAdd { flex: none; padding: 4px 14px; background: var(--accent); border-color: var(--accent); color: var(--panel); } #bmAdd[hidden] { display: none; } #plMsg { margin-left: 8px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; } #plMsg.warn { color: var(--danger); }
   @media (max-width: 1700px) { /* 筆電寬度：縮小按鈕與欄位 */
     #page-plan .rb { min-width: 44px; padding: 4px 1px; font-size: 11.5px; } #page-plan .grp { padding: 4px 4px 2px; } #page-plan .gb { gap: 2px; } #page-plan .ic { width: 26px; height: 26px; }
-    #plBld { width: 122px; } #bmState { max-width: 80px; }
+    #plBld { width: 122px; }
   }
   body.planOn.sideOn { --infoW: 320px; } body.planOn.sideOn aside.right { display: block; } body.planOn.noInfo #infoWrap { display: none; } #plSide .tkg:first-child, #plSide > .tkg { margin-top: 0; } #plSide + #infoWrap { margin-top: 20px; } #plSide[hidden] + #infoWrap { margin-top: 0; }
   #plSplit { margin-left: auto; padding: 1px 10px; font-size: 12px; } .plCnt { gap: 8px; } .shPane .plCnt label { gap: 3px; flex: 1; min-width: 0; white-space: nowrap; } .plCnt input[type=number] { flex: 1; width: 0; min-width: 0; }
@@ -457,7 +457,7 @@
     <div class="grp" id="plBm">
       <div class="gb">
         <button class="rb" id="bmBtn" title="全廠平面圖 Volume 的總表，不用載入模型也能看"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M3 9h18 M3 14.500h18"/><path class="a" d="M9 4v16"/></svg><span class="bl">總表</span></button>
-        <div class="st" data-plan><div class="row"><span id="bmState"></span><button id="bmAdd" title="把這一區存進全廠的總表">加入總表</button></div><div class="row"><label><input type="checkbox" id="bmSnap"> 吸附</label></div><div class="row"><label><input type="checkbox" class="bmShow"> 顯示其他區域</label></div></div>
+        <div class="st" data-plan><div class="row"><label><input type="checkbox" id="bmSnap"> 吸附</label></div><div class="row"><label><input type="checkbox" class="bmShow"> 顯示其他區域</label></div></div>
       </div>
       <div class="gt">總表<span class="help" tabindex="0">?<span class="tip">把這一區的 Volume 存進全廠的總表，隔壁的圖號就會自動帶入，不用手動輸入；沒有圖相鄰的地方標 DRAWING LIMIT。<br>・<b>吸附</b>：拖「區域範圍」「分圖」的滑桿時，靠近隔壁區的面或柱線（0.5 m 內）會自動貼上去；兩區貼在一起的面會<b>一起移動</b>，並列出受影響的圖。直接輸入數值時不吸附。<br>・關閉吸附就只移動目前這一區，隔壁不動；有縫隙或重疊會在表格的「檢查」標出來。<br>・加入總表後圖號就固定，中間多切一張時接在最大號後面；改「起始圖號」或按表格的「重新編號」才會整區重編。</span></span></div>
     </div>
@@ -556,7 +556,8 @@
   </div>
   <div id="plSide" class="shPane" hidden><div class="plSec" data-side="range" hidden><section class="tkg"><h2>分圖<span class="help" tabindex="0">?<span class="tip">把區域切成很多張圖，每條分界都可以改數值或拖滑桿。<br>・「自動分圖」：依目前的比例（自動時用 1:50）切成放得下的張數，平面分界取在柱線上（可改成兩柱中間）並避開設備；標高依梁和樓板找出樓層，切在上一層結構的底下。會取代現有的分界與個別圖號。<br>・<b>切成幾張</b>：直接填東西向、南北向、標高各切幾張，會平均切，附近（1/4 張以內）有柱線或樓層就貼上去；要完全平均，把「平面分界位置」改成「平均切」。之後改範圍會跟著重切，自己移動某個方向的分界後，那個方向就不再重切。<br>・每張圖用同一個比例。</span></span><button id="plSplit" title="依比例、柱線和樓層自動切">自動分圖</button></h2><div class="row plCnt"><label>東西<input type="number" id="plN0" min="1" max="50" step="1" data-n="0" aria-label="東西切成幾張">張</label><label>南北<input type="number" id="plN1" min="1" max="50" step="1" data-n="1" aria-label="南北切成幾張">張</label><label>標高<input type="number" id="plN2" min="1" max="50" step="1" data-n="2" aria-label="標高切成幾層">層</label></div></section>
     <section class="tkg"><h2>區域範圍（mm）</h2><div id="plRange"></div></section>
-    <section class="tkg"><h2>分界（mm）</h2><div class="row"><label for="plCutAt">平面分界位置</label><select id="plCutAt"><option value="0">柱線上</option><option value="1">兩柱中間</option><option value="2">平均切，不貼柱線</option></select></div><div id="plCuts"></div></section></div>
+    <section class="tkg"><h2>分界（mm）</h2><div class="row"><label for="plCutAt">平面分界位置</label><select id="plCutAt"><option value="0">柱線上</option><option value="1">兩柱中間</option><option value="2">平均切，不貼柱線</option></select></div><div id="plCuts"></div></section>
+    <div class="bmJoin"><span id="bmState" role="status"></span><button id="bmAdd" title="把這一區存進全廠的總表">加入總表</button></div></div>
     <section class="tkg plSec" data-side="map" hidden><h2>選圖</h2><div class="row" id="plLvRow"><label for="plLv">樓層</label><select id="plLv"></select></div><div id="plMap"></div><div class="row"><label for="plNo">圖號</label><input type="text" id="plNo" class="plt" title="這張的圖號"></div><div class="row"><label><input type="checkbox" id="plOn"> 出這張圖</label></div></section>
     <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2>資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；有「Volume 總表」時也會存進總表檔（含 LOGO 的內容），換電腦開檔就會帶回；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span></h2><div class="tbg"><span>起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「選圖」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt" aria-label="起始圖號">
         <span>工程名稱</span><textarea class="plt" rows="2" data-tb="proj" placeholder="FOR" aria-label="工程名稱（FOR）"></textarea>
@@ -9535,7 +9536,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   }
   function bmTable() {
     var s = document.getElementById("bmState"), a = pl.area, L = bmList(), n = L.filter(function (q) { return q.on; }).length;
-    s.textContent = a ? "✓ " + a.name : "未加入"; s.title = a ? a.name + " 已在總表，修改會自動更新" : "這一區還沒加入總表"; document.getElementById("bmAdd").hidden = !!a; document.querySelectorAll(".bmShow").forEach(function (e) { e.checked = bm.show; }); document.getElementById("bmSnap").checked = bm.snap;
+    s.textContent = a ? "✓ 已在總表：" + a.name : "還沒加入總表"; s.title = a ? a.name + " 已在總表，修改會自動更新" : "這一區還沒加入總表"; document.getElementById("bmAdd").hidden = !!a; document.querySelectorAll(".bmShow").forEach(function (e) { e.checked = bm.show; }); document.getElementById("bmSnap").checked = bm.snap;
     if (bmPane.hidden) { bm.bad = bm.areas.length ? bmCheck() : {}; return; }
     var sel = document.getElementById("bmArea"), v = sel.value, only = document.getElementById("bmBad").checked, ar;
     sel.innerHTML = "<option value=\"\">全部區域（" + bm.areas.length + "）</option>" + bm.areas.map(function (a) { return "<option value=\"" + a.id + "\">" + esc(a.name) + "</option>"; }).join(""); sel.value = bmBy(v) ? v : ""; ar = bmBy(sel.value);
