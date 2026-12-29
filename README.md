@@ -49,7 +49,7 @@ Open `viewer/index.html` in Chrome or Edge (WebGL2, no install, no internet), th
 
 - Orbit, pan (mouse or W/A/S/D), zoom that can fly through platforms, double-click to focus, auto-fit with outlier trimming.
 - Click an object to see its parsed properties (pipe size, length, section, weight, location) and all raw properties.
-- Box select, measure the distance between two surface points (with ΔX/ΔY/ΔZ), and show/hide/isolate groups.
+- Ctrl+click to select several objects (3D view and tree), box select, measure the distance between two surface points (with ΔX/ΔY/ΔZ), and show/hide/isolate groups.
 - Group statistics: counts per category, and number and total length of straight pipe per size.
 
 ### 3. Revise the model (what-if edits on screen)
@@ -59,7 +59,7 @@ Edits only change what you see in the viewer (and what you export from it); the 
 - **Valves** (including control and safety valves): change face-to-face length, pipe size and position. Only the body stretches; stem, handwheel and actuator stay rigid. Socket-weld valves keep their socket length. Meshes are split into parts that can be resized and moved one by one.
 - **Pipes and fittings** (straight pipe, elbows, flanges, blind flanges, tees): change pipe size (standard 0.25"–62" list), branch size of reducing tees, position, 90° elbow 1.5D/2.0D radius and center-to-end, flange length, blind flange thickness, tee face-to-face and branch length. The cross-section stays round and the insulation thickness stays the same.
 - **Insulation thickness** for pipes, fittings, valves, reducers, caps, olets, instruments and more; 0 removes the insulation.
-- **Batch edit** a whole group (tree node, source file or box selection), for example change every 2" pipe to 3", or set one insulation thickness for a pipeline.
+- **Batch edit** a whole group (tree node, source file, multi-selection or box selection), for example change every 2" pipe to 3", or set one insulation thickness for a pipeline.
 
 ### 4. Export for CAD and other tools
 
