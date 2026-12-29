@@ -205,8 +205,9 @@
   #sheet[hidden] { display: none; }
   .shBar { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
   .shBar button { padding: 2px 8px; font-size: 12px; }
-  .shBar label { display: flex; align-items: center; gap: 4px; } #sheetOpt { display: flex; gap: 14px; } #plOpt:empty { display: none; } #plOpt { font-size: 13px; margin-right: auto; } body.planOn #sheetMsg { order: 9; flex: 1 0 100%; }
-  #sheetMsg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .shBar label { display: flex; align-items: center; gap: 4px; } #sheetOpt { display: flex; gap: 14px; } #plOpt:empty { display: none; } #plOpt { font-size: 13px; margin-right: auto; } body.planOn .shInfo { order: 9; flex: 1 0 100%; flex-wrap: wrap; gap: 0 12px; }
+  .shInfo { display: flex; gap: 12px; flex: 1; min-width: 0; } #shSize { flex: none; max-width: 100%; white-space: normal; font-size: 13px; } #shSize:empty { display: none; }
+  #sheetMsg { flex: 1 1 60px; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
   #sheetPaper { flex: 1; min-height: 0; padding: 12px; overflow: hidden; background: var(--line); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
   #sheetPaper svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; }
   /* 出圖（支撐圖、Nozzle & Platform 共用）：右側是設定欄；3D 與圖紙並排，可切換成只看圖紙或只看模型 */
@@ -220,7 +221,7 @@
   #shSplit::after { content: ""; position: absolute; top: 50%; left: 2px; width: 7px; height: 36px; margin-top: -18px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 4px; background: var(--panel); }
   body.shOn:not(.shSheet):not(.shModel) #meshStat { left: calc(var(--shX, 50%) / 2); max-width: calc(var(--shX, 50%) - 20px); }
   body.shModel #sheet { display: none; }
-  body.shOn .shBar { flex-wrap: wrap; } body.shOn #sheetMsg { flex-basis: 120px; }
+  body.shOn .shBar { flex-wrap: wrap; } body.shOn:not(.planOn) .shInfo { flex-basis: 120px; }
   .shPane h1 { display: flex; align-items: center; gap: 6px; } .shPane h1 button { margin-left: auto; padding: 0 8px; font-size: 12px; }
   .shPane h2 .help { margin: 0 6px; } .shPane h2.edh button + button { margin-left: 4px; }
   #supPane:not([hidden]) + #infoWrap { margin-top: 20px; }
@@ -511,7 +512,7 @@
   <div id="measLbl"></div>
   <div id="tkLbl"></div>
   <div id="sheet" role="region" aria-label="工程圖紙" hidden>
-    <div class="shBar"><b>預覽</b><span id="sheetMsg" role="status"></span><span id="plOpt"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
+    <div class="shBar"><b>預覽</b><span class="shInfo"><b id="shSize" title="這張圖的圖紙大小與比例"></b><span id="sheetMsg" role="status"></span></span><span id="plOpt"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
     <div id="sheetPaper"></div>
   </div>
   <div id="shSplit" role="separator" aria-orientation="vertical" aria-label="模型與圖紙的分界" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="左右拖曳調整模型與圖紙的大小；雙擊恢復平分"></div>
@@ -8463,6 +8464,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       msg.textContent = sel.name + "（" + sel.items.length + " 個零件" + (fitted ? "，其中 " + fitted + " 個沒有網格，用推測形狀" : "") + (tank ? "；" + r.nozzles.length + " 個 Nozzle、" + r.platforms.length + " 塊平台、" + r.ladders.length + " 座爬梯" + (r.lost ? "；⚠ 表格有 " + r.lost + " 列放不下，請改用 A1" : "") : "") + (!r.around ? "" : r.around.err ? "；⚠ Volume 裡的周圍物件太多，請把 Volume 縮小" : "；周圍 " + r.around.items.length + " 個物件") + "）";
     }
     sheetNow = r.svg ? r : null;
+    document.getElementById("shSize").textContent = plan && r.svg ? r.S.name + "（" + r.S.w + " × " + r.S.h + " mm）　1:" + r.scale : "";
     var P = (r.svg && r.S) || SHEET;                               // 列印的紙張大小跟著圖幅（CSS 沒有 A1 這個名稱，要寫 mm）
     pageCss.textContent = "@page { size: " + P.w + "mm " + P.h + "mm; margin: 0; }"; sheetPaper.style.setProperty("--pw", P.w + "mm"); sheetPaper.style.setProperty("--ph", P.h + "mm");
     document.getElementById("sheetPrint").disabled = document.getElementById("sheetDxf").disabled = !r.svg;
