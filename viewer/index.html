@@ -464,7 +464,7 @@
         <div class="st"><div class="row"><select id="plBld" aria-label="建築或自訂範圍"></select></div><div class="row"><button id="plSel" title="用選取的物件當範圍，四周多留 1 m">選取的</button><button id="plAll" title="整個模型">全部</button></div></div>
         <button class="rb" id="plSideB" data-side="range" title="在右邊欄位分圖，調整範圍與每一條分界（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M8 12h8 M12 8v8"/></svg><span class="bl">分圖／範圍</span></button>
       </div>
-      <div class="gt">範圍<span class="help" tabindex="0">?<span class="tip">要出圖的範圍或建築（模型座標，mm）；東、北為正，西、南為負，上、下是標高。超出的部分切掉。<br>・「建築」：開啟時自動選柱子最多的那一棟並依柱位分圖；換一棟會重新分圖。<br>・<b>自訂範圍</b>：在「建築」選「自訂範圍」，再設定範圍，到「分圖」填要切幾張；不會動到總表裡已經有的範圍。<br>・「選取的」：用目前選取的物件加 1 m；「全部」：整個模型。兩個都會開始自訂範圍。</span></span></div>
+      <div class="gt">範圍<span class="help" tabindex="0">?<span class="tip">要出圖的範圍或建築（模型座標，mm）；東、北為正，西、南為負，上、下是標高。超出的部分切掉。<br>・「建築」：開啟時自動選柱子最多的那一棟並依柱位分圖；換一棟會重新分圖。<br>・<b>自訂範圍</b>：在「建築」選「自訂範圍」，再設定範圍，到「分圖」填要切幾張；不會動到總表裡已經有的範圍。<br>・「選取的」：用目前選取的物件加 1 m，開著「吸附」時自動貼齊旁邊的範圍；「全部」：整個模型。兩個都會開始自訂範圍。</span></span></div>
     </div>
     <div class="grp" id="plBm">
       <div class="gb">
@@ -9208,7 +9208,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   document.getElementById("plAll").addEventListener("click", function () { if (scene) planFree(pl.all.slice()); });
   document.getElementById("plSel").addEventListener("click", function () {
     var L = selected ? [selected] : group ? group.idx.map(function (i) { return scene.items[i]; }) : []; L = L.filter(function (o) { return !!o.bmin; });
-    if (L.length) planFree(planBounds(L, 1, 0.5));
+    if (L.length) { var f = bmFitSel(planBounds(L, 0, 0.001), planBounds(L, 1, 0.5)); planFree(f.R); if (f.s) bmSay(f.s); }
   });
   var PLAN_CUR = [0.09, 0.62, 0.35], PLAN_PAL = [TK_PAL[0], TK_PAL[1], [0.85, 0.15, 0.45], TK_PAL[3]];   // 綠色只給目前這張，各樓層不用綠色
   function drawPlanBox(vp) {                                           // 每張圖一個 Volume：目前這張是綠色、最明顯，同一層的次之，其他樓層只有淡線，不出圖的不畫
@@ -9503,6 +9503,23 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (!bm.snap) return R; R = R.slice(); var n = [];
     BM_SIDE.forEach(function (e) { var i = e[1], b = null; bm.areas.forEach(function (a) { var S = a.set.range, d = Math.abs(S[i ^ 1] - R[i]); if (d <= BM_GAP && bmOver(S, R, 1 - (i >> 1)) > 0.1 && bmOver(S, R, 2) > 0.5 && (!b || d < b.d)) b = { d: d, v: S[i ^ 1], a: a }; }); if (b && b.d > 1e-6) { R[i] = b.v; n.push(e[2] + "側貼齊 " + b.a.name); } });
     if (n.length) bmSay(n.join("、")); return R;
+  }
+  // 「選取的」：B 物件外框、R 外框加 1 m。隔壁範圍的面落在物件外緣往外 3 m、往內 2 m 之間就貼上去（兩邊各留 1 m，緊鄰的兩座結構會重疊 2～3 m）；
+  // 再和貼著的範圍對齊高程與兩側，以不切到選取的物件為限 → { R, s 訊息 }
+  function bmFitSel(B, R) {
+    R = R.slice(); if (!bm.snap) return { R: R, s: "" }; var N = ["西", "東", "南", "北", "下", "上"], done = {}, side = [], T = [];
+    function put(i, v, a, t) { if (Math.abs(v - R[i]) > 1e-6) T.push(N[i] + t + a.name); R[i] = v; done[i] = 1; }
+    [0, 1, 2, 3, 4, 5].forEach(function (i) {
+      var k = i >> 1, g = i % 2 ? 1 : -1, b = null; bm.areas.forEach(function (a) {
+        var S = a.set.range, v = S[i ^ 1], d = g * (v - B[i]); if (d > 3 || d < (k < 2 ? -2 : -0.5) || g * (S[i] - B[i]) < 1) return;   // 對方要在這一側
+        if ([0, 1, 2].some(function (m) { return m !== k && bmOver(S, R, m) < 0.5; })) return; var e = Math.abs(v - R[i]); if (!b || e < b.e) b = { e: e, v: v, a: a };
+      });
+      if (b && R[i ^ 1] * -g + b.v * g > 0.5) { put(i, b.v, b.a, k < 2 ? "側貼齊 " : "面貼齊 "); if (k < 2) side.push({ a: b.a, k: k }); }
+    });
+    side.forEach(function (q) { [0, 1, 2, 3, 4, 5].forEach(function (i) {
+      var g = i % 2 ? 1 : -1, v = q.a.set.range[i]; if (i >> 1 === q.k || done[i] || Math.abs(v - R[i]) > BM_GAP || g * (v - B[i]) < 0) return; put(i, v, q.a, (i < 4 ? "側" : "面") + "對齊 ");
+    }); });
+    return { R: R, s: T.join("、") };
   }
   function bmAlign(f) {                                               // 「貼齊」：把這個範圍的外側面移到隔壁
     var a = f.a, R = a.set.range, k = f.i >> 1, L = bmLinks(a, R, f.i).concat([{ a: a, i: f.i, v: R[f.i] }]), v = bmLimit(L, f.v); if (Math.abs(v - f.v) > 1e-6) { bmSay("移不過去：" + a.name + " 靠邊那一格會小於 0.5 m，請先調整分界"); return; }
