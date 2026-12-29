@@ -167,10 +167,10 @@
   .pop { position: fixed; z-index: 20; max-width: calc(100% - 20px); padding: 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
   .pop[hidden] { display: none; }
   #modelsPanel { width: 340px; }
-  #selPanel { padding: 4px; } #selIc { display: flex; }
-  #selPanel button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 18px 6px 8px; border: 1px solid transparent; background: none; text-align: left; }
-  #selPanel button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-  #selPanel button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  #selPanel, #plBldP { padding: 4px; } #plBldP { overflow: auto; min-width: 230px; } #plBldP button { justify-content: space-between; padding-left: 10px; } #plBldP i { font-style: normal; font-size: 12px; color: var(--muted); } #plBldP button:last-child:not(:first-child) { border-top: 1px solid var(--line); } #selIc { display: flex; }
+  #selPanel button, #plBldP button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 18px 6px 8px; border: 1px solid transparent; background: none; text-align: left; }
+  #selPanel button:hover, #plBldP button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  #selPanel button[aria-checked="true"], #plBldP button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }
   #rstPop { font-size: 13px; }
   #rstPop .btns { justify-content: flex-end; margin: 8px 0 0; }
   /* 選集樹、來源檔、集合清單 */
@@ -273,21 +273,21 @@
   #plColMsg { color: var(--muted); font-size: 12px; } #plCuts .tke { font-size: 13px; } #plCuts .tkn { padding-bottom: 3px; }
   /* 「平面圖」頁：控制項在工具列，內容多的放在按鈕下方的面板；還沒開平面圖時不能按 */
   #page-plan .rb { min-width: 52px; padding: 4px; } #page-plan .grp { padding: 4px 6px 2px; } #page-plan .st + .st { margin-left: 6px; } #page-plan .st + .rb { margin-left: 2px; }
-  #page-plan select { margin-left: 0; } #page-plan .st .plt { width: 118px; padding: 1px 4px; font-size: 12px; } #plBld { width: 150px; }
+  #page-plan select { margin-left: 0; } #page-plan .st .plt { width: 118px; padding: 1px 4px; font-size: 12px; }
   #page-plan [inert] { opacity: .45; }
   .bmJoin { position: sticky; bottom: -16px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; margin: 12px 0 -16px; padding: 8px 0 16px; background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; } #bmState { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); } #bmAdd { flex: none; padding: 4px 14px; background: var(--accent); border-color: var(--accent); color: var(--panel); } #bmAdd[hidden] { display: none; } #plMsg { margin-left: 8px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; } #plMsg.warn { color: var(--danger); }
   @media (max-width: 1700px) { /* 筆電寬度：縮小按鈕與欄位 */
     #page-plan .rb { min-width: 44px; padding: 4px 1px; font-size: 11.5px; } #page-plan .grp { padding: 4px 4px 2px; } #page-plan .gb { gap: 2px; } #page-plan .ic { width: 26px; height: 26px; }
-    #plBld { width: 122px; }
   }
   body.planOn.sideOn { --infoW: 320px; } body.planOn.sideOn aside.right { display: block; } body.planOn.noInfo #infoWrap { display: none; } #plSide .tkg:first-child, #plSide > .tkg { margin-top: 0; } #plSide + #infoWrap { margin-top: 20px; } #plSide[hidden] + #infoWrap { margin-top: 0; }
   #plSplit { margin-left: auto; padding: 1px 10px; font-size: 12px; } .plCnt { gap: 8px; } .shPane .plCnt label { gap: 3px; flex: 1; min-width: 0; white-space: nowrap; } .plCnt input[type=number] { flex: 1; width: 0; min-width: 0; }
   #plSide .plSec > .tkg + .tkg { margin-top: 12px; } #bmUndo { margin-left: auto; padding: 1px 10px; font-size: 12px; }
   #bmTree { max-height: 230px; overflow: auto; margin: 0 -10px -8px; padding: 2px 6px 6px; font-size: 13px; } #bmTree .bt { display: flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 4px; border-radius: 5px; } #bmTree .bt:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-  #bmTree .bt.v { padding-left: 26px; font-size: 12px; min-height: 23px; } #bmTree .bt.cur { background: color-mix(in srgb, var(--accent) 16%, transparent); } #bmTree .bt.off .bn { color: var(--muted); text-decoration: line-through; } #bmTree button { flex: none; padding: 0 6px; font-size: 12px; line-height: 18px; }
-  #bmTree .bn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; border: 0; background: none; padding: 2px; font-size: inherit; color: inherit; } #bmTree .tw { border: 0; background: none; width: 18px; padding: 0; color: var(--muted); } #bmTree small { flex: none; color: var(--muted); } #bmTree .plt { flex: 1; min-width: 0; font-size: 13px; padding: 1px 4px; }
+  #bmTree .bt.v { padding-left: 34px; font-size: 12px; min-height: 23px; } #bmTree .bt.cur { background: color-mix(in srgb, var(--accent) 16%, transparent); } #bmTree .bt.off .bn { color: var(--muted); text-decoration: line-through; } #bmTree button { flex: none; padding: 0 6px; font-size: 12px; line-height: 18px; }
+  #bmTree .bn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; border: 0; background: none; padding: 2px; font-size: inherit; color: inherit; } #bmTree .tw { align-self: stretch; display: flex; align-items: center; justify-content: center; width: 26px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--text); } #bmTree .tw:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  #bmTree .tw::before { content: ""; width: 13px; height: 13px; background: currentColor; clip-path: polygon(20% 0, 90% 50%, 20% 100%); } #bmTree .tw[aria-expanded=true]::before { clip-path: polygon(0 20%, 100% 20%, 50% 90%); } .aim { display: block; width: 15px; height: 15px; margin: 1.5px 0; fill: none; stroke: currentColor; stroke-width: 1.5; } #bmTree small { flex: none; color: var(--muted); } #bmTree .plt { flex: 1; min-width: 0; font-size: 13px; padding: 1px 4px; }
   #bmNewG { margin-left: auto; padding: 1px 8px; font-size: 12px; } #bmNewG + #bmUndo { margin-left: 4px; } #bmGRenum { margin-left: auto; padding: 1px 8px; font-size: 12px; }
-  #bmTree .g { font-weight: 600; } #bmTree .g ~ .a { padding-left: 14px; } #bmTree .g ~ .v { padding-left: 40px; } #bmTree .a[draggable] { cursor: grab; } #bmTree .drop { box-shadow: inset 0 2px 0 var(--accent); } #bmTree .drop.dn { box-shadow: inset 0 -2px 0 var(--accent); } #bmTree .g.drop { box-shadow: inset 0 0 0 2px var(--accent); }
+  #bmTree .g { font-weight: 600; } #bmTree .g ~ .a { padding-left: 14px; } #bmTree .g ~ .v { padding-left: 44px; } #bmTree .a[draggable] { cursor: grab; } #bmTree .drop { box-shadow: inset 0 2px 0 var(--accent); } #bmTree .drop.dn { box-shadow: inset 0 -2px 0 var(--accent); } #bmTree .g.drop { box-shadow: inset 0 0 0 2px var(--accent); }
   .ruleOn > .tkg:not(#bmListBox):not(#bmRule) { display: none; } .bmR { display: grid; grid-template-columns: auto 1.5fr 1fr 1fr; gap: 5px 6px; align-items: center; font-size: 13px; } .bmR b { font-size: 12px; font-weight: 400; color: var(--muted); } .shPane .bmR .plt, .shPane .bmT .plt { width: 100%; min-width: 0; max-width: none; box-sizing: border-box; }
   .bmT { display: grid; grid-template-columns: auto 1fr; gap: 5px 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; } .shPane .bmPg { display: block; margin: 6px 0; font-size: 13px; } #bmRuleEx { font-size: 12px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; } #bmOld { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; } #bmOld[hidden] { display: none; } #bmOld span { flex: 1; } #bmOld button { flex: none; padding: 2px 8px; font-size: 12px; }
   .bmJoin label { flex: none; } .bmJoin select { width: 104px; font-size: 13px; padding: 3px 4px; } #bmBody .man { font-style: italic; border-style: dashed; }
@@ -460,10 +460,11 @@
     </div>
     <div class="grp" data-plan>
       <div class="gb">
-        <div class="st"><div class="row"><select id="plBld" aria-label="建築或自訂範圍"></select></div><div class="row"><button id="plSel" title="用選取的物件當範圍，四周多留 1 m">選取的</button><button id="plAll" title="整個模型">全部</button></div></div>
-        <button class="rb" id="plSideB" data-side="range" title="在右邊欄位分圖，調整範圍與每一條分界（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M8 12h8 M12 8v8"/></svg><span class="bl">分圖／範圍</span></button>
+        <button class="rb" id="plBldPB" title="列出模型裡的建築，選一棟就依柱位自動分圖；也可以自己輸入範圍" aria-haspopup="menu" aria-expanded="false" aria-controls="plBldP"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16 M4 10.3h16 M4 15.6h16"/><path class="a" d="M9.3 5v16 M14.7 5v16"/></svg><span class="bl">依結構<br>建立範圍 ▾</span></button>
+        <button class="rb" id="plSel" title="先選取物件，再用它們四周加 1 m 當範圍；開著「吸附」時自動貼齊旁邊的範圍"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13v13H4z" stroke-dasharray="3 2"/><path class="a" d="M11 10l10 4-4.3 1.6L15 20z"/></svg><span class="bl">依選取<br>建立範圍</span></button>
+        <button class="rb" id="plSideB" data-side="range" title="目前範圍的屬性：分圖、四周與高程、每一條分界、加入總表（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M8 12h8 M12 8v8"/></svg><span class="bl">屬性</span></button>
       </div>
-      <div class="gt">範圍<span class="help" tabindex="0">?<span class="tip">要出圖的範圍或建築（模型座標，mm）；東、北為正，西、南為負，上、下是標高。超出的部分切掉。<br>・「建築」：開啟時自動選柱子最多的那一棟並依柱位分圖；換一棟會重新分圖。<br>・<b>自訂範圍</b>：在「建築」選「自訂範圍」，再設定範圍，到「分圖」填要切幾張；不會動到總表裡已經有的範圍。<br>・「選取的」：用目前選取的物件加 1 m；「全部」：整個模型。兩個都會開始自訂範圍。</span></span></div>
+      <div class="gt">建立範圍<span class="help" tabindex="0">?<span class="tip">範圍是要出圖的長方形，超出的部分切掉。開啟時自動選柱子最多的那一棟。<br>・<b>依結構建立範圍</b>：選一棟建築，依柱位自動分圖；已經在總表的會直接打開，不會重做。最下面的「自行輸入範圍」可以自己填座標與高程。<br>・<b>依選取建立範圍</b>：先選取物件，用它們四周加 1 m 當範圍，開著「吸附」時自動貼齊旁邊的範圍，再到「屬性」填要切幾張。<br>・<b>屬性</b>：在右邊欄位調整目前的範圍。要換到總表裡的其他範圍，點右邊欄位的「區域與範圍」清單。</span></span></div>
     </div>
     <div class="grp" id="plBm">
       <div class="gb">
@@ -540,6 +541,7 @@
   <button role="menuitemradio" data-sel="pick" aria-checked="true" title="點一個物件選取；按住 Ctrl 點選＝加入或移除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v15l4-3.500 2.500 6 2.500-1-2.500-6H19z"/></svg><span>選取</span></button>
   <button role="menuitemradio" data-sel="box" aria-checked="false" title="在畫面上拖曳出方塊，選取中心落在方塊內的物件；按住 Ctrl 拖曳＝加入選取"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v12H4z" stroke-dasharray="3 2"/><path class="a" d="M12 11l9 4-4 1.5L15.5 21z"/></svg><span>選取方塊</span></button>
 </div>
+<div id="plBldP" class="pop" role="menu" aria-label="依結構建立範圍" hidden></div>
 <div id="modelsPanel" class="pop" role="dialog" aria-label="來源檔" hidden><div class="tree" id="models"><div class="tf">尚未載入。</div></div></div>
 <div id="rstPop" class="pop" role="alertdialog" aria-labelledby="rstMsg" hidden><div id="rstMsg">要清除這個物件的所有調整嗎？</div><div class="btns"><button id="rstNo">取消</button><button id="rstYes">重設</button></div></div>
 <div id="tip" role="tooltip"></div>
@@ -565,7 +567,7 @@
       </div>
     </section>
   </div>
-  <div id="plSide" class="shPane" hidden><div class="plSec" data-side="range" hidden><section class="tkg" id="bmListBox"><h2>區域與範圍<span class="help" tabindex="0">?<span class="tip">三個層級：<b>區域</b>包含一個或多個範圍，共用一套圖號與圖名規則；<b>範圍</b>是一次分圖，可以有很多張，也可以只有一張；<b>Volume</b> 是一張圖。<br>・「＋ 區域」新增區域，目前的範圍會放進去。點區域那一列，在下面設定前綴、後綴與編號。<br>・把範圍拖到別的區域就換過去，拖曳上下順序就是編號的順序；也可以在最下面的「區域」選單選。<br>・刪除區域只會解散它，範圍和圖號都留著。<br>・點一列就換到那個範圍或那張圖，◎ 把鏡頭對準它。<br>・<b>✕ 刪除</b>：範圍連同裡面的 Volume 一起刪；Volume 只刪那一張，其他張的圖號不變，刪掉的可以按「加回」。<br>・<b>復原</b>：回到上一步，刪除、拆開、合併、改分界、改圖號都可以。<br>・自動分圖不合用的地方：在「分界」按「拆開」，把範圍拆成兩個，再各自調整。</span></span><button id="bmNewG" title="新增一個區域，目前的範圍會放進去">＋ 區域</button><button id="bmUndo" title="回到總表上一步的樣子" disabled>復原</button></h2><div id="bmTree" role="list"></div></section>
+  <div id="plSide" class="shPane" hidden><div class="plSec" data-side="range" hidden><section class="tkg" id="bmListBox"><h2>區域與範圍<span class="help" tabindex="0">?<span class="tip">三個層級：<b>區域</b>包含一個或多個範圍，共用一套圖號與圖名規則；<b>範圍</b>是一次分圖，可以有很多張，也可以只有一張；<b>Volume</b> 是一張圖。<br>・「＋ 區域」新增區域，目前的範圍會放進去。點區域那一列，在下面設定前綴、後綴與編號。<br>・把範圍拖到別的區域就換過去，拖曳上下順序就是編號的順序；也可以在最下面的「區域」選單選。<br>・刪除區域只會解散它，範圍和圖號都留著。<br>・點一列就換到那個範圍或那張圖，準星按鈕把鏡頭對準它。<br>・<b>✕ 刪除</b>：範圍連同裡面的 Volume 一起刪；Volume 只刪那一張，其他張的圖號不變，刪掉的可以按「加回」。<br>・<b>復原</b>：回到上一步，刪除、拆開、合併、改分界、改圖號都可以。<br>・自動分圖不合用的地方：在「分界」按「拆開」，把範圍拆成兩個，再各自調整。</span></span><button id="bmNewG" title="新增一個區域，目前的範圍會放進去">＋ 區域</button><button id="bmUndo" title="回到總表上一步的樣子" disabled>復原</button></h2><div id="bmTree" role="list"></div></section>
     <section class="tkg" id="bmRule" hidden><h2>圖號與圖名<span class="help" tabindex="0">?<span class="tip">這個區域裡所有範圍共用的規則，流水號依清單的順序：編完一個範圍再編下一個，範圍裡由下層到上層、由北到南、由西到東。<br>・<b>改前綴、後綴、起始號</b>：自動編的圖號立即更新，流水號不變。<br>・<b>新切出來的圖</b>接在最大號後面，要照順序重排時按「重新編號」。<br>・<b>手動</b>：在總表表格或「選圖」直接改某一張的圖號，那一張就固定，重新編號也不會蓋掉，自動編號會跳過它用的號碼；清空就改回自動。<br>・<b>圖名</b>＝前綴＋中間＋後綴，再加（第幾張/區域總張數）；單張要不同時在總表表格改。</span></span><button id="bmGRenum" title="這個區域照清單順序由起始號重新編，手動的不動">重新編號</button></h2>
       <div class="bmR"><i></i><b>前綴</b><b>起始號</b><b>後綴</b>
         <span>公司</span><input type="text" class="plt" data-r="no.pre" aria-label="公司圖號前綴" placeholder="例如 XX-01-"><input type="text" class="plt" data-r="no.start" inputmode="numeric" aria-label="公司圖號起始號" placeholder="001"><input type="text" class="plt" data-r="no.suf" aria-label="公司圖號後綴">
@@ -4605,9 +4607,11 @@
     if (mm.checked) { mm.checked = false; mm.parentNode.classList.remove("on"); measure.pts = []; requestDraw(); }
     setSelMode(b.dataset.sel === "box"); closePops(); document.getElementById("selBtn").focus();
   });
-  document.getElementById("selPanel").addEventListener("keydown", function (e) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    var B = [].slice.call(this.children); e.preventDefault(); B[(B.indexOf(document.activeElement) + 1) % B.length].focus();   // 只有兩項，上下鍵都是換到另一項
+  ["selPanel", "plBldP"].forEach(function (id) {
+    document.getElementById(id).addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      var B = [].slice.call(this.children); e.preventDefault(); B[(B.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : B.length - 1)) % B.length].focus();
+    });
   });
 
   // 旋轉軸心 = cam.target；只改軸心、不改距離與角度（畫面會平移到讓該點在中心）
@@ -8967,7 +8971,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var b = e.target.closest("[data-side]"); if (!b) return; var k = b.classList.contains("on") ? "" : b.dataset.side;
     planSide(k); resize(); try { localStorage.setItem("planSide", k || "0"); } catch (e) {}
   });
-  plRows.innerHTML = ["西", "東", "南", "北", "下", "上"].map(function (n, i) {
+  plRows.innerHTML = [0, 1, 2, 3, 5, 4].map(function (i) {                 // 「上」排在「下」的上面；i 是範圍的第幾個面
+    var n = ["西", "東", "南", "北", "下", "上"][i];
     var a = "aria-label='範圍的" + n + "界（mm）'"; return "<div class='tkc' data-i='" + i + "'><span>" + n + "</span><input type='number' step='100' " + a + "><input type='range' step='100' " + a + "></div>";
   }).join("");
   document.getElementById("plScale").innerHTML = "<option value='0'>自動</option>" + SHEET_SCALES.filter(function (s) { return s >= 20 && s <= 500; }).map(function (s) { return "<option value='" + s + "'>1:" + s + "</option>"; }).join("");
@@ -9032,8 +9037,11 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     });
     put(document.getElementById("plName"), s.name); document.getElementById("plScale").value = s.scale; var vb = document.getElementById("plBox"); vb.classList.toggle("on", s.box); vb.setAttribute("aria-pressed", s.box);
     planSelBtn(); document.getElementById("plCutAt").value = s.even ? "2" : s.mid ? "1" : "0";
-    var B = planBlds(), e = document.getElementById("plBld"), at = pl.area ? pl.area.id : "", BR = B.map(function (b, i) { if (!at && !s.free && b.R.join() === bmRaw(b, s.range)) at = "b" + i; return bmGrp(b.g) ? "" : "<option value=\"b" + i + "\">" + esc(b.name) + "（" + b.n + " 支柱）</option>"; }).join("");
-        e.innerHTML = BR + bm.areas.map(function (a) { return "<option value=\"" + a.id + "\">" + esc(a.name) + (B.some(function (b) { return b.g && b.g === a.grp; }) ? "（已在總表）" : "（總表的其他範圍）") + "</option>"; }).join("") + "<option value=\"-1\">" + (at ? "＋ 自訂範圍" : "自訂範圍") + "</option>"; e.value = at || "-1";
+    var at = pl.area ? pl.area.id : "", H = planBlds().map(function (b, i) {   // 「依結構建立範圍」的選單：已在總表的建築是打開，其他是新建
+      var a = bmGrp(b.g), v = a ? a.id : "b" + i; if (!at && !a && !s.free && b.R.join() === bmRaw(b, s.range)) at = v;
+      return [v, b.name, a ? "已在總表" : b.n + " 支柱"];
+    }).concat([["-1", "自行輸入範圍", ""]]).map(function (x) { return "<button role=\"menuitemradio\" data-v=\"" + x[0] + "\" aria-checked=\"" + (x[0] === (at || (s.free ? "-1" : ""))) + "\"><span>" + esc(x[1]) + "</span><i>" + x[2] + "</i></button>"; }).join(""), e = document.getElementById("plBldP");
+    if (e.dataset.h !== H) { e.innerHTML = H; e.dataset.h = H; }
     var C = planColAll(), g = planMain(C, s.range), M = C.filter(function (q) { return q.g === g; }), nm = [0, 1].map(function (k) { return planAxes(M, k, "").map(function (a) { return a.name; }); });
     document.getElementById("plColMsg").textContent = M.length ? "找到 " + M.length + " 支柱，" + (M.some(function (q) { return q.nm; }) ? "柱號取自模型" : "柱號為自動編號，請核對") : "這個範圍沒有找到柱子";
     var AN = [0, 1].map(function (k) { return planAxes(M, k, s.ax[k]); });
@@ -9044,7 +9052,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     }).sort(function (a, b) { return a.n.localeCompare(b.n, "en", { numeric: true }); }).map(function (x) { return x.h; }).join("");
     [0, 1].forEach(function (k) { document.getElementById("plAx" + k).placeholder = nm[k].length ? nm[k].join(",") : "自動"; });
     put(document.getElementById("plAx0"), s.ax[0]); put(document.getElementById("plAx1"), s.ax[1]); put(document.getElementById("plTitle"), s.title); put(document.getElementById("plInst"), s.inst.trim() || PLAN_INST); put(document.getElementById("plOwn"), s.own); plSide.querySelectorAll("[data-dir]").forEach(function (e) { put(e, s[e.dataset.dir][+e.dataset.i]); });
-    var rg = bmG(pl.area ? pl.area.gid : bm.gid); ["plName", "plOwn", "plTitle"].forEach(function (id) { var e = document.getElementById(id); e.disabled = !!rg; e.title = rg ? "由「" + rg.name + "」這個區域的規則決定，在「分圖／範圍」點那個區域修改" : ""; });
+    var rg = bmG(pl.area ? pl.area.gid : bm.gid); ["plName", "plOwn", "plTitle"].forEach(function (id) { var e = document.getElementById(id); e.disabled = !!rg; e.title = rg ? "由「" + rg.name + "」這個區域的規則決定，在「屬性」點那個區域修改" : ""; });
     for (var k in s.tag) document.getElementById("pl_" + k).checked = s.tag[k];
   }
   function bmRaw(b, R) { return b.R.map(function (x, i) { return i < 4 && Math.abs(x - R[i]) <= BM_GAP ? x : R[i]; }).join(); }   // 四周貼齊隔壁後仍算同一棟的範圍
@@ -9131,8 +9139,9 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     planChanged();
   });
   document.getElementById("plSplit").addEventListener("click", function () { if (scene) { planAuto(); planChanged(); } });
-  document.getElementById("plBld").addEventListener("change", function () {
-    var v = this.value; if (v === "-1") { planFree(); return; } var b = /^b/.test(v) && planBlds()[+v.slice(1)], a = bmBy(v); if (!b && !a) return; bmSay("");
+  document.getElementById("plBldP").addEventListener("click", function (ev) {
+    var t = ev.target.closest("button"); if (!t) return; closePops(); document.getElementById("plBldPB").focus();
+    var v = t.dataset.v; if (v === "-1") { planFree(); return; } var b = /^b/.test(v) && planBlds()[+v.slice(1)], a = bmBy(v); if (!b && !a) return; bmSay("");
     if (a) bmLink(a); else planBld(b.R); planChanged();
   });
   function planBld(R) {                                                // 換成一棟還沒加入總表的建築，自動分圖
@@ -9203,10 +9212,9 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var ds = dir.reduce(function (n, b) { return n + b.length; }, 0);
     return new Blob(parts.concat(dir, [rec(0x06054b50, null, [[2, 0], [2, 0], [2, F.length], [2, F.length], [4, ds], [4, at], [2, 0]])]), { type: "application/zip" });
   }
-  document.getElementById("plAll").addEventListener("click", function () { if (scene) planFree(pl.all.slice()); });
   document.getElementById("plSel").addEventListener("click", function () {
     var L = selected ? [selected] : group ? group.idx.map(function (i) { return scene.items[i]; }) : []; L = L.filter(function (o) { return !!o.bmin; });
-    if (L.length) planFree(planBounds(L, 1, 0.5));
+    if (L.length) { var f = bmFitSel(planBounds(L, 0, 0.001), planBounds(L, 1, 0.5)); planFree(f.R); if (f.s) bmSay(f.s); }
   });
   var PLAN_CUR = [0.09, 0.62, 0.35], PLAN_PAL = [TK_PAL[0], TK_PAL[1], [0.85, 0.15, 0.45], TK_PAL[3]];   // 綠色只給目前這張，各樓層不用綠色
   function drawPlanBox(vp) {                                           // 每張圖一個 Volume：目前這張是綠色、最明顯，同一層的次之，其他樓層只有淡線，不出圖的不畫
@@ -9502,6 +9510,23 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     BM_SIDE.forEach(function (e) { var i = e[1], b = null; bm.areas.forEach(function (a) { var S = a.set.range, d = Math.abs(S[i ^ 1] - R[i]); if (d <= BM_GAP && bmOver(S, R, 1 - (i >> 1)) > 0.1 && bmOver(S, R, 2) > 0.5 && (!b || d < b.d)) b = { d: d, v: S[i ^ 1], a: a }; }); if (b && b.d > 1e-6) { R[i] = b.v; n.push(e[2] + "側貼齊 " + b.a.name); } });
     if (n.length) bmSay(n.join("、")); return R;
   }
+  // 「依選取建立範圍」：B 物件外框、R 外框加 1 m。隔壁範圍的面落在物件外緣往外 3 m、往內 2 m 之間就貼上去（兩邊各留 1 m，緊鄰的兩座結構會重疊 2～3 m）；
+  // 再和貼著的範圍對齊高程與兩側，以不切到選取的物件為限 → { R, s 訊息 }
+  function bmFitSel(B, R) {
+    R = R.slice(); if (!bm.snap) return { R: R, s: "" }; var N = ["西", "東", "南", "北", "下", "上"], done = {}, side = [], T = [];
+    function put(i, v, a, t) { if (Math.abs(v - R[i]) > 1e-6) T.push(N[i] + t + a.name); R[i] = v; done[i] = 1; }
+    [0, 1, 2, 3, 4, 5].forEach(function (i) {
+      var k = i >> 1, g = i % 2 ? 1 : -1, b = null; bm.areas.forEach(function (a) {
+        var S = a.set.range, v = S[i ^ 1], d = g * (v - B[i]); if (d > 3 || d < (k < 2 ? -2 : -0.5) || g * (S[i] - B[i]) < 1) return;   // 對方要在這一側
+        if ([0, 1, 2].some(function (m) { return m !== k && bmOver(S, R, m) < 0.5; })) return; var e = Math.abs(v - R[i]); if (!b || e < b.e) b = { e: e, v: v, a: a };
+      });
+      if (b && R[i ^ 1] * -g + b.v * g > 0.5) { put(i, b.v, b.a, k < 2 ? "側貼齊 " : "面貼齊 "); if (k < 2) side.push({ a: b.a, k: k }); }
+    });
+    side.forEach(function (q) { [0, 1, 2, 3, 4, 5].forEach(function (i) {
+      var g = i % 2 ? 1 : -1, v = q.a.set.range[i]; if (i >> 1 === q.k || done[i] || Math.abs(v - R[i]) > BM_GAP || g * (v - B[i]) < 0) return; put(i, v, q.a, (i < 4 ? "側" : "面") + "對齊 ");
+    }); });
+    return { R: R, s: T.join("、") };
+  }
   function bmAlign(f) {                                               // 「貼齊」：把這個範圍的外側面移到隔壁
     var a = f.a, R = a.set.range, k = f.i >> 1, L = bmLinks(a, R, f.i).concat([{ a: a, i: f.i, v: R[f.i] }]), v = bmLimit(L, f.v); if (Math.abs(v - f.v) > 1e-6) { bmSay("移不過去：" + a.name + " 靠邊那一格會小於 0.5 m，請先調整分界"); return; }
     L.forEach(function (l) { l.a.set.range[l.i] = v; }); bmTouch(); bmBack(); bmSay("已貼齊：" + bmMoved(L));
@@ -9545,15 +9570,15 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
 
   // ---------- 清單：範圍 › Volume，選取、改名、刪除 ----------
   // 還沒加入總表的範圍（草稿）也列在最上面，識別碼是 "~"，它的 Volume 是 "~格子序號"
-  var bmOpenA = {};
+  var bmOpenA = {}, BM_AIM = "<svg class='aim' viewBox='0 0 16 16' aria-hidden='true'><circle cx='8' cy='8' r='4.5'/><path d='M8 0.500V5 M8 11v4.500 M0.500 8H5 M11 8h4.500'/></svg>";   // 對準：用畫的，字型不同時大小才一樣
   function bmDraft() { return !!scene && pl.scene === scene && !!pl.set && !pl.area && !!pl.grid; }
   function bmTree() {
     var box = document.getElementById("bmTree"), f = document.activeElement, in0 = box.contains(f), key = in0 ? [f.closest(".bt").dataset.id, f.dataset.act] : null; if (in0 && f.type === "text") { bmRuleFill(); return; }
     var h = "", cur = pl.area ? pl.area.id : "~", cb = pl.cell ? pl.cell.box ? pl.cell.box.id : "~" + pl.cell.id : "";
-    function vol(id, no, on, t) { return "<div class='bt v" + (id === cb && !bm.gsel ? " cur" : "") + (on ? "" : " off") + "' role='listitem' data-id='" + id + "'><button class='bn' data-act='go' title='" + esc(t) + "'>" + esc(no || "（沒有圖號）") + "</button>" + (on ? "<button data-act='look' title='3D 畫面對準這張' aria-label='對準'>◎</button><button data-act='del' title='刪除這個 Volume（其他張不變）' aria-label='刪除'>✕</button>" : "<button data-act='back' title='重新出這張圖'>加回</button>") + "</div>"; }
+    function vol(id, no, on, t) { return "<div class='bt v" + (id === cb && !bm.gsel ? " cur" : "") + (on ? "" : " off") + "' role='listitem' data-id='" + id + "'><button class='bn' data-act='go' title='" + esc(t) + "'>" + esc(no || "（沒有圖號）") + "</button>" + (on ? "<button data-act='look' title='3D 畫面對準這張' aria-label='對準'>" + BM_AIM + "</button><button data-act='del' title='刪除這個 Volume（其他張不變）' aria-label='刪除'>✕</button>" : "<button data-act='back' title='重新出這張圖'>加回</button>") + "</div>"; }
     function area(id, name, n, tag, V) {                                // 範圍一列；總表裡的可以拖曳
       var op = bmOpenA[id] != null ? bmOpenA[id] : id === cur && V.length <= 30, on = id === cur;
-      h += "<div class='bt a" + (on && !bm.gsel ? " cur" : "") + "' role='listitem'" + (id === "~" ? "" : " draggable='true'") + " data-id='" + id + "'><button class='tw' data-act='open' aria-expanded='" + op + "' aria-label='展開或收起'>" + (op ? "▾" : "▸") + "</button>" + (on && !bm.gsel && id !== "~" ? "<input type='text' class='plt' data-act='name' value='" + esc(name) + "' aria-label='範圍名稱' title='改名'>" : "<button class='bn' data-act='go' title='換到這個範圍'>" + esc(name) + "</button>") + "<small>" + (tag || n + " 張") + "</small><button data-act='look' title='3D 畫面對準這個範圍' aria-label='對準'>◎</button><button data-act='del' title='" + (tag ? "放棄這個還沒加入總表的範圍" : "刪除這個範圍和裡面的 Volume") + "' aria-label='刪除'>✕</button></div>" + (op ? V.map(function (v) { return vol(v[0], v[1], v[2], v[3]); }).join("") : "");
+      h += "<div class='bt a" + (on && !bm.gsel ? " cur" : "") + "' role='listitem'" + (id === "~" ? "" : " draggable='true'") + " data-id='" + id + "'><button class='tw' data-act='open' aria-expanded='" + op + "' aria-label='展開或收起'></button>" + (on && !bm.gsel && id !== "~" ? "<input type='text' class='plt' data-act='name' value='" + esc(name) + "' aria-label='範圍名稱' title='改名'>" : "<button class='bn' data-act='go' title='換到這個範圍'>" + esc(name) + "</button>") + "<small>" + (tag || n + " 張") + "</small><button data-act='look' title='3D 畫面對準這個範圍' aria-label='對準'>" + BM_AIM + "</button><button data-act='del' title='" + (tag ? "放棄這個還沒加入總表的範圍" : "刪除這個範圍和裡面的 Volume") + "' aria-label='刪除'>✕</button></div>" + (op ? V.map(function (v) { return vol(v[0], v[1], v[2], v[3]); }).join("") : "");
     }
     function tip(R, own) { return (own ? own + "　" : "") + "EL " + tkMm(R[4]) + " ～ " + tkMm(R[5]); }
     if (bmDraft()) area("~", pl.set.free ? "自訂範圍" : "目前的範圍", pl.grid.on.length, "還沒加入", pl.grid.cells.map(function (c) { return ["~" + c.id, c.no || "不出圖", c.on, tip(c.R, c.own)]; }));
@@ -9561,7 +9586,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     function put(a) { var L = V[a.id] || []; area(a.id, a.name, L.filter(function (v) { return v[2]; }).length, "", L); }
     function head(id, name, A) {                                        // 區域一列；id "0" 是未分組
       var op = bmOpenA[id] !== false, n = 0, on = id === bm.gsel; A.forEach(function (a) { n += a.boxes.filter(function (b) { return b.on; }).length; });
-      h += "<div class='bt g" + (on ? " cur" : "") + "' role='listitem' data-id='" + id + "'><button class='tw' data-act='open' aria-expanded='" + op + "' aria-label='展開或收起'>" + (op ? "▾" : "▸") + "</button>" + (on ? "<input type='text' class='plt' data-act='name' value='" + esc(name) + "' aria-label='區域名稱' title='改名'>" : id === "0" ? "<span class='bn'>" + name + "</span>" : "<button class='bn' data-act='go' title='設定這個區域的圖號與圖名規則'>" + esc(name) + "</button>") + "<small>" + n + " 張</small>" + (id === "0" ? "" : "<button data-act='look' title='3D 畫面對準這個區域' aria-label='對準'>◎</button><button data-act='del' title='解散這個區域，範圍和圖號都留著' aria-label='解散'>✕</button>") + "</div>"; if (op) A.forEach(put);
+      h += "<div class='bt g" + (on ? " cur" : "") + "' role='listitem' data-id='" + id + "'><button class='tw' data-act='open' aria-expanded='" + op + "' aria-label='展開或收起'></button>" + (on ? "<input type='text' class='plt' data-act='name' value='" + esc(name) + "' aria-label='區域名稱' title='改名'>" : id === "0" ? "<span class='bn'>" + name + "</span>" : "<button class='bn' data-act='go' title='設定這個區域的圖號與圖名規則'>" + esc(name) + "</button>") + "<small>" + n + " 張</small>" + (id === "0" ? "" : "<button data-act='look' title='3D 畫面對準這個區域' aria-label='對準'>" + BM_AIM + "</button><button data-act='del' title='解散這個區域，範圍和圖號都留著' aria-label='解散'>✕</button>") + "</div>"; if (op) A.forEach(put);
     }
     bm.groups.forEach(function (g) { head(g.id, g.name, bm.areas.filter(function (a) { return a.gid === g.id; })); });
     var rest = bm.areas.filter(function (a) { return !bmG(a.gid); }); if (!bm.groups.length) rest.forEach(put); else if (rest.length) head("0", "未分組", rest);
@@ -9777,7 +9802,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     ["bmSave", "bmSaveAs", "bmCsv", "bmAll"].forEach(function (id) { document.getElementById(id).disabled = !bm.areas.length; });
     var f = document.activeElement, key = f && f.closest && f.closest("#bmBody") && f.dataset.f ? [f.closest("tr").dataset.id, f.dataset.f] : null, body = document.getElementById("bmBody");
     body.innerHTML = !rows.length ? "<p class=\"hint\">" + (bm.areas.length ? "沒有符合的 Volume。" : "總表還是空的。載入模型，在「平面圖」頁分好圖，再按「加入總表」；或按上方「開啟」開既有的總表檔。") + "</p>" : "<table><thead><tr><th></th>" + BM_COL.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" + rows.map(function (r) {
-      return "<tr data-id=\"" + r.q.id + "\" class=\"" + (r.q.id === bm.sel ? "sel" : "") + (r.on ? "" : " off") + "\"><td><button data-look title=\"3D 畫面對準這個 Volume\" aria-label=\"對準 " + esc(r.no) + "\">◎</button></td>" + BM_COL.map(function (c) {
+      return "<tr data-id=\"" + r.q.id + "\" class=\"" + (r.q.id === bm.sel ? "sel" : "") + (r.on ? "" : " off") + "\"><td><button data-look title=\"3D 畫面對準這個 Volume\" aria-label=\"對準 " + esc(r.no) + "\">" + BM_AIM + "</button></td>" + BM_COL.map(function (c) {
         var k = c[0]; if (BM_EDIT[k]) return "<td><input type=\"text\" class=\"plt" + (r.q.b[k + "M"] ? " man\" title=\"手動圖號，重新編號時不動；清空就改回自動" : r.q.b.old && k !== "title" && k !== "note" ? "\" title=\"放進區域之前的圖號，還沒套用規則" : "") + "\" data-f=\"" + k + "\" value=\"" + esc(r.q.b[k]) + "\"" + (k === "title" && !r.q.b.title && r.title ? " placeholder=\"" + esc(r.title) + "\" title=\"" + esc(r.title) + "\"" : "") + " aria-label=\"" + c[1] + "\"></td>";
         if (k === "on") return "<td><input type=\"checkbox\" data-f=\"on\"" + (r.on ? " checked" : "") + " aria-label=\"出圖\"></td>";
         if (k === "bad") return "<td class=\"bad\">" + r.P.map(function (p, i) { return "<span>" + esc(p.s) + (p.fix ? " <button data-fix=\"" + i + "\" title=\"把這個範圍的邊界移過去貼齊\">貼齊</button>" : "") + "</span>"; }).join("") + "</td>";
@@ -10081,6 +10106,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   var selBtn = document.getElementById("selBtn"), selPanel = document.getElementById("selPanel");
   var pops = [setupPopup(modelsBtn, modelsPanel, below(modelsBtn, modelsPanel)), setupPopup(selBtn, selPanel, below(selBtn, selPanel))];
   selBtn.addEventListener("click", function () { if (!selPanel.hidden) selPanel.querySelector("[aria-checked=true]").focus(); });
+  var bldBtn = document.getElementById("plBldPB"), bldPanel = document.getElementById("plBldP"); pops.push(setupPopup(bldBtn, bldPanel, below(bldBtn, bldPanel)));
+  bldBtn.addEventListener("click", function () { if (!bldPanel.hidden) (bldPanel.querySelector("[aria-checked=true]") || bldPanel.firstChild).focus(); });
   document.querySelectorAll("#page-plan .plp").forEach(function (p) { var b = document.getElementById(p.id + "B"); pops.push(setupPopup(b, p, below(b, p))); });
   function closePops() { if (pops) pops.forEach(function (f) { f(false); }); }
 
