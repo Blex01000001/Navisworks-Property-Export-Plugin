@@ -6228,7 +6228,7 @@
   function sheetSvg(list, S) {
     S = S || SHEET;
     function f(x) { return Math.round(x * 1000) / 1000; }
-    var css = ".shs text{font-family:'Microsoft JhengHei','Noto Sans CJK TC',Arial,sans-serif;fill:#000}.shs .lab{fill:#555}.shs path{fill:none;stroke:#000;stroke-linecap:round;stroke-linejoin:round}" +
+    var css = ".shs text{font-family:'Microsoft JhengHei','Noto Sans CJK TC',Arial,sans-serif;fill:#000}.shs .lab{fill:#555}.shs .rd{fill:#d00000}.shs path{fill:none;stroke:#000;stroke-linecap:round;stroke-linejoin:round}" +
       ".shs .bord{stroke-width:.7}.shs .vis{stroke-width:.3}.shs .thin{stroke-width:.18}.shs .sym{stroke-width:.25}.shs .hid{stroke-width:.15;stroke-dasharray:2 1;stroke-linecap:butt}.shs .cl{stroke-width:.13;stroke-dasharray:3 .8 .8 .8}.shs .dim{stroke-width:.13}.shs .ph{stroke-width:.18;stroke-dasharray:5 1 1 1 1 1}.shs .adj{stroke-width:.13;stroke-dasharray:4 .8 .8 .8 .8 .8;stroke-linecap:butt}.shs .fill{fill:#000;stroke:none}" +
       ".shs .frm{stroke-width:.3}.shs .pp{stroke-width:.25}.shs .in{stroke-width:.13;stroke-dasharray:1.6 .8;stroke-linecap:butt}.shs .eq{stroke-width:.3}.shs .sp{stroke-width:.18}.shs .st{stroke-width:.18;stroke:#555}.shs .cv{stroke-width:.13;stroke:#777}.shs .ac{stroke-width:.13;stroke:#555}.shs .gl{stroke-width:.13;stroke-dasharray:8 1.2 1.2 1.2;stroke-linecap:butt}.shs .co{stroke-width:.13}.shs .ks{stroke-width:.09}.shs .ka{stroke-width:.13;stroke:#d00000}.shs .kt{stroke-width:.18}.shs .kb{stroke-width:.3;stroke:#d00000}.shs .ld{stroke-width:.15;stroke:#0b7f82}.shs .ml{stroke-width:.7;stroke-dasharray:12 2 2 2 2 2;stroke-linecap:butt}.shs.halo text{paint-order:stroke;stroke:#fff;stroke-width:.9;stroke-linejoin:round}";   // 圖直接放進網頁：選擇器限定在圖內，才不會改到工具列圖示
     var paths = {}, txt = "";
@@ -6243,7 +6243,7 @@
         add(e.c, d);
       } else if (e.k === "T") {
         var w = textW(e.s, e.size), pos = e.rot ? "transform='translate(" + f(e.x) + " " + f(e.y) + ") rotate(-90)'" : "x='" + f(e.x) + "' y='" + f(e.y) + "'";
-        txt += "<text " + pos + " font-size='" + e.size + "'" + (e.lab ? " class='lab'" : "") + (e.mid ? " text-anchor='middle'" : "") + (e.b ? " font-weight='600'" : "") + (e.fit && w > e.fit ? " textLength='" + e.fit + "' lengthAdjust='spacingAndGlyphs'" : "") + ">" + esc(e.s) + "</text>";
+        txt += "<text " + pos + " font-size='" + e.size + "'" + (e.lab ? " class='lab'" : e.c === "kb" ? " class='rd'" : "") + (e.mid ? " text-anchor='middle'" : "") + (e.b ? " font-weight='600'" : "") + (e.fit && w > e.fit ? " textLength='" + e.fit + "' lengthAdjust='spacingAndGlyphs'" : "") + ">" + esc(e.s) + "</text>";
       } else if (e.k === "I") txt += "<image x='" + f(e.x) + "' y='" + f(e.y) + "' width='" + f(e.w) + "' height='" + f(e.h) + "' href='" + esc(e.src) + "'/>";
       else if (e.k === "V") txt += logoSvg(e.v, e.x, e.y, e.w / e.v.w);
       else if (e.k === "D") sheetDimParts(e).forEach(one);
@@ -8507,14 +8507,21 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     function mid(k, w) { var a = B[2 * k], b = B[2 * k + 1], h = w / u / 2, m = (RB[2 * k] + RB[2 * k + 1]) / 2; return b - a <= 2 * h ? (a + b) / 2 : Math.max(a + h, Math.min(b - h, m)); }
     var mx = mid(0, aw), my = mid(1, ah), pen = sheetPen(), occ = new Uint8Array(Math.ceil(S.w) * Math.ceil(S.h)), OW = Math.ceil(S.w);
     function pt(p) { p = Q.p(p); return [(A[0] + A[2]) / 2 + (p[0] - mx) * u, (A[1] + A[3]) / 2 - (p[1] - my) * u]; }
-    function gaps(a, b) {                                             // 線遇到圖號就斷開，字才清楚（DXF 也一樣）→ 剩下的線段
+    function cutLn(L, a, b, t0, t1) { return t1 > t0 ? [].concat.apply([], L.map(function (s) { return [[s[0], Math.min(s[1], t0)], [Math.max(s[0], t1), s[1]]].filter(function (x) { return x[1] - x[0] > 1e-6; }); })) : L; }
+    function gaps(a, b, polys) {                                      // 線遇到圖號的橢圓就斷開，橢圓裡才是白底（DXF 也一樣）；polys＝另外要避開的凸多邊形 → 剩下的線段
       var L = [[0, 1]], d = [b[0] - a[0], b[1] - a[1]];
       used.forEach(function (q) {
-        var t0 = 0, t1 = 1; for (var k = 0; k < 2; k++) { var lo = q[2 * k] - 0.4, hi = q[2 * k + 1] + 0.4; if (Math.abs(d[k]) < 1e-9) { if (a[k] <= lo || a[k] >= hi) return; continue; } var m = (lo - a[k]) / d[k], n = (hi - a[k]) / d[k]; t0 = Math.max(t0, Math.min(m, n)); t1 = Math.min(t1, Math.max(m, n)); }
-        if (t1 > t0) L = [].concat.apply([], L.map(function (s) { return [[s[0], Math.min(s[1], t0)], [Math.max(s[0], t1), s[1]]].filter(function (x) { return x[1] - x[0] > 1e-6; }); }));
+        var x = (a[0] - q.x) / q.a, y = (a[1] - q.y) / q.b, dx = d[0] / q.a, dy = d[1] / q.b, A2 = dx * dx + dy * dy, B2 = x * dx + y * dy, D = B2 * B2 - A2 * (x * x + y * y - 1);
+        if (A2 > 1e-12 && D > 0) L = cutLn(L, a, b, (-B2 - Math.sqrt(D)) / A2, (-B2 + Math.sqrt(D)) / A2);
+      });
+      (polys || []).forEach(function (P) {
+        var t0 = 0, t1 = 1, sg = 0; P.forEach(function (p, i) { var q = P[(i + 1) % P.length]; sg += p[0] * q[1] - p[1] * q[0]; }); sg = sg < 0 ? -1 : 1;
+        P.forEach(function (p, i) { var q = P[(i + 1) % P.length], nx = -(q[1] - p[1]) * sg, ny = (q[0] - p[0]) * sg, v = nx * (a[0] - p[0]) + ny * (a[1] - p[1]), w = nx * d[0] + ny * d[1]; if (Math.abs(w) < 1e-9) { if (v <= 1e-6) t1 = -1; } else if (w > 0) t0 = Math.max(t0, -v / w); else t1 = Math.min(t1, -v / w); });
+        L = cutLn(L, a, b, t0, t1);
       });
       return L.map(function (s) { return [a[0] + d[0] * s[0], a[1] + d[1] * s[0], a[0] + d[0] * s[1], a[1] + d[1] * s[1]]; });
     }
+    function red(c, a, b, polys) { gaps(a, b, polys).forEach(function (g) { pen.line(c, g[0], g[1], g[2], g[3]); }); }
     function seg(c, a, b) {                                           // 切在圖面裡畫一段；dry＝只記下底圖占到的格子，給引線找空位
       var t0 = 0, t1 = 1, d = [b[0] - a[0], b[1] - a[1]];
       for (var k = 0; k < 2; k++) { if (Math.abs(d[k]) < 1e-9) { if (a[k] < A[k] || a[k] > A[k + 2]) return; continue; } var p = (A[k] - a[k]) / d[k], q = (A[k + 2] - a[k]) / d[k]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); }
@@ -8526,47 +8533,61 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     function site() {
       st.det.forEach(function (s) { var a = pt([s[0], s[1]]), b = pt([s[2], s[3]]); if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.5) seg("ks", a, b); });
       st.bay.forEach(function (s) { seg("ks", pt(s[0]), pt(s[1])); }); st.eq.forEach(function (C) { ring("ks", C); }); st.out.forEach(function (C) { ring("kt", C); });
-      st.cols.forEach(function (b) { var P = ixQuad(b).map(pt), c = ixBox(P); if (c[0] < A[0] || c[1] > A[2] || c[2] < A[1] || c[3] > A[3]) return; if (c[1] - c[0] < 0.5 || c[3] - c[2] < 0.5) { var x = (c[0] + c[1]) / 2, y = (c[2] + c[3]) / 2; P = [[x - 0.25, y - 0.25], [x + 0.25, y - 0.25], [x + 0.25, y + 0.25], [x - 0.25, y + 0.25]]; } if (!dry && !used.some(function (q) { return hit(c, q, 0.2); })) pen.fill(P, "ks"); });
+      st.cols.forEach(function (b) { var P = ixQuad(b).map(pt), c = ixBox(P); if (c[0] < A[0] || c[1] > A[2] || c[2] < A[1] || c[3] > A[3]) return; if (c[1] - c[0] < 0.5 || c[3] - c[2] < 0.5) { var x = (c[0] + c[1]) / 2, y = (c[2] + c[3]) / 2; P = [[x - 0.25, y - 0.25], [x + 0.25, y - 0.25], [x + 0.25, y + 0.25], [x - 0.25, y + 0.25]]; } if (!dry && !used.some(function (q) { return Math.pow((Math.max(c[0], Math.min(c[1], q.x)) - q.x) / q.a, 2) + Math.pow((Math.max(c[2], Math.min(c[3], q.y)) - q.y) / q.b, 2) < 1; })) pen.fill(P, "ks"); });
     }
     site(); dry = false;
-    // 圖號：同一張圖用同一種寫法。放得進框裡就寫完整圖號，不行就省略共同的開頭，還放不下的拉引線寫到旁邊
-    var lead = [], sq = Q.a % 90 === 0, nm = planShort(T.map(function (t) { return t.no; })), pre = "", H = 3.6, mode;
-    T.forEach(function (t) { t.P = ixQuad(t.R).map(pt); t.B = ixBox(t.P); if (!sq) { var c = [(t.B[0] + t.B[1]) / 2, (t.B[2] + t.B[3]) / 2], w = (t.R[1] - t.R[0]) * u, h = (t.R[3] - t.R[2]) * u, m = Math.min(w, h) * 0.7; t.B = [c[0] - m / 2, c[0] + m / 2, c[1] - m / 2, c[1] + m / 2]; } });   // 斜的框：用中間的正方形放字
-    T.forEach(function (t) { t.U = t.up.map(function (q) { return ixBox(ixQuad(q.R).map(pt)); }); });
+    // 圖號：白底橢圓、紅字，放在框的中間（交叉線的交點）。完整圖號放得下就寫完整的（一行，或在「-」後面分兩行；窄長的框轉直），
+    // 大部分放不下時整張改寫省略共同開頭的短圖號，還放不下的拉引線，把完整圖號寫到旁邊
+    var lead = [], sq = Q.a % 90 === 0, nm = planShort(T.map(function (t) { return t.no; })), pre = "", H = 7, MIN = 2.6, mode;
+    T.forEach(function (t) { t.P = ixQuad(t.R).map(pt); t.B = ixBox(t.P); if (!sq) { var c = [(t.B[0] + t.B[1]) / 2, (t.B[2] + t.B[3]) / 2], w = (t.R[1] - t.R[0]) * u, h = (t.R[3] - t.R[2]) * u, m = Math.min(w, h) * 0.75; t.B = [c[0] - m / 2, c[0] + m / 2, c[1] - m / 2, c[1] + m / 2]; } });   // 斜的框：用中間的正方形放字
+    T.forEach(function (t) { t.V = t.up.map(function (q) { return ixQuad(q.R).map(pt); }); t.U = t.V.map(ixBox); });
     function hit(a, b, g) { return a[0] < b[1] + g && a[1] > b[0] - g && a[2] < b[3] + g && a[3] > b[2] - g; }
-    function inside(t, s, min, busy) {                                // 在框裡、沒被上層蓋住的地方找位置，字由大到小 → [字框, 字高]
-      for (var z = H; z >= min - 1e-6; z -= 0.2) {
-        var w = textW(s, z) * 1.12, h = z * 1.05, b = t.B, best = null, bd = Infinity; if (w > b[1] - b[0] - 1.2 || h > b[3] - b[2] - 1) continue;
-        for (var x = b[0] + 0.6 + w / 2; x <= b[1] - 0.6 - w / 2 + 1e-6; x += 0.5) for (var y = b[2] + 0.5 + h / 2; y <= b[3] - 0.5 - h / 2 + 1e-6; y += 0.5) {
-          var c = [x - w / 2, x + w / 2, y - h / 2, y + h / 2], d = Math.hypot(x - (b[0] + b[1]) / 2, y - (b[2] + b[3]) / 2); if (d < bd && !t.U.some(function (q) { return hit(c, q, 0.3); }) && !busy.some(function (q) { return hit(c, q, 0.4); })) { bd = d; best = c; }
-        }
-        if (best) return [best, z];
-      }
-      return null;
+    function forms(s) {                                               // 圖號的寫法：[每行的字, 轉直]，簡單的在前
+      var k = -1, i; for (i = 1; i < s.length; i++) if (s[i - 1] === "-" && (k < 0 || Math.abs(2 * i - s.length) < Math.abs(2 * k - s.length))) k = i;
+      var L = [[s]]; if (k > 0) L.push([s.slice(0, k), s.slice(k)]); return L.map(function (l) { return { l: l, v: false }; }).concat(L.map(function (l) { return { l: l, v: true }; }));
     }
-    mode = T.every(function (t) { return inside(t, t.no, 2.2, []); }) ? "full" : "short"; T.forEach(function (t, i) { t.s = mode === "full" ? t.no : nm[i]; if (nm[i] !== t.no) pre = t.no.slice(0, t.no.length - nm[i].length); });
-    T.forEach(function (t) { var m = inside(t, t.s, 2.2, used); if (m) { t.m = m; used.push(m[0]); } });
-    var z0 = T.reduce(function (z, t) { return t.m ? Math.min(z, t.m[1]) : z; }, H);                 // 框裡的字高一致，取最小的那個
+    function oval(f, z) {                                             // 字高 z 時橢圓的半徑 [左右, 上下]
+      var two = f.l.length > 1, w = Math.max.apply(null, f.l.map(function (x) { return textW(x, z); })) * 1.08 / 2, h = two ? z * 1.12 : z * 0.45, e = two ? [w / 0.77, h / 0.62] : [w / 0.86, h / 0.46]; e[0] = Math.max(e[0], e[1] * 1.15); return f.v ? [e[1], e[0]] : e;
+    }
+    function spot(t, e, busy) {                                       // 橢圓放得進框裡、沒被上層蓋住的位置，越靠中間越好
+      var b = t.B, m = 0.5, x0 = b[0] + m + e[0], x1 = b[1] - m - e[0], y0 = b[2] + m + e[1], y1 = b[3] - m - e[1], cx = (b[0] + b[1]) / 2, cy = (b[2] + b[3]) / 2, best = null, bd = Infinity; if (x0 > x1 || y0 > y1) return null;
+      function ok(x, y) { var c = [x - e[0], x + e[0], y - e[1], y + e[1]]; return !t.U.some(function (q) { return hit(c, q, 0.3); }) && !busy.some(function (q) { return hit(c, q.c, 0.4); }); }
+      if (ok(cx, cy)) return [cx, cy];
+      for (var i = 0; i <= 24; i++) for (var j = 0; j <= 24; j++) { var x = x0 + (x1 - x0) * i / 24, y = y0 + (y1 - y0) * j / 24, d = Math.hypot(x - cx, y - cy); if (d < bd && ok(x, y)) { bd = d; best = [x, y]; } }
+      return best;
+    }
+    function fitZ(t, f, busy) { for (var z = H; z >= MIN - 1e-6; z -= 0.2) if (spot(t, oval(f, z), busy)) return z; return 0; }
+    function most(t, s) { t.F = forms(s).map(function (f) { return { f: f, z: fitZ(t, f, []) }; }); var h = Math.max(t.F[0].z, (t.F.length > 2 ? t.F[1].z : 0)), v = Math.max.apply(null, t.F.map(function (q) { return q.f.v ? q.z : 0; })); t.v = v * 0.75 > h; t.z = t.v ? v : h; return t.z; }   // 轉直比較難讀：大很多才轉
+    mode = T.filter(function (t) { return most(t, t.no); }).length >= T.length * 0.8 ? "full" : "short";
+    if (mode === "short") T.forEach(function (t, i) { most(t, nm[i]); if (nm[i] !== t.no) pre = t.no.slice(0, t.no.length - nm[i].length); });
+    var z0 = T.reduce(function (z, t) { return t.z ? Math.min(z, t.z) : z; }, H) * 1.4;              // 字高盡量一致：最大的不超過最小的 1.4 倍
+    function put(f, z, x, y) { var e = oval(f, z); used.push({ x: x, y: y, a: e[0], b: e[1], c: [x - e[0], x + e[0], y - e[1], y + e[1]], f: f, z: z }); }
+    T.forEach(function (t) {
+      if (!t.z) return; var z = Math.min(t.z, z0), L = t.F.filter(function (q) { return q.f.v === t.v && q.z >= z - 1e-6; }), p = spot(t, oval(L[0].f, z), used); if (p) { put(L[0].f, z, p[0], p[1]); t.m = true; }
+    });
     var top = pen; pen = sheetPen();
-    T.forEach(function (t) { pen.poly("kb", t.P, true); });
-    T.forEach(function (t) { if (t.m) { pen.text((t.m[0][0] + t.m[0][1]) / 2, (t.m[0][2] + t.m[0][3]) / 2 + z0 * 0.36, t.s, z0, { mid: 1, b: 1 }); return; }
-      var z = 2.4, w = textW(t.no, z) * 1.12, h = 3.2, bc = Infinity, best = null, F = [], b = t.B, i, j; for (i = 1; i < 6; i++) for (j = 1; j < 6; j++) { var p = [b[0] + (b[1] - b[0]) * i / 6, b[2] + (b[3] - b[2]) * j / 6]; if (!t.U.some(function (q) { return p[0] > q[0] && p[0] < q[1] && p[1] > q[2] && p[1] < q[3]; })) F.push(p); }
+    T.forEach(function (t) { if (t.m) return;
+      var f = forms(t.no)[0], z = MIN, e = oval(f, z), bc = Infinity, best = null, F = [], b = t.B, i, j; for (i = 1; i < 6; i++) for (j = 1; j < 6; j++) { var p = [b[0] + (b[1] - b[0]) * i / 6, b[2] + (b[3] - b[2]) * j / 6]; if (!t.U.some(function (q) { return p[0] > q[0] && p[0] < q[1] && p[1] > q[2] && p[1] < q[3]; })) F.push(p); }
       var c0 = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2], from = F.sort(function (p, q) { return Math.hypot(p[0] - c0[0], p[1] - c0[1]) - Math.hypot(q[0] - c0[0], q[1] - c0[1]); })[0] || c0;
-      for (var rr = 6; rr < 110; rr += 3) for (var a = 0; a < 24; a++) {
-        var x = from[0] + Math.cos(a * Math.PI / 12) * rr, y = from[1] + Math.sin(a * Math.PI / 12) * rr, sg = x < from[0] ? -1 : 1, c = sg < 0 ? [x - w, x, y - h, y + 0.6] : [x, x + w, y - h, y + 0.6], co = rr * 0.6; if (co >= bc) continue;
+      for (var rr = 8; rr < 130; rr += 3) for (var a = 0; a < 24; a++) {
+        var x = from[0] + Math.cos(a * Math.PI / 12) * (rr + e[0] - e[1]), y = from[1] + Math.sin(a * Math.PI / 12) * rr, c = [x - e[0], x + e[0], y - e[1], y + e[1]], co = rr * 0.6; if (co >= bc) continue;
         if (c[0] < A[0] - 6 || c[1] > A[2] + 6 || c[2] < A[1] - 6 || c[3] > A[3] + 4) continue;
-        T.forEach(function (q) { if (hit(c, ixBox(q.P), 0.6)) co += 60; }); used.forEach(function (q) { if (hit(c, q, 0.8)) co += 400; if (ixCross(from, [x, y], q)) co += 60; }); lead.forEach(function (l) { if (ixX(from, [x, y], l[0], l[1])) co += 60; if (ixCross(l[0], l[1], c)) co += 200; });
+        T.forEach(function (q) { if (hit(c, ixBox(q.P), 0.6)) co += 60; }); used.forEach(function (q) { if (hit(c, q.c, 0.8)) co += 400; if (ixCross(from, [x, y], q.c)) co += 90; }); lead.forEach(function (l) { if (ixX(from, [x, y], l[0], l[1])) co += 60; if (ixCross(l[0], l[1], c)) co += 200; });
         for (var gy = Math.floor(c[2]); gy <= c[3]; gy++) for (var gx = Math.floor(c[0]); gx <= c[1]; gx++) if (occ[gy * OW + gx]) co += 1.2;
-        if (co < bc) { bc = co; best = { p: [x, y], c: c }; }
+        if (co < bc) { bc = co; best = [x, y]; }
       }
-      if (!best) return; used.push(best.c); lead.push([from, best.p]);
-      pen.text((best.c[0] + best.c[1]) / 2, best.p[1] - 0.8, t.no, z, { mid: 1, b: 1 }); pen.poly("ka", [from, best.p, [best.p[0] === best.c[0] ? best.c[1] : best.c[0], best.p[1]]]);
-      pen.fill([[from[0] - 0.45, from[1] - 0.45], [from[0] + 0.45, from[1] - 0.45], [from[0] + 0.45, from[1] + 0.45], [from[0] - 0.45, from[1] + 0.45]]);
+      if (best) { put(f, z, best[0], best[1]); lead.push([from, best]); }
+    });
+    T.forEach(function (t) { t.P.forEach(function (p, i) { red("kb", p, t.P[(i + 1) % 4]); }); [0, 1].forEach(function (i) { red("ka", t.P[i], t.P[i + 2], t.V); }); });   // 紅框與交叉線；交叉線不畫到蓋在上面的框裡
+    lead.forEach(function (l) { red("ka", l[0], l[1]); pen.circle("ka", l[0][0], l[0][1], 0.5); });
+    used.forEach(function (q) {
+      pen.ell("ka", q.x, q.y, [1, 0], q.a, q.b, 0, 2 * Math.PI);
+      q.f.l.forEach(function (s, i) { var o = q.z * 0.36 + (q.f.l.length > 1 ? (i - 0.5) * q.z * 1.18 : 0); if (q.f.v) pen.text(q.x + o, q.y, s, q.z, { mid: 1, rot: 1, c: "kb" }); else pen.text(q.x, q.y + o, s, q.z, { mid: 1, c: "kb" }); });
     });
     var labs = pen.list; pen = top; site(); labs.forEach(function (e) { pen.list.push(e); });   // 圖號的位置都定了再畫底圖
     var cx = (A[0] + A[2]) / 2, cw = textW(opt.cap, 5) * 0.6 + 4; pen.text(cx, y1 - 10, opt.cap, 5, { mid: 1 }); pen.line("thin", cx - cw, y1 - 8.4, cx + cw, y1 - 8.4);
     planBar(pen, dx - 9, y1 - 12, u, sc); planCompassAt(pen, x1 - 31, y0 + 28, 1.7, opt.dir); planFrame(pen, x0, y0, x1, y1, S.z); var tt = planTitle(pen, opt.tb, x1, y1, TB, S.z, sc);
-    var note = ["紅框＝一張平面圖的範圍，框裡是圖號；上下有好幾層時寫最上層的圖號。"]; if (mode === "short" && pre && T.some(function (t) { return t.m; })) note.push("框裡的圖號省略開頭的「" + pre + "」。"); note.push("底圖＝土木結構、柱、梁與設備的外形，由上往下看。");
+    var note = ["紅框＝一張平面圖的範圍，橢圓裡是圖號；上下有好幾層時寫最上層的圖號。"]; if (mode === "short" && pre && T.some(function (t) { return t.m; })) note.push("橢圓裡的圖號省略開頭的「" + pre + "」。"); note.push("底圖＝土木結構、柱、梁與設備的外形，由上往下看。");
     var ny = tt - 2.5 - note.length * 4; pen.text(dx + 1.5, ny - 1, "註記", 3.2, { b: 1 }); note.forEach(function (s, i) { pen.text(dx + 1.5, ny + 4 + i * 4, s, 2.2, { lab: 1, fit: TB - 3 }); });
     var list = sheetZoom(pen.list, f), Z = { name: "A1", w: S1.w, h: S1.h, f: f, plan: true };
     return { svg: sheetSvg(list, Z), list: list, S: Z, name: opt.name, scale: sc, auto: auto, can: can, clash: 0, vols: T.length, lead: lead.length };
