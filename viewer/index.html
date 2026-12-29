@@ -467,8 +467,9 @@
         <button class="rb" id="plBldPB" title="列出模型裡的建築，選一棟就依柱位自動分圖；也可以自己輸入範圍" aria-haspopup="menu" aria-expanded="false" aria-controls="plBldP"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16 M4 10.3h16 M4 15.6h16"/><path class="a" d="M9.3 5v16 M14.7 5v16"/></svg><span class="bl">依結構<br>建立範圍 ▾</span></button>
         <button class="rb" id="plSel" title="先選取物件，再用它們四周加 1 m 當範圍；開著「吸附」時自動貼齊旁邊的範圍"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13v13H4z" stroke-dasharray="3 2"/><path class="a" d="M11 10l10 4-4.3 1.6L15 20z"/></svg><span class="bl">依選取<br>建立範圍</span></button>
         <button class="rb" id="plSideB" data-side="range" title="目前範圍的屬性：分圖、四周與高程、每一條分界、加入總表（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M8 12h8 M12 8v8"/></svg><span class="bl">屬性</span></button>
+        <button class="rb" id="plMapPB" data-side="map" title="目前範圍每一層的 Volume，點格子換到那張；可以和「屬性」並排，先開的在最右邊（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M12 4v16 M4 12h16"/><path class="a" d="M14 14h4v4h-4z"/></svg><span class="bl">Volume Index</span></button>
       </div>
-      <div class="gt">建立範圍<span class="help" tabindex="0">?<span class="tip">範圍是要出圖的長方形，超出的部分切掉。開啟時自動選柱子最多的那一棟。<br>・<b>依結構建立範圍</b>：選一棟建築，依柱位自動分圖；已經在總表的會直接打開，不會重做。最下面的「自行輸入範圍」可以自己填座標與高程。<br>・<b>依選取建立範圍</b>：先選取物件，用它們四周加 1 m 當範圍，開著「吸附」時自動貼齊旁邊的範圍，再到「屬性」填要切幾張。<br>・<b>屬性</b>：在右邊欄位調整目前的範圍。要換到總表裡的其他範圍，點右邊欄位的「區域與範圍」清單。</span></span></div>
+      <div class="gt">建立範圍<span class="help" tabindex="0">?<span class="tip">範圍是要出圖的長方形，超出的部分切掉。開啟時自動選柱子最多的那一棟。<br>・<b>依結構建立範圍</b>：選一棟建築，依柱位自動分圖；已經在總表的會直接打開，不會重做。最下面的「自行輸入範圍」可以自己填座標與高程。<br>・<b>依選取建立範圍</b>：先選取物件，用它們四周加 1 m 當範圍，開著「吸附」時自動貼齊旁邊的範圍，再到「屬性」填要切幾張。<br>・<b>屬性</b>：在右邊欄位調整目前的範圍。要換到總表裡的其他範圍，點右邊欄位的「區域與範圍」清單。<br>・<b>Volume Index</b>：目前範圍的分圖，一格是一張 A1，點格子就換到那張，3D 畫面的 Volume 也會跟著換；可以和「屬性」並排。沒有管線、設備、支撐的格子（虛線）預設不出圖，旁邊的圖會標 DRAWING LIMIT；要出就點它再勾「出這張圖」。</span></span></div>
     </div>
     <div class="grp" id="plBm">
       <div class="gb">
@@ -486,18 +487,18 @@
     </div>
     <div class="grp" data-plan>
       <div class="gb">
-        <button class="rb" id="plMapPB" data-side="map" title="目前範圍每一層的 Volume，點格子換到那張；可以和「屬性」並排，先開的在最右邊（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M12 4v16 M4 12h16"/><path class="a" d="M14 14h4v4h-4z"/></svg><span class="bl">Volume Index</span></button>
-        <div class="st"><div class="row"><button id="plPdf" title="把所有圖一次列印或存成一個 PDF">全部 PDF</button></div><div class="row"><button id="plDxf" title="把所有圖的 DXF 打包成一個 ZIP">全部 DXF</button></div></div>
-      </div>
-      <div class="gt">圖面<span class="help" tabindex="0">?<span class="tip">整個範圍的分圖，一格是一張 A1；在右邊欄位點格子就換到那張，3D 畫面的 Volume 也會跟著換。<br>・相鄰圖號、上下層圖號、索引圖都自動帶入。<br>・沒有管線、設備、支撐的格子（虛線）預設不出圖，旁邊的圖會標 DRAWING LIMIT；要出就點它再勾「出這張圖」。<br>・「全部 PDF」會開啟列印，一張一頁，印表機選「另存為 PDF」；「全部 DXF」打包成一個 ZIP。</span></span><span id="plMsg" role="status"></span></div>
-    </div>
-    <div class="grp" data-plan>
-      <div class="gb">
         <div class="st"><div class="row"><label for="plScale">比例</label><select id="plScale"></select></div></div>
         <button class="rb" id="plTbB" data-side="tb" title="圖紙右下角的業主、公司、簽核、版次（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path class="a" d="M11 13h9 M11 13v7 M11 16.500h9 M15 16.500V20"/></svg><span class="bl">資訊欄</span></button>
         <button class="rb" id="plTagPB" data-side="tag" title="圖上要標、要畫哪些（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v3H4z M4 10.500h3v3H4z M4 16h3v3H4z"/><path class="a" d="M10 6.500h10 M10 12h10 M10 17.500h10"/></svg><span class="bl">顯示項目</span></button>
       </div>
       <div class="gt">圖紙</div>
+    </div>
+    <div class="grp" data-plan>
+      <div class="gb">
+        <button class="rb" id="plPdf" title="把所有圖一次列印或存成一個 PDF"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z M14 3v5h5"/><path class="a" d="M12.5 11v6 M10 14.5l2.5 2.5 2.5-2.5"/></svg><span class="bl">全部 PDF</span></button>
+        <button class="rb" id="plDxf" title="把所有圖的 DXF 打包成一個 ZIP"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z M14 3v5h5"/><path class="a" d="M9.5 17.5v-5h5 M9.5 17.5l5.5-5"/></svg><span class="bl">全部 DXF</span></button>
+      </div>
+      <div class="gt">匯出<span class="help" tabindex="0">?<span class="tip">一次輸出目前範圍所有要出的圖，相鄰圖號、上下層圖號、索引圖都自動帶入。<br>・「全部 PDF」會開啟列印，一張一頁，印表機選「另存為 PDF」。<br>・「全部 DXF」打包成一個 ZIP。<br>・計算中按鈕變成「停止」，再按一次就停。</span></span><span id="plMsg" role="status"></span></div>
     </div>
     <div id="plColP" class="pop shPane plp" role="dialog" aria-label="柱子與柱號" hidden><h2>柱子與柱號</h2><div class="row"><span id="plColMsg" role="status"></span></div><details class="fold" id="plColFold"><summary></summary><div id="plColList" role="group" aria-label="柱位"></div></details><div class="tkc"><span>西→東</span><input type="text" id="plAx0" class="plt" placeholder="自動：1,2,3…" aria-label="由西到東的柱號"></div>
       <div class="tkc"><span>南→北</span><input type="text" id="plAx1" class="plt" placeholder="自動：A,B,C…" aria-label="由南到北的柱號"></div></div>
@@ -9177,11 +9178,11 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   });
   // ---------- 全部輸出：一張一張算，中間讓畫面更新；再按一次按鈕就停止 ----------
   function planBatch(btn, done) {
-    var msg = document.getElementById("plMsg"), lab = btn.textContent, other = document.getElementById(btn.id === "plPdf" ? "plDxf" : "plPdf");
+    var msg = document.getElementById("plMsg"), lb = btn.querySelector(".bl"), lab = lb.textContent, other = document.getElementById(btn.id === "plPdf" ? "plDxf" : "plPdf");
     if (pl.busy) { pl.busy = 0; return; }
     if (!scene || !pl.grid) return;
-    var run = pl.busy = {}, sc = scene, L = pl.grid.on.slice(), O = L.map(planOpt), out = [], bad = [], i = 0; btn.textContent = "停止"; other.disabled = true;
-    function end(text) { pl.busy = null; btn.textContent = lab; if (scene) { fillMap(); if (text) msg.textContent = text; } }
+    var run = pl.busy = {}, sc = scene, L = pl.grid.on.slice(), O = L.map(planOpt), out = [], bad = [], i = 0; lb.textContent = "停止"; other.disabled = true;
+    function end(text) { pl.busy = null; lb.textContent = lab; if (scene) { fillMap(); if (text) msg.textContent = text; } }
     (function step() {
       if (pl.busy !== run || scene !== sc) { end("已停止"); return; }
       if (i >= L.length) {
