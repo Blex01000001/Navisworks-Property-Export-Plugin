@@ -167,6 +167,10 @@
   .pop { position: fixed; z-index: 20; max-width: calc(100% - 20px); padding: 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
   .pop[hidden] { display: none; }
   #modelsPanel { width: 340px; }
+  #selPanel { padding: 4px; } #selIc { display: flex; }
+  #selPanel button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 18px 6px 8px; border: 1px solid transparent; background: none; text-align: left; }
+  #selPanel button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  #selPanel button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }
   #rstPop { font-size: 13px; }
   #rstPop .btns { justify-content: flex-end; margin: 8px 0 0; }
   /* 選集樹、來源檔、集合清單 */
@@ -300,7 +304,7 @@
       <button role="tab" id="tab-info" aria-controls="page-info" aria-selected="false" tabindex="-1">Info</button>
       <button role="tab" id="tab-plan" aria-controls="page-plan" aria-selected="false" tabindex="-1">平面圖</button>
     </div>
-    <span class="opHelp">操作說明<span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>Ctrl＋點選：多選，再點一次取消（選集樹也可以，另可用 Shift＋點選連續選取）<br>雙擊：聚焦並設為軸心；軸心在「常用」頁、近／遠截面在「顯示」頁設定</span></span></span>
+    <span class="opHelp">操作說明<span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>選取一個區域：「常用」頁「選取 ▾」換成「選取方塊」後拖曳，按住 Ctrl＝加入選取<br>Ctrl＋點選：多選，再點一次取消（選集樹也可以，另可用 Shift＋點選連續選取）<br>雙擊：聚焦並設為軸心；軸心在「常用」頁、近／遠截面在「顯示」頁設定</span></span></span>
     <button id="ribToggle" title="收合工具列" aria-label="收合工具列" aria-expanded="true">▴</button>
   </div>
   <div class="page" id="page-file" role="tabpanel" aria-labelledby="tab-file">
@@ -358,7 +362,7 @@
     </div>
     <div class="grp">
       <div class="gb">
-        <label class="rb tbtn" title="框選：在畫面上拖曳出矩形，選取中心落在框內的物件（右側可批次調整、統計）；按住 Ctrl 拖曳＝加進目前的選取"><input type="checkbox" id="boxMode"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v12H4z" stroke-dasharray="3 2"/><path class="a" d="M12 11l9 4-4 1.5L15.5 21z"/></svg><span class="bl">框選</span></label>
+        <button class="rb" id="selBtn" title="選取方式：點選，或拖曳方塊選取一個區域" aria-haspopup="menu" aria-expanded="false" aria-controls="selPanel"><span id="selIc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v15l4-3.500 2.500 6 2.500-1-2.500-6H19z"/></svg></span><span class="bl"><span id="selLb">選取</span> ▾</span></button>
         <label class="rb tbtn" title="量距：在物件表面點兩下量距離（Esc 清除）"><input type="checkbox" id="measMode"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15L15 3l6 6L9 21z"/><path class="a" d="M7 11l2 2 M10 8l3 3 M13 5l2 2"/></svg><span class="bl">量距</span></label>
       </div>
       <div class="gt">選取與量測</div>
@@ -527,6 +531,10 @@
     <div id="bmBody"></div>
   </div>
 </main>
+<div id="selPanel" class="pop" role="menu" aria-label="選取方式" hidden>
+  <button role="menuitemradio" data-sel="pick" aria-checked="true" title="點一個物件選取；按住 Ctrl 點選＝加入或移除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v15l4-3.500 2.500 6 2.500-1-2.500-6H19z"/></svg><span>選取</span></button>
+  <button role="menuitemradio" data-sel="box" aria-checked="false" title="在畫面上拖曳出方塊，選取中心落在方塊內的物件；按住 Ctrl 拖曳＝加入選取"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v12H4z" stroke-dasharray="3 2"/><path class="a" d="M12 11l9 4-4 1.5L15.5 21z"/></svg><span>選取方塊</span></button>
+</div>
 <div id="modelsPanel" class="pop" role="dialog" aria-label="來源檔" hidden><div class="tree" id="models"><div class="tf">尚未載入。</div></div></div>
 <div id="rstPop" class="pop" role="alertdialog" aria-labelledby="rstMsg" hidden><div id="rstMsg">要清除這個物件的所有調整嗎？</div><div class="btns"><button id="rstNo">取消</button><button id="rstYes">重設</button></div></div>
 <div id="tip" role="tooltip"></div>
@@ -2044,7 +2052,7 @@
     h += "<table><tr><td>物件數</td><td>" + st.total + (st.visible !== st.total ? "（顯示中 " + st.visible + "）" : "") + (g.unmatched ? "；另有 " + g.unmatched + " 個成員不在這次匯出內" : "") + "</td></tr></table>";
     h += "<div class='btns'><button id='gIso' title='隱藏其他所有物件'>只顯示這組</button><button id='gHide'>隱藏這組</button><button id='gFit' title='把這組物件縮放到畫面中'>聚焦</button>" +
       (isolate || Object.keys(manHid).length ? "<button id='gAll'>全部顯示</button>" : "") +
-      (!document.getElementById("setsBox").hidden && (g.src === "搜尋結果" || g.src === "框選") && g.idx.length ? "<button id='gSave' title='加到左側集合清單（只存在這個分頁）'>存成集合</button>" : "") + "</div>";
+      (!document.getElementById("setsBox").hidden && (g.src === "搜尋結果" || g.src === "選取方塊") && g.idx.length ? "<button id='gSave' title='加到左側集合清單（只存在這個分頁）'>存成集合</button>" : "") + "</div>";
     // 批次調整：管徑（可只改某個原管徑）、保溫厚度、整體移動；只套用到可調整的物件（直管、彎頭、法蘭、三通、閥門、有保溫的管件）
     var npsSet = {};
     g.idx.forEach(function (i) { var o = scene.items[i], n = parseNpd(o.sp.NPD); if (n && n.mainIn > 0 && (isValveKind(o.kind) || pipeEditable(o))) npsSet[n.mainIn] = 1; });
@@ -4375,12 +4383,12 @@
   // ============================================================
   // 5. 互動：旋轉 / 平移 / 縮放 / 點選 / 聚焦
   // ============================================================
-  var drag = null;
+  var drag = null, selBox = false;                 // selBox：選取方塊模式
   cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   cv.addEventListener("pointerdown", function (e) {
     cv.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1, moved: false };
-    drag.box = !drag.pan && e.button === 0 && document.getElementById("boxMode").checked && !!scene;   // 框選模式：左鍵拖曳畫矩形
+    drag.box = !drag.pan && e.button === 0 && selBox && !!scene;   // 選取方塊：左鍵拖曳畫矩形
     if (!drag.pan && !drag.box && document.getElementById("pivotMark").checked) document.getElementById("pivotX").style.display = "block";   // 旋轉中顯示軸心（畫面中心）
   });
   cv.addEventListener("pointermove", function (e) {
@@ -4483,7 +4491,7 @@
       if (p && p[0] >= lx && p[0] <= hx && p[1] >= ly && p[1] <= hy) out.push(o.sid);
     });
     if (add) { toggleSelection(out, true); return; }
-    selectGroup({ key: "box", label: out.length + " 個物件", src: "框選", idx: out });
+    selectGroup({ key: "box", label: out.length + " 個物件", src: "選取方塊", idx: out });
   }
   // 量距：點物件表面兩點。點到的物件用 id 緩衝找，再用射線和該物件的三角形求交點（真實網格用已套用調整的頂點）
   var measure = { pts: [], vao: null, buf: null };
@@ -4562,11 +4570,27 @@
     if (e.key === "Escape" && measure.pts.length && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) { measure.pts = []; requestDraw(); }
   });
   document.getElementById("measMode").addEventListener("change", function (e) {
-    if (e.target.checked) { var bm = document.getElementById("boxMode"); if (bm.checked) { bm.checked = false; bm.parentNode.classList.remove("on"); } }
+    if (e.target.checked) setSelMode(false);
     else { measure.pts = []; requestDraw(); }
   });
-  document.getElementById("boxMode").addEventListener("change", function (e) {
-    if (e.target.checked) { var mm = document.getElementById("measMode"); if (mm.checked) { mm.checked = false; mm.parentNode.classList.remove("on"); measure.pts = []; requestDraw(); } }
+  // 選取方式（工具列「選取 ▾」）：按鈕的圖示與名稱跟著目前的方式換；選取方塊開著時按鈕亮起、游標變十字
+  function setSelMode(box) {
+    selBox = box;
+    document.querySelectorAll("#selPanel button").forEach(function (b) {
+      var on = (b.dataset.sel === "box") === box; b.setAttribute("aria-checked", String(on));
+      if (on) { document.getElementById("selIc").innerHTML = b.querySelector("svg").outerHTML; document.getElementById("selLb").textContent = b.textContent.trim(); }
+    });
+    document.getElementById("selBtn").classList.toggle("on", box); cv.style.cursor = box ? "crosshair" : "";
+  }
+  document.getElementById("selPanel").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var mm = document.getElementById("measMode");
+    if (mm.checked) { mm.checked = false; mm.parentNode.classList.remove("on"); measure.pts = []; requestDraw(); }
+    setSelMode(b.dataset.sel === "box"); closePops(); document.getElementById("selBtn").focus();
+  });
+  document.getElementById("selPanel").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    var B = [].slice.call(this.children); e.preventDefault(); B[(B.indexOf(document.activeElement) + 1) % B.length].focus();   // 只有兩項，上下鍵都是換到另一項
   });
 
   // 旋轉軸心 = cam.target；只改軸心、不改距離與角度（畫面會平移到讓該點在中心）
@@ -4765,7 +4789,7 @@
   }
 
   document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
-  ["wire", "insul", "nwColor", "boxMode", "measMode"].forEach(function (id) {          // 工具列切換按鈕：開啟時亮起
+  ["wire", "insul", "nwColor", "measMode"].forEach(function (id) {          // 工具列切換按鈕：開啟時亮起
     var cb = document.getElementById(id);
     cb.addEventListener("change", function () { cb.parentNode.classList.toggle("on", cb.checked); });
   });
@@ -9827,7 +9851,9 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       panel.style.left = Math.max(10, Math.min(r.left, window.innerWidth - panel.offsetWidth - 10)) + "px"; panel.style.top = r.bottom + 4 + "px";
     };
   }
-  var pops = [setupPopup(modelsBtn, modelsPanel, below(modelsBtn, modelsPanel))];
+  var selBtn = document.getElementById("selBtn"), selPanel = document.getElementById("selPanel");
+  var pops = [setupPopup(modelsBtn, modelsPanel, below(modelsBtn, modelsPanel)), setupPopup(selBtn, selPanel, below(selBtn, selPanel))];
+  selBtn.addEventListener("click", function () { if (!selPanel.hidden) selPanel.querySelector("[aria-checked=true]").focus(); });
   document.querySelectorAll("#page-plan .plp").forEach(function (p) { var b = document.getElementById(p.id + "B"); pops.push(setupPopup(b, p, below(b, p))); });
   function closePops() { if (pops) pops.forEach(function (f) { f(false); }); }
 
