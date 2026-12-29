@@ -8278,15 +8278,6 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       if (A.length > 2) sheetDimRow(pen, A.map(m), A, o - 14, o - 10, !!k);
       A = [A[0], A[A.length - 1]]; sheetDimRow(pen, A.map(m), A, o - 21, o - (AX[k].length > 2 ? 15 : 10), !!k);
     });
-    // 四條邊界的座標（模型的東西、南北向）：東西兩界寫在上緣外側、南北兩界寫在左緣外側，都靠著自己那條邊界的角落；角落內側有柱線穿過時改寫到外側
-    var corner = [[], []];                                            // 占掉的位置 [中心, 半寬]：0 上緣、1 左緣，四周連接的箭頭要避開
-    ["W", "E", "N", "S"].forEach(function (e, i) {
-      var j = { W: 0, E: 1, S: 2, N: 3 }[Q.edge(e)], s = planCoord(j >> 1, RW[j]), k = i >> 1, m = k ? Y : X, at = [L, r, T, b][i], d = i % 2 ? -1 : 1, w3 = textW(s, 3) + 0.4;
-      function hit(d) { return AX[k].some(function (a) { var t = (m(a.x) - at) * d; return t > 0.5 && t < w3 + 1.6; }); }
-      if (hit(d) && !hit(-d)) d = -d;
-      var c = at + d * (1 + w3 / 2); if (k) pen.text(L - 1.4, c, s, 3, { mid: 1, rot: 1, c: "co" }); else pen.text(c, T - 1.4, s, 3, { mid: 1, c: "co" });
-      corner[k].push([c, w3 / 2 + 1.5]);
-    });
     // 一個引線標註：指的點、文字（可多行）；near＝貼著物件放時不畫引線
     function tag(pts, lines, size, o) {
       o = o || {};
@@ -8349,7 +8340,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
         var i = 0; B.forEach(function (g) { for (var j = 0; j < g.n; j++, i++) N[i].p = Math.max(lo, Math.min(hi - o, g.s / g.n)) + N[i].o; });
         N.forEach(function (q, i) { busy[k].push([q.p, q.ax ? 2.8 : 3.3, 100]); if (i) busy[k].push([(q.p + N[i - 1].p) / 2, k ? 3 : 3.4, 15]); });
         N.forEach(function (q, i) {
-          var w = m(q.c), D = PLAN_CO; ln("ld", w, 0, q.p, D.bend); ln("ld", q.p, D.bend, q.p, D.txt - 1);
+          var w = m(q.c), D = PLAN_CO; ln("ld", w, 0, q.p, D.bend); ln("ld", q.p, D.bend, q.p, D.txt - 1); var w2 = w + (q.p - w) * 4 / D.bend; lead[k].push([Math.min(w, w2), Math.max(w, w2)]);
           if (q.ax) { if (q.ax.name) { var g = pt(q.p, D.txt + 1.2); pen.circle("co", g[0], g[1], 2.2); pen.text(g[0], g[1] + 0.8, q.ax.name, 2.2, { mid: 1, b: 1, fit: 3.6 }); } }
           else {
             var e = k ? X(q.t.hi) : Y(q.t.lo), S = txt(q.t.e.n, q.t.z);      // 圖內：沿管中心延伸到管子看得到的那一端
@@ -8373,7 +8364,16 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       if (tag(rim(q.lo, q.hi).slice(0, 4), [planColName(a[0].name, a[1].name)], 2.5, { b: 1, near: 1, dist: [1.2, 2, 4, 7, 11, 16] })) stat.col++;
     });
     var busy = [[], []];                                             // 圖面下方（0）、右側（1）標註占掉的位置 [中心, 半寬, 代價]，四周連接的箭頭要避開
-    var inline = opt.tag.run ? callouts() : [];
+    var lead = [[], []], inline = opt.tag.run ? callouts() : [];       // lead：下方（0）、右側（1）的引線在邊界座標那個高度的位置
+    // 四條邊界的座標：沿著自己那條邊界寫在外側（上下橫寫、左右直寫），靠左上角的那一端；有柱線或引線穿過時沿著邊界讓開
+    var corner = {};                                                  // 圖紙的哪一側 → [中心, 半寬]，四周連接的箭頭要避開
+    PLAN_EDGE.forEach(function (e, i) {
+      var j = { W: 0, E: 1, S: 2, N: 3 }[Q.edge(e)], s = planCoord(j >> 1, RW[j]), vert = i < 2, k = vert ? 1 : 0, a0 = vert ? T : L, a1 = vert ? b : r, hw = textW(s, 3) / 2 + 0.2, c = a0 + 1 + hw, bc = Infinity;
+      var H = e === "W" || e === "N" ? AX[k].map(function (a) { var x = (k ? Y : X)(a.x); return [x, x]; }) : lead[k];
+      for (var x = c; x <= Math.max(c, a1 - 1 - hw); x += 0.5) { var g = 0.1 * (x - a0) + 50 * H.filter(function (q) { return q[0] < x + hw + 0.8 && q[1] > x - hw - 0.8; }).length; if (g < bc) { bc = g; c = x; } }
+      if (vert) pen.text(e === "W" ? L - 1.4 : r + 3.7, c, s, 3, { mid: 1, rot: 1, c: "co" }); else pen.text(c, e === "N" ? T - 1.4 : b + 3.7, s, 3, { mid: 1, c: "co" });
+      corner[e] = [c, hw + 1.5];
+    });
     if (opt.tag.eq) (function () {                                    // 設備位號
       var E = {};
       G.L.forEach(function (o) {
@@ -8417,9 +8417,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       for (i = 0; i < 5; i++) pen.text(x + i * s, y + 4.2, String(Math.round(n * i / 4 * 100) / 100) + (i === 4 ? " m" : ""), 2.2, { mid: 1 });
       pen.text(x + 2 * s, y + 8.6, "1:" + sc, 3, { mid: 1 });
     })();
+    var keep = [[cx - 32, ey - 5, cx + 32, ey + 1.5], [dx, y0, x1, y1]]; if (opt.site) keep.push([x1 - 76, y0, x1, y0 + 68]);   // 四周連接的方框不能壓到的：標高、右欄、索引圖、方位圖
     (function () {                                                    // 平面圖的方位圖：放大畫在左上角；圖面太滿、放不下時改放右側索引圖下面
       var fx = Math.min(AX[0].length ? X(AX[0][0].x) - 5 : L, L - 13), k = Math.min(1.7, Math.max((L - 40 - x0) / 36, Math.min((fx - x0) / 36, (T - 14 - y0) / 30))), left = k >= 1.35; if (!left) k = 1.7;
-      var s = sheetPen(), ox = left ? x0 + 1 + 17.5 * k : dx + TB / 2, oy = left ? y0 + 1 + 15.5 * k : y0 + 72 + 15.5 * k; planCompass(s, 0, 0, dir, 17.5);
+      var s = sheetPen(), ox = left ? x0 + 1 + 17.5 * k : dx + TB / 2, oy = left ? y0 + 1 + 15.5 * k : y0 + 72 + 15.5 * k; planCompass(s, 0, 0, dir, 17.5); keep.push([ox - 18 * k, oy - 15.5 * k, ox + 18 * k, oy + 15.5 * k]);
       sheetZoom(s.list, k).forEach(function (e) { if (e.p) e.p = [e.p[0] + ox, e.p[1] + oy, e.p[2] + ox, e.p[3] + oy]; if (e.pts) e.pts = e.pts.map(function (p) { return [p[0] + ox, p[1] + oy]; }); if (e.x != null) { e.x += ox; e.y += oy; } pen.list.push(e); });
     })();
     planFrame(pen, x0, y0, x1, y1, S.z); var tt = planTitle(pen, opt.tb, x1, y1, TB, S.z, sc);
@@ -8430,7 +8431,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (opt.site) planKey(pen, opt.site, RW, opt.keyDir || [0, null, null], x1 - 76, y0 + 2);
     // 四周連接資訊：方框＋指到圖面邊界的箭頭，放在柱號圓圈或 PipeRun 標註那一排的外側；沿著邊界找不擋到文字的位置。同一側接好幾張圖時沿著邊界分段，每段一個方框，交界畫一條短線。opt.adj 的每一側是 [{ t 圖號（空的＝沒有圖）, a, b 模型座標的起訖 }…]
     PLAN_EDGE.forEach(function (e, i) {
-      var vert = i < 2, k = vert ? 1 : 0, m = k ? Y : X, a0 = vert ? T : L, a1 = vert ? b : r, D = opt.adj[Q.edge(e)] || [], out = e === "W" || e === "N", d0 = out ? 27 : off(k), used = [];
+      var vert = i < 2, k = vert ? 1 : 0, m = k ? Y : X, a0 = vert ? T : L, a1 = vert ? b : r, D = opt.adj[Q.edge(e)] || [], out = e === "W" || e === "N", base = out ? 27 : off(k), used = [];
       var axs = out ? AX[k].map(function (a) { return m(a.x); }) : [], num = [];
       if (out && opt.dim) { for (var j = 1; j < axs.length; j++) num.push((axs[j - 1] + axs[j]) / 2); num.push(axs.length > 1 ? (axs[0] + axs[axs.length - 1]) / 2 : (a0 + a1) / 2); }
       D = D.map(function (s) { var mk = Q.edge(e) === "W" || Q.edge(e) === "E" ? 1 : 0, v = [s.a, s.b].map(function (x) { var p = [0, 0, 0]; p[mk] = x; return m(Q.p(p)[k]); }); return { t: s.t, a: Math.min(v[0], v[1]), b: Math.max(v[0], v[1]) }; }).sort(function (p, q) { return p.a - q.a; });
@@ -8438,19 +8439,33 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       if (D.length > 1) D = D.filter(function (s) { return s.t || s.b - s.a > 25; });   // 太短的空段不另外標 DRAWING LIMIT
       function pt(a, o) { return e === "W" ? [L - o, a] : e === "E" ? [r + o, a] : e === "N" ? [a, T - o] : [a, b + o]; }
       (D.length ? D : [{ t: "", a: a0, b: a1 }]).forEach(function (sg) {
-        var d = sg.t, S = d ? ["MATCHLINE SEE DWG. No.", d] : ["DRAWING LIMIT"], bw = Math.max.apply(null, S.map(function (x) { return textW(x, 3); })) * 1.15 + 3, bh = S.length * 4.2 + 1.4, want = (sg.a + sg.b) / 2, best = want, bc = Infinity;
-        for (var x = sg.a + 2; x <= sg.b - 2; x += 0.5) {
-          var c = 0.02 * Math.abs(x - want) + 2 * Math.max(0, a0 - x + bw / 2 - 12, x + bw / 2 - a1 - 12);
-          axs.forEach(function (y) { if (Math.abs(y - x) < bw / 2 + 5) c += 60; }); num.forEach(function (y) { if (Math.abs(y - x) < 5.5) c += 20; });
-          if (out) corner[k].forEach(function (q) { if (Math.abs(q[0] - x) < q[1]) c += 60; }); else busy[k].forEach(function (q) { if (Math.abs(q[0] - x) < q[1]) c += q[2]; }); used.forEach(function (y) { if (Math.abs(y - x) < bw + 4) c += 200; });
-          if (c < bc) { bc = c; best = x; }
-        }
-        used.push(best);
-        pen.poly("co", [pt(best - bw / 2, d0), pt(best + bw / 2, d0), pt(best + bw / 2, d0 + bh), pt(best - bw / 2, d0 + bh)], true);
-        var p = pt(best, d0), q = pt(best, 3.4); pen.line("co", p[0], p[1], q[0], q[1]); pen.fill([pt(best, 0), pt(best - 0.8, 3.4), pt(best + 0.8, 3.4)]);
+        var d0 = base;
+        // 方框和箭頭一起找位置：先試平常那一排（柱號圓圈之間），壓到柱號時方框沿著邊界移、改成三行，往外移到圓圈外側，或引線轉個彎放到圓圈旁邊
+        var d = sg.t, want = (sg.a + sg.b) / 2, bc = Infinity, best = null;
+        (d ? [["MATCHLINE SEE DWG. No.", d], ["MATCHLINE", "SEE DWG. No.", d]] : [["DRAWING LIMIT"]]).forEach(function (S, n) {
+          var bw = Math.max.apply(null, S.map(function (x) { return textW(x, 3); })) * 1.15 + 3, bh = S.length * 4.2 + 1.4;
+          (out ? [d0, d0 + 9.5] : [d0]).forEach(function (dd, far) {
+            var z = pt(want, dd + bh); if ((far || n) && (z[0] < x0 + 0.5 || z[1] < y0 + 0.5)) return;
+            for (var x = sg.a + 2; x <= sg.b - 2; x += 0.5) {
+              var c0 = 0.02 * Math.abs(x - want) + 25 * n + 15 * far; if (c0 >= bc) continue;
+              axs.forEach(function (y) { if (Math.abs(y - x) < 5) c0 += far ? 400 : 60; }); num.forEach(function (y) { if (Math.abs(y - x) < 5.5) c0 += 20; });
+              if (Math.abs(corner[e][0] - x) < corner[e][1]) c0 += 60; if (!out) busy[k].forEach(function (q) { if (Math.abs(q[0] - x) < q[1]) c0 += q[2]; });
+              for (var o = 0, W = bw / 2 - 2; o <= W + (out && !far ? 40 : 0) && c0 + 0.4 * o + (o > W ? 40 : 0) < bc; o += 1) [o, -o].forEach(function (v) {
+                var y = x + v, c = c0 + 0.4 * o + (o > W ? 40 : 0) + 2 * Math.max(0, a0 - y + bw / 2 - 12, y + bw / 2 - a1 - 12), p = pt(y - bw / 2, dd), q = pt(y + bw / 2, dd + bh), B = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])];
+                if (!far) axs.forEach(function (a) { if (Math.abs(a - y) < bw / 2 + 4.6) c += 400; }); used.forEach(function (u) { if (Math.abs(u[0] - y) < (bw + u[1]) / 2 + 4) c += 400; });
+                keep.forEach(function (K) { if (B[0] < K[2] && B[2] > K[0] && B[1] < K[3] && B[3] > K[1]) c += 300; });
+                if (c < bc) { bc = c; best = { x: x, y: y, S: S, w: bw, h: bh, d: dd, bend: o > W }; }
+              });
+            }
+          });
+        });
+        if (!best) best = { x: want, y: want, S: d ? ["MATCHLINE SEE DWG. No.", d] : ["DRAWING LIMIT"], w: 45, h: d ? 9.8 : 5.6, d: d0 };
+        var S = best.S, bw = best.w, bh = best.h, y = best.y; used.push([y, bw]); d0 = best.d;
+        pen.poly("co", [pt(y - bw / 2, d0), pt(y + bw / 2, d0), pt(y + bw / 2, d0 + bh), pt(y - bw / 2, d0 + bh)], true);
+        var P = [pt(best.x, 3.4), pt(best.x, best.bend ? 24.5 : d0)]; if (best.bend) P.push(pt(y, 24.5), pt(y, d0)); pen.poly("co", P); pen.fill([pt(best.x, 0), pt(best.x - 0.8, 3.4), pt(best.x + 0.8, 3.4)]);
         S.forEach(function (x, j) {
           var o = 3.7 + j * 4.2; if (e === "N" || e === "W") o = d0 + bh - o; else o += d0;      // 由上往下、由左往右讀
-          var t = pt(best, o); pen.text(t[0], t[1], x, 3, { mid: 1, rot: vert, fit: bw - 2, c: "co" });
+          var t = pt(best.y, o); pen.text(t[0], t[1], x, 3, { mid: 1, rot: vert, fit: bw - 2, c: "co" });
         });
       });
     });
