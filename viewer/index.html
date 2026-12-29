@@ -268,7 +268,7 @@
   .bmInfo { padding: 0 10px 4px; font-size: 12px; min-height: 20px; } #bmBody { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); } #bmBody .hint { padding: 0 10px; }
   #bmBody table { border-collapse: separate; border-spacing: 0; font-size: 12px; white-space: nowrap; } #bmBody th { position: sticky; top: 0; z-index: 1; background: var(--bg); text-align: left; font-weight: 600; } #bmBody th, #bmBody td { padding: 2px 8px; border-bottom: 1px solid var(--line); } #bmBody .n { text-align: right; font-variant-numeric: tabular-nums; } #bmBody i { color: var(--muted); font-style: normal; }
   #bmBody .plt { width: 130px; font-size: 12px; padding: 1px 4px; } #bmBody button { padding: 0 6px; font-size: 12px; } #bmBody tbody tr:hover td { background: color-mix(in srgb, var(--accent) 7%, transparent); } #bmBody tr.sel td { background: color-mix(in srgb, #f28010 20%, transparent); } #bmBody tr.off { color: var(--muted); } #bmBody .bad span { color: var(--danger); margin-right: 10px; }
-  #plMap svg { display: block; width: 100%; max-height: 260px; margin: 6px 0; } #plMap g { cursor: pointer; outline: none; } #plMap .c { fill: transparent; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  #plMap svg { display: block; width: 100%; max-height: 200px; margin: 6px 0; } #plMap g { cursor: pointer; outline: none; } #plMap .c { fill: transparent; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
   #plMap .off .c { stroke-dasharray: 3 3; fill: color-mix(in srgb, var(--muted) 12%, transparent); } #plMap g:hover .c, #plMap g:focus-visible .c { fill: color-mix(in srgb, var(--accent) 18%, transparent); } #plMap .cur .c { fill: color-mix(in srgb, var(--accent) 28%, transparent); stroke: var(--accent); stroke-width: 2; }
   #plMap .bg { fill: color-mix(in srgb, var(--muted) 45%, transparent); stroke: none; } #plMap text { fill: var(--text); font-weight: 600; text-anchor: middle; pointer-events: none; } #plMap .off text { fill: var(--muted); font-weight: 400; }
   .fold > summary { cursor: pointer; font-size: 12px; color: var(--muted); padding: 4px 0; } .fold > summary:hover { color: var(--text); } .fold > summary[hidden] { display: none; }
@@ -284,9 +284,6 @@
   }
   body.planOn.sideOn { --infoW: 320px; } body.planOn.sideOn aside.right { display: block; } body.planOn.noInfo #infoWrap { display: none; } #plSide .tkg:first-child, #plSide > .tkg { margin-top: 0; } #plSide + #infoWrap { margin-top: 20px; } #plSide[hidden] + #infoWrap { margin-top: 0; }
   #plSide:not([hidden]) { display: flex; flex-direction: column; gap: 12px; } .shPane .plMode { gap: 0; margin-bottom: 8px; } .plMode button { flex: 1; padding: 2px 0; font-size: 12px; border-radius: 6px 0 0 6px; } .plMode button + button { border-radius: 0 6px 6px 0; margin-left: -1px; } .plMode button[aria-pressed=true] { position: relative; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); } #plMap .no { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; } #plMap g[data-q]:not(.cur):not(:hover) .c { fill: var(--panel); } #plMap text.el { font-weight: 400; fill: var(--muted); } #plMapOf { margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--muted); }
-  @media (min-width: 901px) { /* Volume Index 可以和另一項並排：先開的在最右邊；屬性往下捲時它留在原位 */
-    body.planOn.side2 { --infoW: 602px; } .side2 #plSide { flex-direction: row-reverse; align-items: flex-start; } .side2 #plSide > .plSec { flex: 1; min-width: 0; } .side2 #plSide > [data-side=map] { flex: 0 0 270px; box-sizing: border-box; position: sticky; top: 0; max-height: calc(100vh - 175px); overflow: auto; }
-  }
   #plSplit { margin-left: auto; padding: 1px 10px; font-size: 12px; } .plCnt { gap: 8px; } .shPane .plCnt label { gap: 3px; flex: 1; min-width: 0; white-space: nowrap; } .plCnt input[type=number] { flex: 1; width: 0; min-width: 0; }
   #plSide .plSec > .tkg + .tkg { margin-top: 12px; } #bmUndo { margin-left: auto; padding: 1px 10px; font-size: 12px; }
   #bmTree { max-height: 230px; overflow: auto; margin: 0 -10px -8px; padding: 2px 6px 6px; font-size: 13px; } #bmTree .bt { display: flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 4px; border-radius: 5px; } #bmTree .bt:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
@@ -295,7 +292,7 @@
   #bmTree .tw::before { content: ""; width: 13px; height: 13px; background: currentColor; clip-path: polygon(20% 0, 90% 50%, 20% 100%); } #bmTree .tw[aria-expanded=true]::before { clip-path: polygon(0 20%, 100% 20%, 50% 90%); } .aim { display: block; width: 15px; height: 15px; margin: 1.5px 0; fill: none; stroke: currentColor; stroke-width: 1.5; } #bmTree small { flex: none; color: var(--muted); } #bmTree .plt { flex: 1; min-width: 0; font-size: 13px; padding: 1px 4px; }
   #bmNewG { margin-left: auto; padding: 1px 8px; font-size: 12px; } #bmNewG + #bmUndo { margin-left: 4px; } #bmGRenum { margin-left: auto; padding: 1px 8px; font-size: 12px; }
   #bmTree .g { font-weight: 600; } #bmTree .g ~ .a { padding-left: 14px; } #bmTree .g ~ .v { padding-left: 44px; } #bmTree .a[draggable] { cursor: grab; } #bmTree .drop { box-shadow: inset 0 2px 0 var(--accent); } #bmTree .drop.dn { box-shadow: inset 0 -2px 0 var(--accent); } #bmTree .g.drop { box-shadow: inset 0 0 0 2px var(--accent); }
-  .ruleOn > .tkg:not(#bmListBox):not(#bmRule) { display: none; } .bmR { display: grid; grid-template-columns: auto 1.5fr 1fr 1fr; gap: 5px 6px; align-items: center; font-size: 13px; } .bmR b { font-size: 12px; font-weight: 400; color: var(--muted); } .shPane .bmR .plt, .shPane .bmT .plt { width: 100%; min-width: 0; max-width: none; box-sizing: border-box; }
+  .ruleOn > .tkg:not(#bmListBox):not(#plMapBox):not(#bmRule) { display: none; } .bmR { display: grid; grid-template-columns: auto 1.5fr 1fr 1fr; gap: 5px 6px; align-items: center; font-size: 13px; } .bmR b { font-size: 12px; font-weight: 400; color: var(--muted); } .shPane .bmR .plt, .shPane .bmT .plt { width: 100%; min-width: 0; max-width: none; box-sizing: border-box; }
   .bmT { display: grid; grid-template-columns: auto 1fr; gap: 5px 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; } .shPane .bmPg { display: block; margin: 6px 0; font-size: 13px; } #bmRuleEx { font-size: 12px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; } #bmOld { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; } #bmOld[hidden] { display: none; } #bmOld span { flex: 1; } #bmOld button { flex: none; padding: 2px 8px; font-size: 12px; }
   .bmJoin label { flex: none; } .bmJoin select { width: 104px; font-size: 13px; padding: 3px 4px; } #bmBody .man { font-style: italic; border-style: dashed; }
   #plMerge { display: flex; flex-wrap: wrap; gap: 6px; } #plMerge:not(:empty) { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; } #plMerge button { padding: 2px 8px; font-size: 12px; } #plMerge p { margin: 0; font-size: 12px; color: var(--muted); }
@@ -461,18 +458,18 @@
     <div class="grp">
       <div class="gb">
         <button class="rb" id="planBtn" title="顯示或關閉平面圖的預覽（切換）" aria-pressed="false" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M7 4v16 M17 4v16"/><path class="a" d="M3 9h10v11 M3 12h7v8"/></svg><span class="bl">預覽平面圖</span></button>
+        <button class="rb" id="plMapPB" data-side="map" data-plan title="目前範圍每一層的 Volume，點格子換到那張；在「屬性」欄位的「區域與範圍」下面（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M12 4v16 M4 12h16"/><path class="a" d="M14 14h4v4h-4z"/></svg><span class="bl">Volume Index</span></button>
         <button class="rb" id="plBox" data-plan title="在 3D 模型上顯示或隱藏 Volume（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path class="a" d="M4 7.500l8 4.500 8-4.500 M12 12v9"/></svg><span class="bl">顯示 Volume</span></button>
       </div>
-      <div class="gt">預覽<span class="help" tabindex="0">?<span class="tip"><b>預覽平面圖</b>：按一下顯示圖紙預覽（和 3D 模型並排），再按一下關掉；尺寸、隱藏線在預覽畫面的上方；關掉時 Volume 和這一頁的設定照常可以用。<br>・由上往下看，畫出土木、鋼構、樓梯、爬梯、欄杆、設備、管線和支撐，一個 Volume 一張 A1。<br>・先在這一頁設定範圍，再按「自動分圖」依平面與樓層分成多張；分界可以自己移動、增刪。<br>・圖號、相鄰與上下層圖號、索引圖自動帶入；「全部 PDF」「全部 DXF」一次輸出。<br>・柱線由模型裡的柱自動找，兩個方向的柱號可以改。<br>・PipeRun、柱位、設備、支撐的標註自動找空白處放。<br>・旁邊沒有圖就標 DRAWING LIMIT；要接別的範圍時，把各個範圍加入「Volume 總表」。<br>・不想畫的物件，在選集樹或「顯示」頁的類別把它隱藏。不畫保溫。</span></span></div>
+      <div class="gt">預覽<span class="help" tabindex="0">?<span class="tip"><b>預覽平面圖</b>：按一下顯示圖紙預覽（和 3D 模型並排），再按一下關掉；尺寸、隱藏線在預覽畫面的上方；關掉時 Volume 和這一頁的設定照常可以用。<br>・<b>Volume Index</b>：目前範圍的分圖，一格是一張 A1，點格子就換到那張，3D 畫面的 Volume 也會跟著換；顯示在右邊「屬性」欄位的「區域與範圍」下面。沒有管線、設備、支撐的格子（虛線）預設不出圖，旁邊的圖會標 DRAWING LIMIT；要出就點它再勾「出這張圖」。<br>・由上往下看，畫出土木、鋼構、樓梯、爬梯、欄杆、設備、管線和支撐，一個 Volume 一張 A1。<br>・先在這一頁設定範圍，再按「自動分圖」依平面與樓層分成多張；分界可以自己移動、增刪。<br>・圖號、相鄰與上下層圖號、索引圖自動帶入；「全部 PDF」「全部 DXF」一次輸出。<br>・柱線由模型裡的柱自動找，兩個方向的柱號可以改。<br>・PipeRun、柱位、設備、支撐的標註自動找空白處放。<br>・旁邊沒有圖就標 DRAWING LIMIT；要接別的範圍時，把各個範圍加入「Volume 總表」。<br>・不想畫的物件，在選集樹或「顯示」頁的類別把它隱藏。不畫保溫。</span></span></div>
     </div>
     <div class="grp" data-plan>
       <div class="gb">
         <button class="rb" id="plBldPB" title="列出模型裡的建築，選一棟就依柱位自動分圖；也可以自己輸入範圍" aria-haspopup="menu" aria-expanded="false" aria-controls="plBldP"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16 M4 10.3h16 M4 15.6h16"/><path class="a" d="M9.3 5v16 M14.7 5v16"/></svg><span class="bl">依結構<br>建立範圍 ▾</span></button>
         <button class="rb" id="plSel" title="先選取物件，再用它們四周加 1 m 當範圍；開著「吸附」時自動貼齊旁邊的範圍"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13v13H4z" stroke-dasharray="3 2"/><path class="a" d="M11 10l10 4-4.3 1.6L15 20z"/></svg><span class="bl">依選取<br>建立範圍</span></button>
         <button class="rb" id="plSideB" data-side="range" title="目前範圍的屬性：分圖、四周與高程、每一條分界、加入總表（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M8 12h8 M12 8v8"/></svg><span class="bl">屬性</span></button>
-        <button class="rb" id="plMapPB" data-side="map" title="目前範圍每一層的 Volume，點格子換到那張；可以和「屬性」並排，先開的在最右邊（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M12 4v16 M4 12h16"/><path class="a" d="M14 14h4v4h-4z"/></svg><span class="bl">Volume Index</span></button>
       </div>
-      <div class="gt">建立範圍<span class="help" tabindex="0">?<span class="tip">範圍是要出圖的長方形，超出的部分切掉。開啟時自動選柱子最多的那一棟。<br>・<b>依結構建立範圍</b>：選一棟建築，依柱位自動分圖；已經在總表的會直接打開，不會重做。最下面的「自行輸入範圍」可以自己填座標與高程。<br>・<b>依選取建立範圍</b>：先選取物件，用它們四周加 1 m 當範圍，開著「吸附」時自動貼齊旁邊的範圍，再到「屬性」填要切幾張。<br>・<b>屬性</b>：在右邊欄位調整目前的範圍。要換到總表裡的其他範圍，點右邊欄位的「區域與範圍」清單。<br>・<b>Volume Index</b>：目前範圍的分圖，一格是一張 A1，點格子就換到那張，3D 畫面的 Volume 也會跟著換；可以和「屬性」並排。沒有管線、設備、支撐的格子（虛線）預設不出圖，旁邊的圖會標 DRAWING LIMIT；要出就點它再勾「出這張圖」。</span></span></div>
+      <div class="gt">建立範圍<span class="help" tabindex="0">?<span class="tip">範圍是要出圖的長方形，超出的部分切掉。開啟時自動選柱子最多的那一棟。<br>・<b>依結構建立範圍</b>：選一棟建築，依柱位自動分圖；已經在總表的會直接打開，不會重做。最下面的「自行輸入範圍」可以自己填座標與高程。<br>・<b>依選取建立範圍</b>：先選取物件，用它們四周加 1 m 當範圍，開著「吸附」時自動貼齊旁邊的範圍，再到「屬性」填要切幾張。<br>・<b>屬性</b>：在右邊欄位調整目前的範圍。要換到總表裡的其他範圍，點右邊欄位的「區域與範圍」清單。</span></span></div>
     </div>
     <div class="grp" id="plBm">
       <div class="gb">
@@ -578,6 +575,7 @@
     </section>
   </div>
   <div id="plSide" class="shPane" hidden><div class="plSec" data-side="range" hidden><section class="tkg" id="bmListBox"><h2>區域與範圍<span class="help" tabindex="0">?<span class="tip">三個層級：<b>區域</b>包含一個或多個範圍，共用一套圖號與圖名規則；<b>範圍</b>是一次分圖，可以有很多張，也可以只有一張；<b>Volume</b> 是一張圖。<br>・「＋ 區域」新增區域，目前的範圍會放進去。點區域那一列，在下面設定前綴、後綴與編號。<br>・把範圍拖到別的區域就換過去，拖曳上下順序就是編號的順序；也可以在最下面的「區域」選單選。<br>・刪除區域只會解散它，範圍和圖號都留著。<br>・點一列就換到那個範圍或那張圖，準星按鈕把鏡頭對準它。<br>・<b>✕ 刪除</b>：範圍連同裡面的 Volume 一起刪；Volume 只刪那一張，其他張的圖號不變，刪掉的可以按「加回」。<br>・<b>復原</b>：回到上一步，刪除、拆開、合併、改分界、改圖號都可以。<br>・自動分圖不合用的地方：在「分界」按「拆開」，把範圍拆成兩個，再各自調整。</span></span><button id="bmNewG" title="新增一個區域，目前的範圍會放進去">＋ 區域</button><button id="bmUndo" title="回到總表上一步的樣子" disabled>復原</button></h2><div id="bmTree" role="list"></div></section>
+    <section class="tkg" id="plMapBox" hidden><h2>Volume Index<span class="help" tabindex="0">?<span class="tip">點格子就換到那張圖，和上面的清單一起換。<br>・<b>範圍</b>：目前這個範圍的一個樓層。<br>・<b>區域</b>：同一個區域的所有範圍。各範圍的樓層不一定一樣高，所以選的是<b>標高</b>：每個範圍顯示那個高度所在的 Volume，格子裡的小字是它自己的上下標高；虛線空框是那個高度沒有 Volume 的範圍。點清單或格子換到別張時，標高會自動跳到那張所在的高度。<br>・虛線格子是不出的圖，點它再勾「出這張圖」就會出。</span></span><small id="plMapOf"></small></h2><div class="row plMode" role="group" aria-label="顯示的內容"><button data-mode="" aria-pressed="true">範圍</button><button data-mode="g" aria-pressed="false">區域</button></div><div class="row" id="plLvRow"><label for="plLv" id="plLvLb">樓層</label><select id="plLv"></select></div><div id="plMap"></div><div class="row"><label for="plNo">圖號</label><input type="text" id="plNo" class="plt" title="這張的圖號"><label style="flex:none"><input type="checkbox" id="plOn"> 出這張圖</label></div></section>
     <section class="tkg" id="bmRule" hidden><h2>圖號與圖名<span class="help" tabindex="0">?<span class="tip">這個區域裡所有範圍共用的規則，流水號依清單的順序：編完一個範圍再編下一個，範圍裡由下層到上層、由北到南、由西到東。<br>・<b>改前綴、後綴、起始號</b>：自動編的圖號立即更新，流水號不變。<br>・<b>新切出來的圖</b>接在最大號後面，要照順序重排時按「重新編號」。<br>・<b>手動</b>：在總表表格或「Volume Index」直接改某一張的圖號，那一張就固定，重新編號也不會蓋掉，自動編號會跳過它用的號碼；清空就改回自動。<br>・<b>圖名</b>＝前綴＋中間＋後綴，再加（第幾張/區域總張數）；單張要不同時在總表表格改。</span></span><button id="bmGRenum" title="這個區域照清單順序由起始號重新編，手動的不動">重新編號</button></h2>
       <div class="bmR"><i></i><b>前綴</b><b>起始號</b><b>後綴</b>
         <span>公司</span><input type="text" class="plt" data-r="no.pre" aria-label="公司圖號前綴" placeholder="例如 XX-01-"><input type="text" class="plt" data-r="no.start" inputmode="numeric" aria-label="公司圖號起始號" placeholder="001"><input type="text" class="plt" data-r="no.suf" aria-label="公司圖號後綴">
@@ -591,7 +589,6 @@
     <section class="tkg"><h2>範圍（mm）</h2><div id="plRange"></div></section>
     <section class="tkg"><h2>分界（mm）</h2><div class="row"><label for="plCutAt">平面分界位置</label><select id="plCutAt"><option value="0">柱線上</option><option value="1">兩柱中間</option><option value="2">平均切，不貼柱線</option></select></div><div id="plCuts"></div><div id="plMerge"></div></section>
     <div class="bmJoin"><label>區域 <select id="bmGsel" aria-label="目前的範圍屬於哪個區域"></select></label><span id="bmState" role="status"></span><button id="bmAdd" title="把這個範圍存進全廠的總表">加入總表</button></div></div>
-    <section class="tkg plSec" data-side="map" hidden><h2>Volume Index<span class="help" tabindex="0">?<span class="tip">點格子就換到那張圖，左右兩欄會一起換。<br>・<b>範圍</b>：目前這個範圍的一個樓層。<br>・<b>區域</b>：同一個區域的所有範圍。各範圍的樓層不一定一樣高，所以選的是<b>標高</b>：每個範圍顯示那個高度所在的 Volume，格子裡的小字是它自己的上下標高；虛線空框是那個高度沒有 Volume 的範圍。點清單或格子換到別張時，標高會自動跳到那張所在的高度。<br>・虛線格子是不出的圖，點它再勾「出這張圖」就會出。</span></span><small id="plMapOf"></small></h2><div class="row plMode" role="group" aria-label="顯示的內容"><button data-mode="" aria-pressed="true">範圍</button><button data-mode="g" aria-pressed="false">區域</button></div><div class="row" id="plLvRow"><label for="plLv" id="plLvLb">樓層</label><select id="plLv"></select></div><div id="plMap"></div><div class="row"><label for="plNo">圖號</label><input type="text" id="plNo" class="plt" title="這張的圖號"></div><div class="row"><label><input type="checkbox" id="plOn"> 出這張圖</label></div></section>
     <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2>資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；有「Volume 總表」時也會存進總表檔（含 LOGO 的內容），換電腦開檔就會帶回；圖名和業主圖號跟著模型檔。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span></h2><div class="tbg"><span>起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「Volume Index」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt" aria-label="起始圖號">
         <span>工程名稱</span><textarea class="plt" rows="2" data-tb="proj" placeholder="FOR" aria-label="工程名稱（FOR）"></textarea>
         <span>圖名</span><textarea class="plt" rows="2" id="plTitle" placeholder="管線平面圖" aria-label="圖名（TITLE）"></textarea></div>
@@ -8691,8 +8688,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var cb = document.getElementById("infoOn"); document.body.classList.toggle("planOn", on); plPane.querySelectorAll("[data-plan]").forEach(function (e) { e.inert = !on; });
     if (on === pl.open) return; pl.open = on; closePops();
     if (on) pl.info = cb.checked; var v = on ? false : cb.checked || pl.info; cb.checked = v; cb.parentNode.classList.toggle("on", v); document.body.classList.toggle("noInfo", !v);
-    var sd = ""; try { sd = localStorage.getItem("planSide") || ""; } catch (e) {} var SL = sd.split(",").filter(function (k, i, A) { return /^(range|map|tb|tag)$/.test(k) && A.indexOf(k) === i; }).slice(0, 2); if (SL.length > 1 && SL.indexOf("map") < 0) SL.pop();
-    planSide(!on || sd === "0" ? [] : SL.length ? SL : ["range"]);
+    var sd = ""; try { sd = localStorage.getItem("planSide") || ""; } catch (e) {} var L = sd.split(","), k = L.filter(function (x) { return /^(range|tb|tag)$/.test(x); })[0] || (sd === "0" ? "" : "range");   // 舊版存的可能有兩欄
+    if (on) pl.mapOn = L.indexOf("map") >= 0; planSide(on ? k : "");
   }
   function closeSheet() { var b = tk.on ? tankBtn : sheetKind === "plan" ? planBtn : sheetBtn; showSheet(false); syncSheet(); if (!b.disabled && b.offsetParent) b.focus(); }
   document.getElementById("shView").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) shView(b.dataset.view); });
@@ -9006,18 +9003,18 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   }
   var plPane = document.getElementById("page-plan"), plRows = document.getElementById("plRange"), plSide = document.getElementById("plSide");
   function planOn(type, f) { plPane.addEventListener(type, f); plSide.addEventListener(type, f); }   // 設定分在工具列與右邊欄位，事件一起處理
-  // 右邊欄位（data-side：range 屬性、map Volume Index、tb 資訊欄、tag 顯示項目）：Volume Index 可以和另外三項的其中一項並排，那三項一次一項。
-  // pl.side 照開啟順序，先開的在最右邊；再按同一個按鈕收起；記在瀏覽器，物件屬性打開時排在下面
-  function planSide(L) {
-    pl.side = L; plSide.hidden = !L.length; document.body.classList.toggle("sideOn", !!L.length); document.body.classList.toggle("side2", L.length > 1); hideTip();
-    plSide.querySelectorAll(".plSec").forEach(function (e) { var i = L.indexOf(e.dataset.side); e.hidden = i < 0; e.style.order = Math.max(i, 0); });
-    plPane.querySelectorAll("[data-side]").forEach(function (e) { var on = L.indexOf(e.dataset.side) >= 0; e.classList.toggle("on", on); e.setAttribute("aria-pressed", on); });
+  // 右邊欄位（data-side：range 屬性、tb 資訊欄、tag 顯示項目）一次一項；map＝Volume Index，是屬性裡「區域與範圍」下面的一塊，pl.mapOn 記有沒有顯示
+  // 再按同一個按鈕收起；記在瀏覽器，物件屬性打開時排在下面
+  function planSide(k) {
+    pl.side = k; plSide.hidden = !k; document.body.classList.toggle("sideOn", !!k); hideTip(); document.getElementById("plMapBox").hidden = !pl.mapOn;
+    plSide.querySelectorAll(".plSec").forEach(function (e) { e.hidden = e.dataset.side !== k; });
+    plPane.querySelectorAll("[data-side]").forEach(function (e) { var on = e.dataset.side === "map" ? k === "range" && pl.mapOn : e.dataset.side === k; e.classList.toggle("on", on); e.setAttribute("aria-pressed", on); });
   }
   plPane.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-side]"); if (!b) return; var k = b.dataset.side, L = pl.side.slice(), i = L.indexOf(k);
-    if (i < 0 && k !== "map") i = L.findIndex(function (x) { return x !== "map"; });   // 換成另一項時留在原來那一欄
-    if (L[i] === k) L.splice(i, 1); else if (i >= 0) L[i] = k; else L.push(k);
-    planSide(L); resize(); try { localStorage.setItem("planSide", L.join() || "0"); } catch (e) {}
+    var b = e.target.closest("[data-side]"); if (!b) return; var k = b.dataset.side;
+    if (k === "map") { pl.mapOn = pl.side !== "range" || !pl.mapOn; k = "range"; } else if (k === pl.side) k = "";
+    planSide(k); if (b.dataset.side === "map" && pl.mapOn) document.getElementById("plMapBox").scrollIntoView({ block: "nearest" });
+    resize(); try { localStorage.setItem("planSide", (k || "0") + (pl.mapOn ? ",map" : "")); } catch (x) {}
   });
   plRows.innerHTML = [0, 1, 2, 3, 5, 4].map(function (i) {                 // 「上」排在「下」的上面；i 是範圍的第幾個面
     var n = ["西", "東", "南", "北", "下", "上"][i];
