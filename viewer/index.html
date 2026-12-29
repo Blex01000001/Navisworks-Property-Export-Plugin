@@ -458,18 +458,18 @@
     <div class="grp">
       <div class="gb">
         <button class="rb" id="planBtn" title="顯示或關閉平面圖的預覽（切換）" aria-pressed="false" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M7 4v16 M17 4v16"/><path class="a" d="M3 9h10v11 M3 12h7v8"/></svg><span class="bl">預覽平面圖</span></button>
+        <button class="rb" id="plMapPB" data-side="map" data-plan title="目前範圍每一層的 Volume，點格子換到那張；在「屬性」欄位的「區域與範圍」下面（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M12 4v16 M4 12h16"/><path class="a" d="M14 14h4v4h-4z"/></svg><span class="bl">Volume Index</span></button>
         <button class="rb" id="plBox" data-plan title="在 3D 模型上顯示或隱藏 Volume（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path class="a" d="M4 7.500l8 4.500 8-4.500 M12 12v9"/></svg><span class="bl">顯示 Volume</span></button>
       </div>
-      <div class="gt">預覽<span class="help" tabindex="0">?<span class="tip"><b>預覽平面圖</b>：按一下顯示圖紙預覽（和 3D 模型並排），再按一下關掉；尺寸、隱藏線在預覽畫面的上方；關掉時 Volume 和這一頁的設定照常可以用。<br>・由上往下看，畫出土木、鋼構、樓梯、爬梯、欄杆、設備、管線和支撐，一個 Volume 一張 A1。<br>・先在這一頁設定範圍，再按「自動分圖」依平面與樓層分成多張；分界可以自己移動、增刪。<br>・圖號、相鄰與上下層圖號、索引圖自動帶入；「全部 PDF」「全部 DXF」一次輸出。<br>・柱線由模型裡的柱自動找，兩個方向的柱號可以改。<br>・PipeRun、柱位、設備、支撐的標註自動找空白處放。<br>・旁邊沒有圖就標 DRAWING LIMIT；要接別的範圍時，把各個範圍加入「Volume 總表」。<br>・不想畫的物件，在選集樹或「顯示」頁的類別把它隱藏。不畫保溫。</span></span></div>
+      <div class="gt">預覽<span class="help" tabindex="0">?<span class="tip"><b>預覽平面圖</b>：按一下顯示圖紙預覽（和 3D 模型並排），再按一下關掉；尺寸、隱藏線在預覽畫面的上方；關掉時 Volume 和這一頁的設定照常可以用。<br>・<b>Volume Index</b>：目前範圍的分圖，一格是一張 A1，點格子就換到那張，3D 畫面的 Volume 也會跟著換；顯示在右邊「屬性」欄位的「區域與範圍」下面。沒有管線、設備、支撐的格子（虛線）預設不出圖，旁邊的圖會標 DRAWING LIMIT；要出就點它再勾「出這張圖」。<br>・由上往下看，畫出土木、鋼構、樓梯、爬梯、欄杆、設備、管線和支撐，一個 Volume 一張 A1。<br>・先在這一頁設定範圍，再按「自動分圖」依平面與樓層分成多張；分界可以自己移動、增刪。<br>・圖號、相鄰與上下層圖號、索引圖自動帶入；「全部 PDF」「全部 DXF」一次輸出。<br>・柱線由模型裡的柱自動找，兩個方向的柱號可以改。<br>・PipeRun、柱位、設備、支撐的標註自動找空白處放。<br>・旁邊沒有圖就標 DRAWING LIMIT；要接別的範圍時，把各個範圍加入「Volume 總表」。<br>・不想畫的物件，在選集樹或「顯示」頁的類別把它隱藏。不畫保溫。</span></span></div>
     </div>
     <div class="grp" data-plan>
       <div class="gb">
         <button class="rb" id="plBldPB" title="列出模型裡的建築，選一棟就依柱位自動分圖；也可以自己輸入範圍" aria-haspopup="menu" aria-expanded="false" aria-controls="plBldP"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16 M4 10.3h16 M4 15.6h16"/><path class="a" d="M9.3 5v16 M14.7 5v16"/></svg><span class="bl">依結構<br>建立範圍 ▾</span></button>
         <button class="rb" id="plSel" title="先選取物件，再用它們四周加 1 m 當範圍；開著「吸附」時自動貼齊旁邊的範圍"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13v13H4z" stroke-dasharray="3 2"/><path class="a" d="M11 10l10 4-4.3 1.6L15 20z"/></svg><span class="bl">依選取<br>建立範圍</span></button>
         <button class="rb" id="plSideB" data-side="range" title="目前範圍的屬性：分圖、四周與高程、每一條分界、加入總表（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M8 12h8 M12 8v8"/></svg><span class="bl">屬性</span></button>
-        <button class="rb" id="plMapPB" data-side="map" title="目前範圍每一層的 Volume，點格子換到那張；在「屬性」欄位的「區域與範圍」下面（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M12 4v16 M4 12h16"/><path class="a" d="M14 14h4v4h-4z"/></svg><span class="bl">Volume Index</span></button>
       </div>
-      <div class="gt">建立範圍<span class="help" tabindex="0">?<span class="tip">範圍是要出圖的長方形，超出的部分切掉。開啟時自動選柱子最多的那一棟。<br>・<b>依結構建立範圍</b>：選一棟建築，依柱位自動分圖；已經在總表的會直接打開，不會重做。最下面的「自行輸入範圍」可以自己填座標與高程。<br>・<b>依選取建立範圍</b>：先選取物件，用它們四周加 1 m 當範圍，開著「吸附」時自動貼齊旁邊的範圍，再到「屬性」填要切幾張。<br>・<b>屬性</b>：在右邊欄位調整目前的範圍。要換到總表裡的其他範圍，點右邊欄位的「區域與範圍」清單。<br>・<b>Volume Index</b>：目前範圍的分圖，一格是一張 A1，點格子就換到那張，3D 畫面的 Volume 也會跟著換；可以和「屬性」並排。沒有管線、設備、支撐的格子（虛線）預設不出圖，旁邊的圖會標 DRAWING LIMIT；要出就點它再勾「出這張圖」。</span></span></div>
+      <div class="gt">建立範圍<span class="help" tabindex="0">?<span class="tip">範圍是要出圖的長方形，超出的部分切掉。開啟時自動選柱子最多的那一棟。<br>・<b>依結構建立範圍</b>：選一棟建築，依柱位自動分圖；已經在總表的會直接打開，不會重做。最下面的「自行輸入範圍」可以自己填座標與高程。<br>・<b>依選取建立範圍</b>：先選取物件，用它們四周加 1 m 當範圍，開著「吸附」時自動貼齊旁邊的範圍，再到「屬性」填要切幾張。<br>・<b>屬性</b>：在右邊欄位調整目前的範圍。要換到總表裡的其他範圍，點右邊欄位的「區域與範圍」清單。</span></span></div>
     </div>
     <div class="grp" id="plBm">
       <div class="gb">
