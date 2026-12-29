@@ -294,7 +294,7 @@
       <button role="tab" id="tab-info" aria-controls="page-info" aria-selected="false" tabindex="-1">Info</button>
       <button role="tab" id="tab-plan" aria-controls="page-plan" aria-selected="false" tabindex="-1">平面圖</button>
     </div>
-    <span class="opHelp">操作說明<span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>雙擊：聚焦並設為軸心；軸心在「常用」頁、近／遠截面在「顯示」頁設定</span></span></span>
+    <span class="opHelp">操作說明<span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>Ctrl＋點選：多選，再點一次取消（選集樹也可以，另可用 Shift＋點選連續選取）<br>雙擊：聚焦並設為軸心；軸心在「常用」頁、近／遠截面在「顯示」頁設定</span></span></span>
     <button id="ribToggle" title="收合工具列" aria-label="收合工具列" aria-expanded="true">▴</button>
   </div>
   <div class="page" id="page-file" role="tabpanel" aria-labelledby="tab-file">
@@ -342,7 +342,7 @@
     </div>
     <div class="grp">
       <div class="gb">
-        <button class="rb" id="pivotSel" title="以選取物件為軸心" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4 M12 17v4 M3 12h4 M17 12h4"/><circle class="a" cx="12" cy="12" r="3.5"/></svg><span class="bl">設為軸心</span></button>
+        <button class="rb" id="pivotSel" title="以選取物件為軸心（選了多個時取整組的中心）" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4 M12 17v4 M3 12h4 M17 12h4"/><circle class="a" cx="12" cy="12" r="3.5"/></svg><span class="bl">設為軸心</span></button>
         <div class="st">
           <div class="row"><select id="pivot" aria-label="軸心位置" title="軸心位置"><option value="fixed">固定（目前位置）</option><option value="follow">點選物件時設為軸心</option></select></div>
           <div class="row"><button id="pivotCenter" disabled>軸心回場景中心</button></div>
@@ -352,7 +352,7 @@
     </div>
     <div class="grp">
       <div class="gb">
-        <label class="rb tbtn" title="框選：在畫面上拖曳出矩形，選取中心落在框內的物件（右側可批次調整、統計）"><input type="checkbox" id="boxMode"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v12H4z" stroke-dasharray="3 2"/><path class="a" d="M12 11l9 4-4 1.5L15.5 21z"/></svg><span class="bl">框選</span></label>
+        <label class="rb tbtn" title="框選：在畫面上拖曳出矩形，選取中心落在框內的物件（右側可批次調整、統計）；按住 Ctrl 拖曳＝加進目前的選取"><input type="checkbox" id="boxMode"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v12H4z" stroke-dasharray="3 2"/><path class="a" d="M12 11l9 4-4 1.5L15.5 21z"/></svg><span class="bl">框選</span></label>
         <label class="rb tbtn" title="量距：在物件表面點兩下量距離（Esc 清除）"><input type="checkbox" id="measMode"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15L15 3l6 6L9 21z"/><path class="a" d="M7 11l2 2 M10 8l3 3 M13 5l2 2"/></svg><span class="bl">量距</span></label>
       </div>
       <div class="gt">選取與量測</div>
@@ -575,7 +575,7 @@
     </section>
   </div>
   <div id="infoWrap"><h1>選取的物件</h1>
-  <div id="info" class="hint">點選畫面中的物件。</div></div>
+  <div id="info" class="hint">點選畫面中的物件；按住 Ctrl 可選多個。</div></div>
   <div id="tankPane" class="shPane" hidden>
     <h1>Nozzle &amp; Platform<button id="tkClose" title="關閉，回到物件屬性（Esc）">關閉</button></h1>
     <div id="tkName"></div>
@@ -1980,7 +1980,20 @@
     group = g && g.idx ? g : null;
     selected = null; selPart = -1; panelObj = null;
     if (group) showGroup(); else showInfo(null);
+    document.getElementById("pivotSel").disabled = !(group && group.idx.length);
     markTreeSel(); requestDraw();
+  }
+  function setSelection(idx) {                      // 多選的結果：沒有 → 清掉；一個 → 單選（可看屬性、調整）；多個 → 群組面板
+    if (idx.length > 1) selectGroup({ key: "multi", label: idx.length + " 個物件", src: "多選", idx: idx });
+    else selectObject(idx.length ? scene.items[idx[0]] : null);
+  }
+  function toggleSelection(ids, addOnly) {          // Ctrl＋點選／框選：ids 全都已選時移除，否則補進目前的選取（addOnly＝只加不減）
+    var cur = group ? group.idx : selected ? [selected.sid] : [], has = {}, hit = {}, add;
+    cur.forEach(function (i) { has[i] = 1; });
+    add = ids.filter(function (i) { return !has[i]; });
+    if (!add.length && (addOnly || !ids.length)) return;
+    ids.forEach(function (i) { hit[i] = 1; });
+    setSelection(add.length ? cur.concat(add) : cur.filter(function (i) { return !hit[i]; }));
   }
   function groupStats(idx) {
     var kinds = {}, byNps = {}, total = 0, vcount = 0;
@@ -2129,6 +2142,7 @@
 
   // ---------- 選集樹（展開時才建子節點）、來源檔、集合 ----------
   var treeOpen = {}, treeSel = null;               // treeSel：目前選取的清單列（"n:12"、"m:0"、"s:3"）
+  var treeSelN = {}, treeAnchor = -1;               // treeSelN：多選時各成員的節點；treeAnchor：上次點的節點（Shift 連選的起點）
   var TREE_MAX = 400;                               // 一層最多先列出幾個子節點
   function renderTree() {
     var box = document.getElementById("tree");
@@ -2145,7 +2159,7 @@
         var n = N[id]; if (!n) return;
         var leaf = !n.ch.length, open = treeOpen[id], o = n.item >= 0 ? scene.items[n.item] : null;
         var col = o ? "rgb(" + KIND_BY_ID[o.kind].color.join(",") + ")" : "";
-        h.push("<div class='tn" + (n.off ? " off" : "") + (treeSel === "n:" + id ? " sel" : "") + "' data-n='" + id + "' style='padding-left:" + (2 + depth * 8) + "px' title='" + esc(n.name + (n.cls ? "（" + n.cls + "）" : "")) + "'>" +
+        h.push("<div class='tn" + (n.off ? " off" : "") + (treeSel === "n:" + id || treeSelN[id] ? " sel" : "") + "' data-n='" + id + "' style='padding-left:" + (2 + depth * 8) + "px' title='" + esc(n.name + (n.cls ? "（" + n.cls + "）" : "")) + "'>" +
           "<span class='tw" + (leaf ? "" : open ? " ar open" : " ar") + "'></span><input type='checkbox'" + (n.off ? "" : " checked") + " title='顯示／隱藏'>" +
           (o ? "<span class='sw' style='width:8px;height:8px;background:" + col + "'></span>" : "") +
           "<span class='tl'>" + esc(n.name || "（無名稱）") + "</span>" + (leaf ? "" : "<span class='tc'>" + n.cnt + "</span>") + "</div>");
@@ -2159,12 +2173,17 @@
   }
   function markTreeSel() {
     var cur = group ? group.key : (selected && selected.node >= 0 ? "n:" + selected.node : null);
-    treeSel = cur;
+    treeSel = cur; treeSelN = {};
+    if (group && (cur === "multi" || cur === "box")) {   // 多選、框選：成員那一列，以及底下全部選到的上層都標示（收合時才看得出選了哪些）
+      var N = scene.tree.nodes, cnt = {};
+      group.idx.forEach(function (i) { for (var q = scene.items[i].node; q >= 0 && N[q]; q = N[q].p) cnt[q] = (cnt[q] || 0) + 1; });
+      for (var c in cnt) if (cnt[c] === N[c].cnt) treeSelN[c] = 1;
+    }
     ["tree", "models", "sets"].forEach(function (b) {
       var rows = document.getElementById(b).querySelectorAll(".tn");
       for (var i = 0; i < rows.length; i++) {
         var k = rows[i].getAttribute("data-n") != null ? "n:" + rows[i].getAttribute("data-n") : rows[i].getAttribute("data-k");
-        rows[i].classList.toggle("sel", k === cur);
+        rows[i].classList.toggle("sel", k === cur || (k.charAt(0) === "n" && !!treeSelN[k.slice(2)]));
       }
     });
   }
@@ -2173,12 +2192,27 @@
     var id = +row.getAttribute("data-n"), n = scene.tree.nodes[id];
     if (e.target.tagName === "INPUT") { n.off = !e.target.checked; row.classList.toggle("off", n.off); applyVisibility(); return; }
     if (e.target.classList.contains("tw")) { if (n.ch.length) { treeOpen[id] = !treeOpen[id]; renderTree(); } return; }
+    if (e.shiftKey && treeRange(id)) return;
+    treeAnchor = id;
+    if (e.ctrlKey || e.metaKey) { toggleSelection(nodeItems(id)); return; }
     if (n.item >= 0 && !n.ch.length) { group = null; selectObject(scene.items[n.item]); return; }
     if (n.ch.length && !treeOpen[id]) { treeOpen[id] = 1; renderTree(); }
     selectGroup({ key: "n:" + id, label: n.name || "（無名稱）", src: "選集樹", idx: nodeItems(id) });
   });
+  // Shift＋點選：選取起點到這一列之間的所有列；中間展開著的上層不算（它的子項目已各自列出，算進去會選到範圍外）
+  function treeRange(id) {
+    var ids = [].map.call(document.querySelectorAll("#tree .tn"), function (x) { return +x.getAttribute("data-n"); }), a = ids.indexOf(treeAnchor), b = ids.indexOf(id), has = {}, out = [];
+    if (a < 0 || b < 0) return false;
+    ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function (q) {
+      if (q !== id && q !== treeAnchor && treeOpen[q] && scene.tree.nodes[q].ch.length) return;
+      nodeItems(q).forEach(function (i) { if (!has[i]) { has[i] = 1; out.push(i); } });
+    });
+    setSelection(out);
+    return true;
+  }
+  document.getElementById("tree").addEventListener("mousedown", function (e) { if (e.shiftKey) e.preventDefault(); });   // 不要變成反白文字
   document.getElementById("tree").addEventListener("dblclick", function (e) {
-    var row = e.target.closest(".tn"); if (!row || !scene || e.target.tagName === "INPUT") return;
+    var row = e.target.closest(".tn"); if (!row || !scene || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.shiftKey) return;
     fitItems(nodeItems(+row.getAttribute("data-n")).map(function (i) { return scene.items[i]; }));
   });
   function buildModelList() {
@@ -2235,12 +2269,17 @@
   document.getElementById("showAll").addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); showAll(); if (group) showGroup(); });
 
   // 縮放到一組物件（依外框）
-  function fitItems(list) {
+  function groupBox(list) {                         // 一組物件合起來的外框 { lo, hi, center }
     list = list.filter(function (o) { return o && o.bmin; });
-    if (!list.length) return;
+    if (!list.length) return null;
     var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     list.forEach(function (o) { for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], o.bmin[k]); hi[k] = Math.max(hi[k], o.bmax[k]); } });
-    cam.target = [(lo[0] + hi[0]) / 2 - scene.center[0], (lo[1] + hi[1]) / 2 - scene.center[1], (lo[2] + hi[2]) / 2 - scene.center[2]];
+    return { lo: lo, hi: hi, center: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2] };
+  }
+  function fitItems(list) {
+    var B = groupBox(list); if (!B) return;
+    var lo = B.lo, hi = B.hi;
+    setPivot(B);
     var r = Math.sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[1] - lo[1]) * (hi[1] - lo[1]) + (hi[2] - lo[2]) * (hi[2] - lo[2])) / 2;
     cam.dist = Math.max(0.5, r / Math.sin(Math.atan(TAN)) * 1.1);
     requestDraw();
@@ -4139,7 +4178,7 @@
         }
       }
       if (group) {                                   // 群組選取（集合、樹節點、框選…）：每個成員畫成黃色
-        var gi = group.idx;
+        var gi = group.idx.filter(function (i) { return vis(scene.items[i]); });
         setMain(vp, b, 0, true);
         for (var q = 0; q < gi.length; q++) if (S.opq.item[gi[q]]) drawKinds(S.opq, gl.TRIANGLES, null, gi[q]);
         if (MG) {
@@ -4158,7 +4197,7 @@
     gl.uniform1f(progLine.u.u_tint, 0);
     drawKinds(S.line, gl.TRIANGLES);
     if (si >= 0 && S.line.item[si] && vis(selected)) { gl.uniform1f(progLine.u.u_tint, 1); gl.uniform1f(progLine.u.u_width, 3 * dpr); drawKinds(S.line, gl.TRIANGLES, null, si); }
-    if (group) { gl.uniform1f(progLine.u.u_tint, 1); gl.uniform1f(progLine.u.u_width, 3 * dpr); group.idx.forEach(function (i) { if (S.line.item[i]) drawKinds(S.line, gl.TRIANGLES, null, i); }); }
+    if (group) { gl.uniform1f(progLine.u.u_tint, 1); gl.uniform1f(progLine.u.u_width, 3 * dpr); group.idx.forEach(function (i) { if (S.line.item[i] && vis(scene.items[i])) drawKinds(S.line, gl.TRIANGLES, null, i); }); }
 
     gl.enable(gl.BLEND);
     if (!wireOnly) {
@@ -4362,9 +4401,9 @@
   });
   cv.addEventListener("pointerup", function (e) {
     var rc = cv.getBoundingClientRect();
-    if (drag && drag.box && drag.moved) boxSelect(drag.sx - rc.left, drag.sy - rc.top, e.clientX - rc.left, e.clientY - rc.top);
+    if (drag && drag.box && drag.moved) boxSelect(drag.sx - rc.left, drag.sy - rc.top, e.clientX - rc.left, e.clientY - rc.top, e.ctrlKey || e.metaKey);
     else if (drag && !drag.moved && document.getElementById("measMode").checked && scene) measureClick(e.clientX - rc.left, e.clientY - rc.top);
-    else if (drag && !drag.moved) pick(e.clientX, e.clientY, false);
+    else if (drag && !drag.moved) pick(e.clientX, e.clientY, false, e.ctrlKey || e.metaKey);
     document.getElementById("boxSel").style.display = "none";
     drag = null;
     document.getElementById("pivotX").style.display = "none";
@@ -4390,6 +4429,7 @@
     requestDraw();
   }, { passive: false });
   cv.addEventListener("dblclick", function (e) {
+    if (e.ctrlKey || e.metaKey) return;              // 快速連續 Ctrl＋點選不算雙擊
     var o = pick(e.clientX, e.clientY, true);
     if (o) {
       cam.target = [o.center[0] - scene.center[0], o.center[1] - scene.center[1], o.center[2] - scene.center[2]];
@@ -4404,35 +4444,40 @@
     var ex = a[0] + t * dx - x, ey = a[1] + t * dy - y;
     return ex * ex + ey * ey <= tol * tol;
   }
-  function pick(cx, cy, quiet) {
+  function pick(cx, cy, quiet, multi) {              // multi＝Ctrl＋點選：加入或移除；點到空白處時保留原本的選取
     var r = cv.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, hit = null;
     if (gl && scene) hit = pickId(x, y) || pickLine(x, y);
-    if (!quiet || hit) selectObject(hit);
+    if (multi) { if (hit) { toggleSelection([hit.sid]); if (group && group.idx.indexOf(hit.sid) >= 0) revealInTree(hit); } }
+    else if (!quiet || hit) selectObject(hit);
     return hit;
   }
   function selectObject(o) {
     group = null; selected = o; showInfo(o);
     if (o && document.getElementById("pivot").value === "follow") setPivot(o);
     document.getElementById("pivotSel").disabled = !o;
-    if (o && o.node >= 0 && scene.tree) {          // 選集樹展開到這個物件並捲到可見處
+    revealInTree(o);
+    requestDraw();
+  }
+  function revealInTree(o) {                        // 選集樹展開到這個物件並捲到可見處
+    if (o && o.node >= 0 && scene.tree) {
       var N = scene.tree.nodes, changed = false;
       for (var q = N[o.node].p; q >= 0 && N[q]; q = N[q].p) if (!treeOpen[q]) { treeOpen[q] = 1; changed = true; }
       if (changed) renderTree();
     }
     markTreeSel();
     if (o && o.node >= 0) { var row = document.querySelector("#tree .tn[data-n='" + o.node + "']"); if (row) row.scrollIntoView({ block: "nearest" }); }
-    requestDraw();
   }
 
   // ---------- 框選與量距 ----------
   // 框選：拖曳出矩形，外框中心投影在框內、且在相機前方的顯示中物件 → 群組選取
-  function boxSelect(x0, y0, x1, y1) {
+  function boxSelect(x0, y0, x1, y1, add) {          // add＝按住 Ctrl：加進目前的選取
     var vp = viewProj(basis()), lx = Math.min(x0, x1), hx = Math.max(x0, x1), ly = Math.min(y0, y1), hy = Math.max(y0, y1), c = scene.center, out = [];
     scene.items.forEach(function (o) {
       if (!vis(o)) return;
       var p = project([o.center[0] - c[0], o.center[1] - c[1], o.center[2] - c[2]], vp);
       if (p && p[0] >= lx && p[0] <= hx && p[1] >= ly && p[1] <= hy) out.push(o.sid);
     });
+    if (add) { toggleSelection(out, true); return; }
     selectGroup({ key: "box", label: out.length + " 個物件", src: "框選", idx: out });
   }
   // 量距：點物件表面兩點。點到的物件用 id 緩衝找，再用射線和該物件的三角形求交點（真實網格用已套用調整的頂點）
@@ -4524,7 +4569,9 @@
     cam.target = [o.center[0] - scene.center[0], o.center[1] - scene.center[1], o.center[2] - scene.center[2]];
   }
   document.getElementById("pivotSel").addEventListener("click", function () {
-    if (selected) { setPivot(selected); requestDraw(); }
+    if (selected) setPivot(selected);
+    else if (group && group.idx.length) { var B = groupBox(group.idx.map(function (i) { return scene.items[i]; })); if (B) setPivot(B); }
+    requestDraw();
   });
   document.getElementById("pivotCenter").addEventListener("click", function () {
     if (scene) { cam.target = [0, 0, 0]; requestDraw(); }
@@ -4637,7 +4684,7 @@
     var el = document.getElementById("info");
     syncSheet();
     if (o !== panelObj) { selPart = -1; panelObj = o; }
-    if (!o) { el.className = "hint"; el.textContent = "點選畫面中的物件。"; return; }
+    if (!o) { el.className = "hint"; el.textContent = "點選畫面中的物件；按住 Ctrl 可選多個。"; return; }
     el.className = "";
     var p = params(o), k = KIND_BY_ID[o.kind];
     var h = "<p><span class='tag' style='border-color:rgb(" + k.color.join(",") + ")'>" + esc(k.label) + "</span> <b>" + esc(o.src.displayName) + "</b></p>";
@@ -9549,7 +9596,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
         var sc = buildScene(data);
         if (!sc) { alert("沒有可繪製的物件（都沒有外框）。"); return; }
         scene = sc; meshData = null;
-        selected = null; group = null; isolate = null; manHid = {}; treeOpen = {}; measure.pts = []; showInfo(null);
+        selected = null; group = null; isolate = null; manHid = {}; treeOpen = {}; treeSelN = {}; treeAnchor = -1; measure.pts = []; showInfo(null);
         if (mesh) attachMeshes(mesh);
         return precomputeShells().then(function () {
           progress("gpu", 0, "建立繪圖資料…", meshData ? meshData.tris.toLocaleString() + " 個三角形" : "");
