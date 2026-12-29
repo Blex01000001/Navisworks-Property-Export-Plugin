@@ -207,9 +207,14 @@
   #sheetPaper svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; }
   /* 出圖（支撐圖、Nozzle & Platform 共用）：右側是設定欄；3D 與圖紙並排，可切換成只看圖紙或只看模型 */
   body.shOn:not(.planOn) { --infoW: 320px; } body.shOn:not(.planOn) aside.right { display: block; }
-  body.shOn:not(.shSheet):not(.shModel) #sheet { left: 50%; border-left: 1px solid var(--line); }
-  body.shOn:not(.shSheet):not(.shModel) #cv { width: 50%; }
-  body.shOn:not(.shSheet):not(.shModel) #meshStat { left: 25%; max-width: calc(50% - 20px); }
+  body.shOn:not(.shSheet):not(.shModel) #sheet { left: var(--shX, 50%); border-left: 1px solid var(--line); }
+  body.shOn:not(.shSheet):not(.shModel) #cv { width: var(--shX, 50%); }
+  /* 模型與圖紙中間的分隔線：左右拖曳改比例 */
+  #shSplit { display: none; position: absolute; top: 0; bottom: 0; left: var(--shX, 50%); width: 11px; margin-left: -5px; z-index: 7; cursor: col-resize; touch-action: none; outline: none; }
+  body.shOn:not(.shSheet):not(.shModel) #shSplit { display: block; } body.bmOn #shSplit { bottom: 42%; }
+  #shSplit::before { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 3px; } #shSplit:hover::before, #shSplit:focus-visible::before, #shSplit.drag::before { background: var(--accent); }
+  #shSplit::after { content: ""; position: absolute; top: 50%; left: 2px; width: 7px; height: 36px; margin-top: -18px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 4px; background: var(--panel); }
+  body.shOn:not(.shSheet):not(.shModel) #meshStat { left: calc(var(--shX, 50%) / 2); max-width: calc(var(--shX, 50%) - 20px); }
   body.shModel #sheet { display: none; }
   body.shOn .shBar { flex-wrap: wrap; } body.shOn #sheetMsg { flex-basis: 120px; }
   .shPane h1 { display: flex; align-items: center; gap: 6px; } .shPane h1 button { margin-left: auto; padding: 0 8px; font-size: 12px; }
@@ -511,6 +516,7 @@
     <div class="shBar"><b>預覽</b><span id="sheetMsg" role="status"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
     <div id="sheetPaper"></div>
   </div>
+  <div id="shSplit" role="separator" aria-orientation="vertical" aria-label="模型與圖紙的分界" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="左右拖曳調整模型與圖紙的大小；雙擊恢復平分"></div>
   <div id="plFloat" class="bmMsg" role="status"></div>
   <div id="prAll" aria-hidden="true"></div>
   <div id="bmPane" role="region" aria-label="Volume 總表" hidden>
@@ -8511,6 +8517,18 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.body.classList.toggle("shSheet", on && v === "sheet"); document.body.classList.toggle("shModel", on && v === "model");
     resetSheetView(); resize();
   }
+  // 模型與圖紙的分界：拖曳、方向鍵調整，雙擊恢復平分；三種圖共用，記在瀏覽器
+  var shSplit = document.getElementById("shSplit"), shPct = 50;
+  function shSplitAt(x, save) {
+    shPct = isFinite(x) ? Math.max(15, Math.min(85, x)) : 50; document.body.style.setProperty("--shX", shPct.toFixed(2) + "%"); shSplit.setAttribute("aria-valuenow", Math.round(shPct));
+    if (save) try { localStorage.setItem("shSplit", shPct.toFixed(2)); } catch (e) {}
+  }
+  try { shSplitAt(parseFloat(localStorage.getItem("shSplit") || "50")); } catch (e) { shSplitAt(50); }
+  shSplit.addEventListener("pointerdown", function (e) { if (e.button) return; shSplit.setPointerCapture(e.pointerId); shSplit.classList.add("drag"); });
+  shSplit.addEventListener("pointermove", function (e) { if (!shSplit.classList.contains("drag")) return; var r = shSplit.parentNode.getBoundingClientRect(); shSplitAt((e.clientX - r.left) / r.width * 100); resize(); });
+  ["pointerup", "pointercancel"].forEach(function (t) { shSplit.addEventListener(t, function () { if (shSplit.classList.contains("drag")) { shSplit.classList.remove("drag"); shSplitAt(shPct, true); } }); });
+  shSplit.addEventListener("dblclick", function () { shSplitAt(50, true); resize(); });
+  shSplit.addEventListener("keydown", function (e) { var d = { ArrowLeft: -2, ArrowRight: 2 }[e.key]; if (d) { shSplitAt(shPct + d, true); resize(); e.preventDefault(); } });
   function setPane(kind) {                                            // kind："support"／"tank"／"plan"／""（關閉）
     var tank = kind === "tank", plan = kind === "plan", at = tank ? "tk" : plan ? "pl" : "sup";
     if (tank && !tk.on) tk.sel = null;
