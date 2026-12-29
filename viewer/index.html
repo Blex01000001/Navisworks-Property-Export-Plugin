@@ -454,6 +454,13 @@
       </div>
       <div class="gt">區域<span class="help" tabindex="0">?<span class="tip">要出圖的整個區域或建築（模型座標，mm）；東、北為正，西、南為負，上、下是標高。超出的部分切掉。<br>・「建築」：開啟時自動選柱子最多的那一棟並依柱位分圖；換一棟會重新分圖。<br>・<b>自訂區域</b>：在「建築」選「自訂區域」，再設定範圍，到「分圖」填要切幾張；不會動到總表裡已經有的區域。<br>・「選取的」：用目前選取的物件加 1 m；「全部」：整個模型。兩個都會開始自訂區域。</span></span></div>
     </div>
+    <div class="grp" id="plBm">
+      <div class="gb">
+        <button class="rb" id="bmBtn" title="全廠平面圖 Volume 的總表，不用載入模型也能看"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M3 9h18 M3 14.500h18"/><path class="a" d="M9 4v16"/></svg><span class="bl">總表</span></button>
+        <div class="st" data-plan><div class="row"><span id="bmState"></span><button id="bmAdd" title="把這一區存進全廠的總表">加入總表</button></div><div class="row"><label><input type="checkbox" id="bmSnap"> 吸附</label></div><div class="row"><label><input type="checkbox" class="bmShow"> 顯示其他區域</label></div></div>
+      </div>
+      <div class="gt">總表<span class="help" tabindex="0">?<span class="tip">把這一區的 Volume 存進全廠的總表，隔壁的圖號就會自動帶入，不用手動輸入；沒有圖相鄰的地方標 DRAWING LIMIT。<br>・<b>吸附</b>：拖「區域範圍」「分圖」的滑桿時，靠近隔壁區的面或柱線（0.5 m 內）會自動貼上去；兩區貼在一起的面會<b>一起移動</b>，並列出受影響的圖。直接輸入數值時不吸附。<br>・關閉吸附就只移動目前這一區，隔壁不動；有縫隙或重疊會在表格的「檢查」標出來。<br>・加入總表後圖號就固定，中間多切一張時接在最大號後面；改「起始圖號」或按表格的「重新編號」才會整區重編。</span></span></div>
+    </div>
     <div class="grp" data-plan>
       <div class="gb">
         <button class="rb" id="plColPB" title="認到的柱位清單與柱號" aria-expanded="false" aria-controls="plColP"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5z M14 4h5v16h-5z"/><path class="a" d="M3 12h18"/></svg><span class="bl">柱位 ▾</span></button>
@@ -475,13 +482,6 @@
         <button class="rb" id="plTagPB" data-side="tag" title="圖上要標、要畫哪些（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v3H4z M4 10.500h3v3H4z M4 16h3v3H4z"/><path class="a" d="M10 6.500h10 M10 12h10 M10 17.500h10"/></svg><span class="bl">顯示項目</span></button>
       </div>
       <div class="gt">圖紙</div>
-    </div>
-    <div class="grp" id="plBm">
-      <div class="gb">
-        <button class="rb" id="bmBtn" title="全廠平面圖 Volume 的總表，不用載入模型也能看"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M3 9h18 M3 14.500h18"/><path class="a" d="M9 4v16"/></svg><span class="bl">總表</span></button>
-        <div class="st" data-plan><div class="row"><span id="bmState"></span><button id="bmAdd" title="把這一區存進全廠的總表">加入總表</button></div><div class="row"><label><input type="checkbox" id="bmSnap"> 吸附</label></div><div class="row"><label><input type="checkbox" class="bmShow"> 顯示其他區域</label></div></div>
-      </div>
-      <div class="gt">總表<span class="help" tabindex="0">?<span class="tip">把這一區的 Volume 存進全廠的總表，隔壁的圖號就會自動帶入，不用手動輸入；沒有圖相鄰的地方標 DRAWING LIMIT。<br>・<b>吸附</b>：拖「區域範圍」「分圖」的滑桿時，靠近隔壁區的面或柱線（0.5 m 內）會自動貼上去；兩區貼在一起的面會<b>一起移動</b>，並列出受影響的圖。直接輸入數值時不吸附。<br>・關閉吸附就只移動目前這一區，隔壁不動；有縫隙或重疊會在表格的「檢查」標出來。<br>・加入總表後圖號就固定，中間多切一張時接在最大號後面；改「起始圖號」或按表格的「重新編號」才會整區重編。</span></span></div>
     </div>
     <div id="plColP" class="pop shPane plp" role="dialog" aria-label="柱子與柱號" hidden><h2>柱子與柱號</h2><div class="row"><span id="plColMsg" role="status"></span></div><details class="fold" id="plColFold"><summary></summary><div id="plColList" role="group" aria-label="柱位"></div></details><div class="tkc"><span>西→東</span><input type="text" id="plAx0" class="plt" placeholder="自動：1,2,3…" aria-label="由西到東的柱號"></div>
       <div class="tkc"><span>南→北</span><input type="text" id="plAx1" class="plt" placeholder="自動：A,B,C…" aria-label="由南到北的柱號"></div></div>
