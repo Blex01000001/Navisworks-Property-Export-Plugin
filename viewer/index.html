@@ -6228,7 +6228,7 @@
     function f(x) { return Math.round(x * 1000) / 1000; }
     var css = ".shs text{font-family:'Microsoft JhengHei','Noto Sans CJK TC',Arial,sans-serif;fill:#000}.shs .lab{fill:#555}.shs path{fill:none;stroke:#000;stroke-linecap:round;stroke-linejoin:round}" +
       ".shs .bord{stroke-width:.7}.shs .vis{stroke-width:.3}.shs .thin{stroke-width:.18}.shs .sym{stroke-width:.25}.shs .hid{stroke-width:.15;stroke-dasharray:2 1;stroke-linecap:butt}.shs .cl{stroke-width:.13;stroke-dasharray:3 .8 .8 .8}.shs .dim{stroke-width:.13}.shs .ph{stroke-width:.18;stroke-dasharray:5 1 1 1 1 1}.shs .adj{stroke-width:.13;stroke-dasharray:4 .8 .8 .8 .8 .8;stroke-linecap:butt}.shs .fill{fill:#000;stroke:none}" +
-      ".shs .frm{stroke-width:.3}.shs .pp{stroke-width:.25}.shs .in{stroke-width:.13;stroke-dasharray:1.6 .8;stroke-linecap:butt}.shs .eq{stroke-width:.3}.shs .sp{stroke-width:.18}.shs .st{stroke-width:.18;stroke:#555}.shs .cv{stroke-width:.13;stroke:#777}.shs .ac{stroke-width:.13;stroke:#555}.shs .gl{stroke-width:.13;stroke-dasharray:8 1.2 1.2 1.2;stroke-linecap:butt}.shs .co{stroke-width:.13}.shs .ld{stroke-width:.15;stroke:#0b7f82}.shs .ml{stroke-width:.7;stroke-dasharray:12 2 2 2 2 2;stroke-linecap:butt}.shs.halo text{paint-order:stroke;stroke:#fff;stroke-width:.9;stroke-linejoin:round}";   // 圖直接放進網頁：選擇器限定在圖內，才不會改到工具列圖示
+      ".shs .frm{stroke-width:.3}.shs .pp{stroke-width:.25}.shs .in{stroke-width:.13;stroke-dasharray:1.6 .8;stroke-linecap:butt}.shs .eq{stroke-width:.3}.shs .sp{stroke-width:.18}.shs .st{stroke-width:.18;stroke:#555}.shs .cv{stroke-width:.13;stroke:#777}.shs .ac{stroke-width:.13;stroke:#555}.shs .gl{stroke-width:.13;stroke-dasharray:8 1.2 1.2 1.2;stroke-linecap:butt}.shs .co{stroke-width:.13}.shs .ks{stroke-width:.09}.shs .ka{stroke-width:.13;stroke:#d00000}.shs .ld{stroke-width:.15;stroke:#0b7f82}.shs .ml{stroke-width:.7;stroke-dasharray:12 2 2 2 2 2;stroke-linecap:butt}.shs.halo text{paint-order:stroke;stroke:#fff;stroke-width:.9;stroke-linejoin:round}";   // 圖直接放進網頁：選擇器限定在圖內，才不會改到工具列圖示
     var paths = {}, txt = "";
     function add(c, d) { (paths[c] || (paths[c] = [])).push(d); }
     function one(e) {
@@ -6255,8 +6255,8 @@
   var SHEET_LAYERS = [["SUP-VISIBLE", 7, "CONTINUOUS", 35], ["SUP-HIDDEN", 8, "HIDDEN", 18], ["SUP-CENTER", 1, "CENTER", 13], ["SUP-PIPE", 6, "PHANTOM", 18],
     ["SUP-DIM", 3, "CONTINUOUS", 13], ["SUP-BORDER", 7, "CONTINUOUS", 70], ["SUP-FRAME", 7, "CONTINUOUS", 18], ["SUP-TEXT", 7, "CONTINUOUS", 18], ["SUP-ADJACENT", 6, "PHANTOM", 13],
     ["PLAN-PIPE", 7, "CONTINUOUS", 25], ["PLAN-EQUIPMENT", 5, "CONTINUOUS", 30], ["PLAN-SUPPORT", 4, "CONTINUOUS", 18], ["PLAN-STEEL", 8, "CONTINUOUS", 18], ["PLAN-CIVIL", 8, "CONTINUOUS", 13], ["PLAN-ACCESS", 9, "CONTINUOUS", 13],
-    ["PLAN-GRID", 1, "CENTER", 13], ["PLAN-CALLOUT", 2, "CONTINUOUS", 13], ["PLAN-MATCHLINE", 7, "PHANTOM", 70], ["PLAN-FRAME", 7, "CONTINUOUS", 30], ["PLAN-LOGO", 7, "CONTINUOUS", 18], ["PLAN-INSULATION", 7, "HIDDEN", 13]]; // 第 10 個以後只有管線平面圖用，其他圖不寫進 DXF
-  var SHEET_LAYER_OF = { vis: 0, hid: 1, cl: 2, ph: 3, dim: 4, bord: 5, thin: 6, sym: 6, fill: 6, adj: 8, pp: 9, eq: 10, sp: 11, st: 12, cv: 13, ac: 14, gl: 15, co: 16, ld: 16, ml: 17, frm: 18, "in": 20 };
+    ["PLAN-GRID", 1, "CENTER", 13], ["PLAN-CALLOUT", 2, "CONTINUOUS", 13], ["PLAN-MATCHLINE", 7, "PHANTOM", 70], ["PLAN-FRAME", 7, "CONTINUOUS", 30], ["PLAN-LOGO", 7, "CONTINUOUS", 18], ["PLAN-INSULATION", 7, "HIDDEN", 13], ["PLAN-KEYPLAN", 7, "CONTINUOUS", 9], ["PLAN-THISAREA", 1, "CONTINUOUS", 13]]; // 第 10 個以後只有管線平面圖用，其他圖不寫進 DXF
+  var SHEET_LAYER_OF = { vis: 0, hid: 1, cl: 2, ph: 3, dim: 4, bord: 5, thin: 6, sym: 6, fill: 6, adj: 8, pp: 9, eq: 10, sp: 11, st: 12, cv: 13, ac: 14, gl: 15, co: 16, ld: 16, ml: 17, frm: 18, "in": 20, ks: 21, ka: 22 };
   function sheetDxf(list, sc, S) {
     S = S || SHEET;
     var W = new DxfWriter(), next = 16, F = S.f || 1, LAY = SHEET_LAYERS.slice(0, S.plan ? SHEET_LAYERS.length : 9);
@@ -8059,18 +8059,22 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   }
   // 索引圖（右上角方框）：整個模型（加入總表後是全廠，bmSite）的外廓，這張圖的範圍畫斜線並標 THIS AREA；x、y 是方框左上角。dir 同 buildPlan 的 keyDir，底圖跟著廠北轉
   function planKey(pen, site, R, dir, x, y) {
-    var W = 74, H = 66, B = [Infinity, -Infinity, Infinity, -Infinity], K = [38, 30], Q = planRot(dir[0]), A = [[R[0], R[2]], [R[1], R[2]], [R[1], R[3]], [R[0], R[3]]]; pen.poly("thin", [[x, y], [x + W, y], [x + W, y + H], [x, y + H]], true);
+    var W = 74, H = 66, B = [Infinity, -Infinity, Infinity, -Infinity], N = sheetPen(), M = [Infinity, Infinity, -Infinity, -Infinity], Q = planRot(dir[0]), A = [[R[0], R[2]], [R[1], R[2]], [R[1], R[3]], [R[0], R[3]]]; pen.poly("thin", [[x, y], [x + W, y], [x + W, y + H], [x, y + H]], true);
+    function grow(x, y, w, h) { M = [Math.min(M[0], x - w), Math.min(M[1], y - h), Math.max(M[2], x + w), Math.max(M[3], y)]; }
+    planCompass(N, 0, 0, dir, 18.5);                                    // 方位圖靠右上角：先畫在原點量大小，剩下的地方留給底圖
+    N.list.forEach(function (e) { if (e.k === "T") grow(e.x, e.y, textW(e.s, e.size) * 0.54, e.size); else if (e.k === "E") grow(e.x, e.y + e.b, e.a, 2 * e.b); else (e.pts || [e.p.slice(0, 2), e.p.slice(2)]).forEach(function (p) { grow(p[0], p[1], 0, 0); }); });
+    var K = [M[2] - M[0] + 5, M[3] - M[1] + 5]; planCompass(pen, x + W - 2.5 - M[2], y + 2.5 - M[1], dir, 18.5);
     site.out.concat([A]).forEach(function (C) { C.forEach(function (p) { p = Q.p(p); B[0] = Math.min(B[0], p[0]); B[1] = Math.max(B[1], p[0]); B[2] = Math.min(B[2], p[1]); B[3] = Math.max(B[3], p[1]); }); });
     var bw = B[1] - B[0], bh = B[3] - B[2], ua = Math.min((W - 8) / bw, (H - K[1] - 17) / bh), ub = Math.min((W - K[0] - 6) / bw, (H - 14) / bh), side = ub > ua, u = side ? ub : ua;   // 底圖放在方位圖左邊或下面，取畫得比較大的
     var ox = side ? x + 4 + (W - K[0] - 6 - bw * u) / 2 : x + (W - bw * u) / 2, oy = side ? y + 4 + (H - 14 - bh * u) / 2 : y + K[1] + (H - K[1] - 17 - bh * u) / 2;
     function pt(p) { p = Q.p(p); return [ox + (p[0] - B[0]) * u, oy + (B[3] - p[1]) * u]; }
-    site.out.forEach(function (C) { pen.poly("vis", C.map(pt), true); }); site.eq.forEach(function (C) { pen.poly("thin", C.map(pt), true); });
+    site.out.forEach(function (C) { pen.poly("ks", C.map(pt), true); }); site.eq.forEach(function (C) { pen.poly("ks", C.map(pt), true); });
     var bl = site.bay.map(function (s) { return Math.hypot(s[0][0] - s[1][0], s[0][1] - s[1][1]) * u; }).sort(function (a, b) { return a - b; });
-    if (bl.length && bl[bl.length >> 1] >= 0.8) site.bay.forEach(function (s) { var a = pt(s[0]), b = pt(s[1]); pen.line("thin", a[0], a[1], b[0], b[1]); });   // 廠區很大時柱格會糊成一片，不畫
-    var q = A.map(pt), D = q.map(function (p) { return p[0] + p[1]; }), mid = q.map(function (p, i) { var n = q[(i + 1) % 4]; return [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2]; }); pen.poly("vis", q, true); var hs = Math.max(0.4, Math.min(1.2, Math.min(bw, bh, (R[1] - R[0]), (R[3] - R[2])) * u / 3));
+    if (bl.length && bl[bl.length >> 1] >= 0.8) site.bay.forEach(function (s) { var a = pt(s[0]), b = pt(s[1]); pen.line("ks", a[0], a[1], b[0], b[1]); });   // 廠區很大時柱格會糊成一片，不畫
+    var q = A.map(pt), D = q.map(function (p) { return p[0] + p[1]; }), mid = q.map(function (p, i) { var n = q[(i + 1) % 4]; return [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2]; }); pen.poly("ka", q, true); var hs = Math.max(0.4, Math.min(1.2, Math.min(bw, bh, (R[1] - R[0]), (R[3] - R[2])) * u / 3));
     for (var d = Math.min.apply(null, D) + hs; d < Math.max.apply(null, D); d += hs) {   // 45° 斜線（x＋y＝d），切在四邊形裡
       var C = []; q.forEach(function (p, i) { var n = q[(i + 1) % 4], e0 = D[i] - d, e1 = D[(i + 1) % 4] - d; if (e0 > 0 !== e1 > 0) { var t = e0 / (e0 - e1); C.push([p[0] + (n[0] - p[0]) * t, p[1] + (n[1] - p[1]) * t]); } });
-      if (C.length === 2) pen.line("co", C[0][0], C[0][1], C[1][0], C[1][1]);
+      if (C.length === 2) pen.line("ka", C[0][0], C[0][1], C[1][0], C[1][1]);
     }
     var tw = 19, tx, ty, to = mid.reduce(function (a, b) { return side ? (b[0] > a[0] ? b : a) : b[1] > a[1] ? b : a; });   // THIS AREA：底線一端接引線，箭頭指到斜線範圍
     if (side) { tx = Math.min(x + W - tw - 3, Math.max(ox + bw * u, to[0]) + 7); ty = Math.min(y + H - 11, Math.max(y + K[1] + 7, to[1] + 9)); }
@@ -8079,7 +8083,6 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     pen.text(tx + tw / 2, ty - 1, "THIS AREA", 3, { mid: 1, fit: tw - 1 }); pen.line("co", tx, ty, tx + tw, ty); pen.line("co", from, ty, to[0] - e[0] * 2, to[1] - e[1] * 2);
     pen.fill([to, [to[0] - e[0] * 2 - e[1] * 0.5, to[1] - e[1] * 2 + e[0] * 0.5], [to[0] - e[0] * 2 + e[1] * 0.5, to[1] - e[1] * 2 - e[0] * 0.5]]);
     pen.text(x + W / 2, y + H - 4, "KEY PLAN", 3.5, { mid: 1 }); pen.line("thin", x + W / 2 - 11, y + H - 3, x + W / 2 + 11, y + H - 3);
-    planCompass(pen, x + W - K[0] / 2, y + 16, dir, 18.5);
   }
   // 圖框：外框細線、內框，中間是 1～8（由左到右）、A～F（由上到下）的格線
   function planFrame(pen, x0, y0, x1, y1, z) {
