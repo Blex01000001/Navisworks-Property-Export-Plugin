@@ -8968,7 +8968,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var b = e.target.closest("[data-side]"); if (!b) return; var k = b.classList.contains("on") ? "" : b.dataset.side;
     planSide(k); resize(); try { localStorage.setItem("planSide", k || "0"); } catch (e) {}
   });
-  plRows.innerHTML = ["西", "東", "南", "北", "下", "上"].map(function (n, i) {
+  plRows.innerHTML = [0, 1, 2, 3, 5, 4].map(function (i) {                 // 「上」排在「下」的上面；i 是範圍的第幾個面
+    var n = ["西", "東", "南", "北", "下", "上"][i];
     var a = "aria-label='範圍的" + n + "界（mm）'"; return "<div class='tkc' data-i='" + i + "'><span>" + n + "</span><input type='number' step='100' " + a + "><input type='range' step='100' " + a + "></div>";
   }).join("");
   document.getElementById("plScale").innerHTML = "<option value='0'>自動</option>" + SHEET_SCALES.filter(function (s) { return s >= 20 && s <= 500; }).map(function (s) { return "<option value='" + s + "'>1:" + s + "</option>"; }).join("");
