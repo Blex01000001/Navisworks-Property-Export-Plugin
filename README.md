@@ -115,6 +115,6 @@ The full table is in [docs/manual.zh-TW.md, section 5](docs/manual.zh-TW.md#5-å¸
 - The add-in and viewer UI are in Traditional Chinese.
 - Developed against Navisworks Manage 2023; the 2021 and 2022 builds compile but have not been run there yet; the viewer has been tested in Chromium, and some add-in features still await on-site verification (see `docs/TODO.md`).
 - Without meshes, shapes are inferred from bounding boxes and properties, so rotated or unusual parts may fall back to boxes.
-- Insulation is not yet detected on a few parts (couplings, blind flanges, some 1" elbows and small valves).
+- In older exports without colour data, insulation is not detected on a few parts (couplings, blind flanges, some 1" elbows and small valves).
 - Viewer edits are not saved between sessions yet; export DXF or reconstruction parameters to keep them.
 - 2D DXF has no hidden-line removal.

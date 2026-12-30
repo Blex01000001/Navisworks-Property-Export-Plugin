@@ -2792,12 +2792,17 @@
     for (i = 0; i < m.idx.length; i++) if (!k[Math.floor(i / 3)]) { meshVertex(o, m.idx[i], null, v); for (j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], v[j] + c[j]); hi[j] = Math.max(hi[j], v[j] + c[j]); } }
     m.drawn = { scene: scene, box: lo[0] <= hi[0] ? { bmin: lo, bmax: hi, size: sub3(hi, lo) } : o }; return m.drawn.box;
   }
+  function segShell(o) {                                                // 有保溫厚度的物件：半透明、又不是維修空間的分段就是保溫（SP3D 是灰色 #8d8d8d、0.5）
+    var t = transMask(o.mesh), k = t && maintMask(o), n = 0, i; if (!t) return null;
+    for (i = 0; i < t.length; i++) { if (k && k[i]) t[i] = 0; n += t[i]; } return n ? t : null;
+  }
   function hasShell(o) { return insOf(o.sp) > 0 || (o.kind === "equipment" && !!o.mesh && !!o.mesh.segs); }
   function findShell(o) {
     var m = o.mesh;
     if (m.shellDone) return m.shellMask;
     m.shellDone = true;
     if (o.kind === "equipment") return (m.shellMask = transMask(m));      // 設備沒有保溫厚度屬性，但保溫、維修空間在模型裡是半透明的顏色分段
+    if (insOf(o.sp) > 0 && (m.shellMask = segShell(o))) return m.shellMask;     // 匯出檔有顏色分段時直接用，不必從形狀推測
     m.shellMask = insOf(o.sp) > 0 ? (shellByOlet(o) || shellBySkeleton(o) || shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
     if (insOf(o.sp) > 0) m.shellMask = insDiscShell(o, teeBranchShell(o, m.shellMask));
     return m.shellMask;
