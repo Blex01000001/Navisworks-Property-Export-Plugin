@@ -283,7 +283,7 @@
     #page-plan .rb { min-width: 44px; padding: 4px 1px; font-size: 11.5px; } #page-plan .grp { padding: 4px 4px 2px; } #page-plan .gb { gap: 2px; } #page-plan .ic { width: 26px; height: 26px; }
   }
   body.sideMode.sideOn { --infoW: 320px; } body.sideMode.sideOn aside.right { display: block; } body.sideMode.noInfo #infoWrap { display: none; } #supPane .tkg { margin-top: 0; }
-  #supOpt #sheetOpt { flex-direction: column; gap: 1px; } #supOpt label { display: flex; align-items: center; gap: 4px; height: 24px; white-space: nowrap; } #supOpt input { margin: 0; } #supViewAt { margin-left: 6px; } #supViewAt #shView { margin: 0; } #supViewAt button { white-space: nowrap; padding: 3px 9px; } #plSide .tkg:first-child, #plSide > .tkg { margin-top: 0; } #plSide + #infoWrap { margin-top: 20px; } #plSide[hidden] + #infoWrap { margin-top: 0; }
+  #supOpt #sheetOpt { flex-direction: column; gap: 1px; } #supOpt label { display: flex; align-items: center; gap: 4px; height: 24px; white-space: nowrap; } #supOpt input { margin: 0; } #plSide .tkg:first-child, #plSide > .tkg { margin-top: 0; } #plSide + #infoWrap { margin-top: 20px; } #plSide[hidden] + #infoWrap { margin-top: 0; }
   #plSide:not([hidden]) { display: flex; flex-direction: column; gap: 12px; } .shPane .plMode { gap: 0; margin-bottom: 8px; } .plMode button { flex: 1; padding: 2px 0; font-size: 12px; border-radius: 6px 0 0 6px; } .plMode button + button { border-radius: 0 6px 6px 0; margin-left: -1px; } .plMode button[aria-pressed=true] { position: relative; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); } #plMap .no { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; } #plMap g[data-q]:not(.cur):not(:hover) .c { fill: var(--panel); } #plMap text.el { font-weight: 400; fill: var(--muted); } #plMapOf { margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--muted); }
   #plSplit { margin-left: auto; padding: 1px 10px; font-size: 12px; } .plCnt { gap: 8px; } .shPane .plCnt label { gap: 3px; flex: 1; min-width: 0; white-space: nowrap; } .plCnt input[type=number] { flex: 1; width: 0; min-width: 0; }
   #plSide .plSec > .tkg + .tkg { margin-top: 12px; } #bmUndo { margin-left: auto; padding: 1px 10px; font-size: 12px; }
@@ -506,7 +506,6 @@
       <div class="gb">
         <button class="rb" id="sheetBtn" title="顯示或關閉支撐圖的預覽（切換）；先點選一組支撐" aria-pressed="false" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">預覽支撐圖</span></button>
         <button class="rb" id="supBoxOn" data-supset title="在 3D 模型上顯示或隱藏周圍物件的 Volume（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path class="a" d="M4 7.500l8 4.500 8-4.500 M12 12v9"/></svg><span class="bl">顯示 Volume</span></button>
-        <div id="supViewAt" data-supset><div id="shView" role="group" aria-label="預覽畫面"><button data-view="split" title="3D 模型和圖紙並排">並排</button><button data-view="sheet" title="圖紙佔滿整個畫面（Esc 回到並排）">只看圖紙</button><button data-view="model" title="3D 模型佔滿整個畫面">只看模型</button></div></div>
       </div>
       <div class="gt">預覽<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「預覽支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、PipeRun 與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・管中心與 PipeRun 取自支撐托住的管，匯出時要把管線一起選進去。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；再按一次「預覽支撐圖」關掉預覽，這一頁的設定照常可以用；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
     </div>
@@ -629,7 +628,7 @@
     <div id="tkBody">
       <section class="tkg">
       <h2>畫面</h2>
-      <div id="tkViewAt"></div>
+      <div id="shView" role="group" aria-label="預覽畫面"><button data-view="split" title="3D 模型和圖紙並排">並排</button><button data-view="sheet" title="圖紙佔滿整個畫面（Esc 回到並排）">只看圖紙</button><button data-view="model" title="3D 模型佔滿整個畫面">只看模型</button></div>
       <div class="row"><label><input type="checkbox" id="tkBox"> 在模型上顯示分界 Volume</label></div>
       </section>
       <section class="tkg">
@@ -8954,8 +8953,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var tb = document.getElementById("plTb"), was = tbKind(); if (kind === "support") { supPane.appendChild(tb); } else if (was === "support") { plSide.appendChild(tb); }   // 資訊欄的欄位只有一份，跟著目前的設定欄，內容換成那種圖的
     if (tbKind() !== was) { document.getElementById("tbMsg").textContent = ""; fillTb(true); }
     tkPane.hidden = !tank; sideOpen(tank ? "" : kind); document.getElementById("infoWrap").hidden = tank;
-    if (kind) {                                                       // 切換按鈕（平面圖沒有）、尺寸、隱藏線只有一份，放進目前的設定欄（支撐圖在工具列，平面圖在預覽畫面上方）
-      if (!plan) document.getElementById(at + "ViewAt").appendChild(document.getElementById("shView"));
+    if (kind) {                                                       // 尺寸、隱藏線只有一份，放進目前的設定欄（支撐圖在工具列，平面圖在預覽畫面上方）
       document.getElementById(at + "Opt").appendChild(document.getElementById("sheetOpt"));
     }
     shView(tank && shMode === "model" ? "split" : shMode);
@@ -8983,7 +8981,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     supSide(k); resize(); try { localStorage.setItem("supSide", k || "0"); } catch (x) {}
   });
   function closeSheet() { pvOn.plan = pvOn.support = false; var b = tk.on ? tankBtn : sheetKind === "plan" ? planBtn : sheetBtn; showSheet(false); syncSheet(); if (!b.disabled && b.offsetParent) b.focus(); }
-  document.getElementById("shView").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; if (sheetKind === "support") supView(b.dataset.view); else shView(b.dataset.view); });
+  document.getElementById("shView").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) shView(b.dataset.view); });
   document.getElementById("tkClose").addEventListener("click", closeSheet);
   function sheetLook(t) {                                             // 進入時把鏡頭對準要畫的東西（{ lo, hi }）
     var c = scene.center; if (!t || t.err) return;
