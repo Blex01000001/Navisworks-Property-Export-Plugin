@@ -38,7 +38,7 @@
     font: 14px/1.5 system-ui, "Segoe UI", "Microsoft JhengHei", sans-serif;
     display: grid; grid-template-columns: var(--treeW, 260px) minmax(0, 1fr) var(--infoW, 320px); grid-template-rows: auto minmax(0, 1fr);
   }
-  aside { background: var(--panel); border-color: var(--line); border-style: solid; border-width: 0 1px 0 0; padding: 16px; overflow-y: auto; }
+  aside { position: relative; background: var(--panel); border-color: var(--line); border-style: solid; border-width: 0 1px 0 0; padding: 16px; overflow-y: auto; }   /* relative：欄內看不見的 absolute 檔案按鈕要跟著欄位捲動，不然會把整個網頁撐長 */
   aside.right { border-width: 0 0 0 1px; }
   h1 { font-size: 16px; margin: 0 0 4px; }
   h2 { font-size: 12px; margin: 18px 0 6px; color: var(--muted); letter-spacing: .04em; }
