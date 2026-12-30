@@ -5598,10 +5598,11 @@
     return Object.keys(comps).map(function (x) { return comps[x]; });
   }
   // 零件互相貫穿的交線（型鋼插進管夾等）：不同連通區塊的三角形兩兩求交；共平面的接觸面不算
-  function sheetSeams(M) {
+  // N：另一個網格，給了就只求 M 和 N 之間的交線（管子穿出支撐端面的地方）
+  function sheetSeams(M, N) {
     var out = [];
     function apart(p, q) { return p.lo[0] > q.hi[0] || q.lo[0] > p.hi[0] || p.lo[1] > q.hi[1] || q.lo[1] > p.hi[1] || p.lo[2] > q.hi[2] || q.lo[2] > p.hi[2]; }
-    function cut(t, n, p0) {                                        // 三角形 t 與平面的交線段
+    function cut(M, t, n, p0) {                                     // 三角形 t（網格 M）與平面的交線段
       var d = t.v.map(function (i) { return dot(n, sub3(M.V[i], p0)); }), pts = [];
       for (var i = 0; i < 3; i++) {
         var j = (i + 1) % 3;
@@ -5610,13 +5611,14 @@
       return pts.length === 2 ? pts : null;
     }
     var L = M.comps = sheetComps(M);   // 尺寸標註也用這份零件清單
-    for (var i = 0; i < L.length; i++) for (var j = i + 1; j < L.length; j++) {
-      if (apart(L[i], L[j])) continue;
-      var A = L[i].T.filter(function (t) { return !apart(t, L[j]); }), B = L[j].T.filter(function (t) { return !apart(t, L[i]); });
+    var K = N ? sheetComps(N) : L; N = N || M;
+    for (var i = 0; i < L.length; i++) for (var j = K === L ? i + 1 : 0; j < K.length; j++) {
+      if (apart(L[i], K[j])) continue;
+      var A = L[i].T.filter(function (t) { return !apart(t, K[j]); }), B = K[j].T.filter(function (t) { return !apart(t, L[i]); });
       A.forEach(function (ta) {
         B.forEach(function (tb) {
           if (apart(ta, tb) || Math.abs(dot(ta.n, tb.n)) > 0.9999) return;
-          var sa = cut(ta, tb.n, M.V[tb.v[0]]), sb = sa && cut(tb, ta.n, M.V[ta.v[0]]);
+          var sa = cut(M, ta, tb.n, N.V[tb.v[0]]), sb = sa && cut(N, tb, ta.n, M.V[ta.v[0]]);
           if (!sb) return;
           var u = norm(cross(ta.n, tb.n)), o = sa[0], q = [0, dot(sub3(sa[1], o), u)].sort(function (x, y) { return x - y; });
           var w = [dot(sub3(sb[0], o), u), dot(sub3(sb[1], o), u)].sort(function (x, y) { return x - y; });
@@ -6593,7 +6595,7 @@
     B.forEach(function (b, k) { M = sheetClip(M, F.ax[k], b[0], 1); M = sheetClip(M, F.ax[k], b[1], -1); });
     if (M.T.length > SHEET_MAX_TRI) return { items: L, err: 1 };
     if (!M.T.length) return { items: [], M: M, E: [] };
-    var E = sheetCutEdges(M, sheetEdges(M)).concat(M.T.length > 20000 ? [] : sheetSeams(M)); sheetCurves(M, E);
+    var E = sheetCutEdges(M, sheetEdges(M)).concat(M.T.length > 20000 ? [] : sheetSeams(M), sheetSeams(M, F.M)); sheetCurves(M, E);   // 和支撐的交線：管子穿出支撐端面的截面
     return { items: L, M: M, E: E.concat(M.lines) };
   }
   function buildSheet(sel, showHid, showDim, box, tb) {               // box：supFrame 的結果，要畫周圍物件時才給；tb：資訊欄的內容（supTbOpt），圖框和資訊欄與平面圖相同
@@ -6607,7 +6609,10 @@
     if (adj) (function () {                                          // 周圍物件被支撐或彼此擋住的線不畫；支撐自己的線不受影響
       var n = adj.M.V.length, all = { V: adj.M.V.concat(M.V), T: adj.M.T.concat(M.T.map(function (t) { return { v: t.v.map(function (i) { return i + n; }), n: t.n }; })) };
       adj.M.cap.forEach(function (c) { var b = all.V.length; all.V.push(c.p[0], c.p[1], c.p[2]); all.T.push({ v: [b, b + 1, b + 2], n: c.n }); });
-      for (k in VW) { A[k] = sheetView2d(all, adj.E, VW[k], false); R[k].box = A[k].box; R[k].w = A[k].w; R[k].h = A[k].h; }   // 視圖範圍改成連周圍物件一起算
+      for (k in VW) { A[k] = sheetView2d(all, adj.E, VW[k], false); R[k].box = A[k].box; R[k].w = A[k].w; R[k].h = A[k].h;   // 視圖範圍改成連周圍物件一起算
+        var short = function (s) { return Math.hypot(s[2] - s[0], s[3] - s[1]) < 0.002; };   // 和支撐的實線重疊的假想線不重複畫（曲線的小直線段不處理）
+        A[k].vis = A[k].vis.filter(short).concat(sheetClean(R[k].vis, A[k].vis.filter(function (s) { return !short(s); })).hid);
+      }
     })();
     var S = SUP_S, x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - S.tb;   // 圖框與繪圖區右界
     var aw = dx - x0, ah = y1 - y0, GAP = 14, LB = 14;               // 視圖間距、視圖名稱與比例兩行的高度（mm）
