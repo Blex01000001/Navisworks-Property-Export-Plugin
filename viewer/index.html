@@ -592,7 +592,7 @@
 
 <aside class="right">
   <div id="supPane" class="shPane" hidden>
-    <section class="tkg plSec" data-side="one" hidden><h2>編號與 NOTE</h2><div id="supName"></div><div class="tbg" id="supTb"><span>支撐編號</span><input type="text" class="plt" data-sup="sn" aria-label="支撐編號（SUPPORT NO.）"><span>支撐圖號</span><input type="text" class="plt" data-sup="no" aria-label="支撐圖號（SUPPORT DWG NO.）"><span>圖名</span><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（DRAWING TITLE）"></textarea><span>NOTE<span class="help" tabindex="0">?<span class="tip">圖紙右上角 LOCATION 下面的說明，一行一項，太長會自動換行。<br>・每組支撐各自記住修改；整個清空＝只有這張不寫 NOTE；全部都不要時，取消上方「圖紙」的「NOTE」。<br>・「設為預設」：把目前的內容當成其他沒改過的支撐的 NOTE。<br>・「恢復預設」：這組改回用預設的內容。</span></span></span><div><textarea class="plt" rows="4" data-sup="note" aria-label="NOTE"></textarea><div class="row"><button id="supNoteDef">設為預設</button><button id="supNoteRst">恢復預設</button></div></div></div></section>
+    <section class="tkg plSec" data-side="one" hidden><h2>編號與 NOTE</h2><div id="supName"></div><div class="tbg" id="supTb"><span>支撐編號</span><input type="text" class="plt" data-sup="sn" aria-label="支撐編號（SUPPORT NO.）"><span>支撐圖號</span><input type="text" class="plt" data-sup="no" aria-label="支撐圖號（SUPPORT DWG NO.）"><span>圖名<span class="help" tabindex="0">?<span class="tip">圖紙右下角的 DRAWING TITLE。<br>・每組支撐各自記住修改；清空就用預設的圖名。<br>・「設為預設」：把目前的圖名當成其他沒改過的支撐的圖名，填一次，<b>所有支撐都帶入</b>。<br>・「恢復預設」：這組改回用預設的圖名。「取消預設」：不要共用的圖名，回到自動的「管線支撐圖＋支撐名稱」。</span></span></span><div><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（DRAWING TITLE）"></textarea><div class="row"><button id="supTitleDef">設為預設</button><button id="supTitleRst">恢復預設</button></div></div><span>NOTE<span class="help" tabindex="0">?<span class="tip">圖紙右上角 LOCATION 下面的說明，一行一項，太長會自動換行。<br>・每組支撐各自記住修改；整個清空＝只有這張不寫 NOTE；全部都不要時，取消上方「圖紙」的「NOTE」。<br>・「設為預設」：把目前的內容當成其他沒改過的支撐的 NOTE。<br>・「恢復預設」：這組改回用預設的內容。</span></span></span><div><textarea class="plt" rows="4" data-sup="note" aria-label="NOTE"></textarea><div class="row"><button id="supNoteDef">設為預設</button><button id="supNoteRst">恢復預設</button></div></div></div><p class="hint" id="supTbMsg" role="status"></p></section>
     <section class="tkg plSec" data-side="list" hidden><h2>支撐 LIST<span class="help" tabindex="0">?<span class="tip">輸入支撐名稱的開頭（不分大小寫），列出模型裡符合的支撐；在「編號與 NOTE」填過支撐編號的，用編號也找得到。<br>・<b>＋</b> 加入一組，<b>全部加入</b>（或按 Enter）加入所有符合的。<br>・點名稱：打開那組的支撐圖，鏡頭也對準它。<br>・同名的支撐看第二行的管線與座標分辨。<br>・LIST 記在這台電腦的瀏覽器，重新開啟同一個模型還在。</span></span></h2>
       <div class="supQ"><label for="supQ">前綴</label><input type="search" id="supQ" class="plt" placeholder="例如 SPS-4000" autocomplete="off" spellcheck="false"></div>
       <div class="supM"><span id="supHitN" role="status"></span><button id="supAddAll">全部加入</button></div><div class="supL" id="supHits" role="group" aria-label="符合前綴的支撐"></div>
@@ -8910,21 +8910,24 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // 資訊欄：業主、公司、簽核、版次、圖號前綴是 planTbLoad("support") 那一份；支撐編號、圖號、圖名、NOTE 每組支撐各記一份（存在瀏覽器），沒改的不存。
   // 名稱是型式（如 11C-A-CR37-18B），不同位置會重複，所以加上 Support Location 才認得出是哪一組
   var supTbs = {}, supTbSel = null, supTbEl = document.getElementById("supTb");
-  try { supTbs = JSON.parse(localStorage.getItem("supTitle2") || "null") || {}; } catch (e) {}
+  function supTbRead() { try { supTbs = JSON.parse(localStorage.getItem("supTitle2") || "null") || {}; } catch (e) {} }
+  supTbRead();
   function supKey(sel) { var o = sel.items.filter(function (o) { return o.sp["Support Location"]; })[0]; return sel.name + "|" + (o ? String(o.sp["Support Location"]).replace(/\s+/g, " ").trim() : ""); }
   function supNoteDef() { var t = null; try { t = localStorage.getItem("supNote"); } catch (e) {} return t == null ? SUP_NOTE : t; }
+  function supTitleDef() { try { return localStorage.getItem("supTitleDef") || ""; } catch (e) { return ""; } }   // 所有支撐共用的圖名；沒設就自動寫
   function supTbAt(sel) { var k = supKey(sel), o = Object.prototype.hasOwnProperty.call(supTbs, k) && supTbs[k] || {}, q = {}; ["sn", "no", "title"].forEach(function (f) { q[f] = String(o[f] || ""); }); if (o.note != null) q.note = String(o.note); var w = supVwRead(o.vw); if (w) q.vw = w; return q; }
   function supNoAuto(q, name) { return planTbLoad("support").pre.trim() + (q.sn.trim() || name); }   // 沒填圖號：前綴＋支撐編號
   function supTbOpt(sel) {
     var q = supTbAt(sel), T = planTbLoad("support"), o = {}; for (var k in T) o[k] = T[k];
-    o.sn = q.sn.trim() || sel.name; o.no = q.no.trim() || supNoAuto(q, sel.name); o.title = q.title.trim() || "管線支撐圖\n" + sel.name; o.note = !supSet.note ? "" : q.note == null ? supNoteDef() : q.note; o.vw = supVwOpt(sel); return o;
+    o.sn = q.sn.trim() || sel.name; o.no = q.no.trim() || supNoAuto(q, sel.name); o.title = q.title.trim() || supTitleDef().trim() || "管線支撐圖\n" + sel.name; o.note = !supSet.note ? "" : q.note == null ? supNoteDef() : q.note; o.vw = supVwOpt(sel); return o;
   }
   function fillSupTb(sel) {
     var q = sel ? supTbAt(sel) : { sn: "", no: "", title: "", note: "" }, key = sel ? supKey(sel) : "", name = sel ? sel.name : ""; supTbSel = sel;
     supTbEl.querySelectorAll("[data-sup]").forEach(function (e) {
-      var f = e.dataset.sup; e.disabled = !sel; if (e !== document.activeElement || e.dataset.of !== key) e.value = f === "note" && q.note == null ? supNoteDef() : q[f]; e.dataset.of = key;
+      var f = e.dataset.sup; e.disabled = !sel; if (e !== document.activeElement || e.dataset.of !== key) e.value = f === "note" && q.note == null ? supNoteDef() : f === "title" && sel ? q.title || supTitleDef() : q[f]; e.dataset.of = key;
       if (f === "sn") e.placeholder = name; else if (f === "no") e.placeholder = sel ? supNoAuto(q, name) : ""; else if (f === "title") e.placeholder = "管線支撐圖\n" + name;
     });
+    var td = supTitleDef(), tr = document.getElementById("supTitleRst"); document.getElementById("supTitleDef").disabled = !sel || !q.title.trim(); tr.disabled = !sel || !q.title && !td; tr.textContent = q.title || !td ? "恢復預設" : "取消預設";
     document.getElementById("supNoteDef").disabled = document.getElementById("supNoteRst").disabled = !sel || q.note == null;
   }
   // 每個視圖的比例與位置：supVw＝全部支撐圖共用（localStorage supViews），每組支撐另外指定的放在 supTbs[鍵].vw，優先於共用的。
@@ -9008,13 +9011,20 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (n === "pointercancel" || !d.moved) { d.el.removeAttribute("transform"); return; }
     var W = supTbAt(d.sel).vw || {}; W[d.k] = W[d.k] || {}; W[d.k].x = d.x; W[d.k].y = d.y; supVwPut(d.sel, W); supVwDone();
   }, true); });
-  function supTbStore() { try { localStorage.setItem("supTitle2", JSON.stringify(supTbs)); } catch (e) {} }
-  function supTbPut(sel, q) { var k = supKey(sel); if (q.sn || q.no || q.title || q.note != null || q.vw) supTbs[k] = q; else delete supTbs[k]; supTbStore(); }
+  var supTbBad = false;                                               // 存不進瀏覽器：說出來，不要等重新開啟才發現不見了
+  function supSave(key, v) {
+    supTbBad = false; try { if (v === "") localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) { supTbBad = true; }
+    document.getElementById("supTbMsg").textContent = supTbBad ? "瀏覽器的儲存空間不夠，這次的修改關掉網頁後不會留著。請先按上方的「匯出圖紙資訊」備份" : ""; return !supTbBad;
+  }
+  function supTbStore() { supSave("supTitle2", JSON.stringify(supTbs)); }
+  function supTbPut(sel, q) { if (!supTbBad) supTbRead(); var k = supKey(sel); if (q.sn || q.no || q.title || q.note != null || q.vw) supTbs[k] = q; else delete supTbs[k]; supTbStore(); }
   function supTbSet(f, v) {                                          // v＝null：拿掉這一欄的修改
     if (!supTbSel) return; var q = supTbAt(supTbSel); if (v == null) delete q[f]; else q[f] = v;
     supTbPut(supTbSel, q); fillSupTb(supTbSel); supRedraw(350);
   }
   supTbEl.addEventListener("input", function (e) { if (e.target.dataset.sup) supTbSet(e.target.dataset.sup, e.target.value); });
+  document.getElementById("supTitleDef").addEventListener("click", function () { if (supSave("supTitleDef", supTbAt(supTbSel).title)) supTbSet("title", null); });
+  document.getElementById("supTitleRst").addEventListener("click", function () { if (!supTbAt(supTbSel).title) supSave("supTitleDef", ""); supTbSet("title", null); });
   document.getElementById("supNoteDef").addEventListener("click", function () { try { localStorage.setItem("supNote", supTbAt(supTbSel).note); } catch (e) { return; } supTbSet("note", null); });
   document.getElementById("supNoteRst").addEventListener("click", function () { supTbSet("note", null); });
   // 支撐 LIST：用名稱（或填過的支撐編號）的前綴搜尋、加入；只存 supKey，換模型時不在裡面的留著不顯示
@@ -9487,22 +9497,22 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // 匯出、匯入目前這一份（支撐圖的連同每組支撐填過的內容）。匯入時收得下另一種圖的檔案，也收總表檔
   function tbExport() {
     var k = tbKind(), D = { format: "navis-title-v1", kind: k, savedAt: new Date().toISOString(), titleBlock: planTbLoad(k) }, n = null;
-    if (k === "support") { D.supports = supTbs; try { n = localStorage.getItem("supNote"); } catch (e) {} if (n != null) D.note = n; if (Object.keys(supVw).length) D.views = supVw; }
+    if (k === "support") { D.supports = supTbs; try { n = localStorage.getItem("supNote"); } catch (e) {} if (n != null) D.note = n; if (supTitleDef()) D.title = supTitleDef(); if (Object.keys(supVw).length) D.views = supVw; }
     bmDown(JSON.stringify(D), (k === "support" ? "support" : "plan") + "-sheet.title.json", "application/json");
   }
   function tbImport(text) {
-    var k = tbKind(), o = null, say = document.getElementById("tbMsg"), t, T, S = {}, vw = null, note = null, old = null, cur = planTbLoad(k);
+    var k = tbKind(), o = null, say = document.getElementById("tbMsg"), t, T, S = {}, vw = null, note = null, title = "", old = null, cur = planTbLoad(k);
     try { o = JSON.parse(text.replace(/^\ufeff/, "")); } catch (e) {} t = o && o.titleBlock;
     if (!t || typeof t !== "object") { say.textContent = "這個檔案裡沒有資訊欄，請選「匯出」或「匯出圖紙資訊」存下來的檔案，或存有資訊欄的 Volume 總表檔"; return; }
     T = planTbRead(t, k); if (k === "support" && t.pre == null) T.pre = cur.pre;
     if (k === "support" && o.kind === "support") {
       if (o.supports && typeof o.supports === "object") Object.keys(o.supports).forEach(function (n) { var q = o.supports[n]; if (q && typeof q === "object") S[n] = q; });
-      vw = supVwRead(o.views); if (typeof o.note === "string") note = o.note; try { old = localStorage.getItem("supNote"); } catch (e) {}
+      vw = supVwRead(o.views); if (typeof o.note === "string") note = o.note; if (typeof o.title === "string") title = o.title; try { old = localStorage.getItem("supNote"); } catch (e) {}
     }
-    var diff = vw && Object.keys(supVw).length && JSON.stringify(vw) !== JSON.stringify(supVw) || planTbHas(k) && JSON.stringify(T) !== JSON.stringify(cur) || note != null && old != null && old !== note || Object.keys(S).some(function (n) { return Object.prototype.hasOwnProperty.call(supTbs, n) && JSON.stringify(supTbs[n]) !== JSON.stringify(S[n]); });
+    var diff = vw && Object.keys(supVw).length && JSON.stringify(vw) !== JSON.stringify(supVw) || planTbHas(k) && JSON.stringify(T) !== JSON.stringify(cur) || note != null && old != null && old !== note || title && supTitleDef() && supTitleDef() !== title || Object.keys(S).some(function (n) { return Object.prototype.hasOwnProperty.call(supTbs, n) && JSON.stringify(supTbs[n]) !== JSON.stringify(S[n]); });
     if (diff && !confirm((k === "support" ? "支撐圖" : "平面圖與 Volume Index") + "目前的資訊欄和檔案裡的不同，要換成檔案裡的嗎？")) return;
     tbs[k] = T; planTbSave(false, k); if (!say.textContent) say.textContent = "已匯入資訊欄";
-    if (k === "support") { Object.keys(S).forEach(function (n) { supTbs[n] = S[n]; }); supTbStore(); if (vw) { supVwPut(null, vw); } fillSupVw(); if (note != null) try { localStorage.setItem("supNote", note); } catch (e) {} }
+    if (k === "support") { Object.keys(S).forEach(function (n) { supTbs[n] = S[n]; }); supTbStore(); if (title) supSave("supTitleDef", title); if (vw) { supVwPut(null, vw); } fillSupVw(); if (note != null) try { localStorage.setItem("supNote", note); } catch (e) {} }
     fillTb(true); tbChanged();
   }
   function tbPick(done) {                                              // 選檔匯入
