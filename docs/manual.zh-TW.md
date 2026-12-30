@@ -197,7 +197,7 @@ C:\Program Files\Autodesk\Navisworks Manage 2023\Plugins\NavisPropertyExport\Nav
   - 視圖名稱用英文、依視線方向自動帶入：`Looking Plan`（俯視）、`Looking North／East／South／West`（前視與右側視）、`Looking Northeast(ISO)` 等（立體圖）；斜的管線取最近的八方位。
   - 圖框外圍的 1～8、A～F 格線和管線平面圖相同。右欄由上到下：
     - `LOCATION`：打叉的是支撐，兩條線標廠區座標（`Support Location` 的 E／W 與 N／S）。線的方向跟著俯視圖的指北箭頭，廠北朝左或朝右時兩個座標會對調。選到好幾處支撐時只寫「共 n 處」。
-    - `NOTE`：每組支撐可以各自改，整個清空就不寫；「設為預設」把目前內容套到其他沒改過的支撐。
+    - `NOTE`：「隱藏線」旁邊的「NOTE」取消勾選，所有支撐圖都不畫（文字保留）。每組支撐可以各自改，整個清空就只有這張不寫；「設為預設」把目前內容套到其他沒改過的支撐。
     - 資訊欄：業主與公司 LOGO、PROJECT TITLE、DRAWING TITLE、簽核（DSGN、CHK、APPR、DATE）、PROJ. NO.、SUPPORT NO.、SUPPORT DWG NO.、REV；左邊是版次表（最新 5 版，不列日期）。DATE 填 APPR 的日期，沒填時依序用 CHK、DSGN。
   - 業主、公司、LOGO、工程名稱、簽核、版次是**支撐圖自己的一份**，和平面圖的「資訊欄」分開儲存，改一邊不影響另一邊（舊版共用一份時填的內容，第一次開啟會兩邊都帶入）。支撐編號、支撐圖號、圖名、NOTE **每組支撐各記一份**（依名稱加 `Support Location`）。
   - `SUPPORT NO.` 自動帶入模型裡的支撐名稱（`Support Assembly`）；名稱是型式（如 `11C-A-…`）的支撐，在「支撐編號」自己填。`SUPPORT DWG NO.` 自動寫成「圖號前綴＋支撐編號」，前綴填一次，所有支撐圖共用；個別不同的在「支撐圖號」填，清空就恢復自動。
