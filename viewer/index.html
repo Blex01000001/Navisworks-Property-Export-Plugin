@@ -6721,7 +6721,6 @@
       if (D.dia) lead(D.dia, -1, "Ø" + Math.round(D.dia * 1000));
       if (pipe.od) { if (!adj || adj.items.indexOf(pipe.o) < 0) pen.circle("ph", X, Y, pipe.od / 2 * u); lead(pipe.od, 1, "管 " + pipe.nps + "\" Ø" + Math.round(pipe.od * 10000) / 10); }
     })();
-    if (adj) pen.text(x0 + 2, y1 - 2, "假想線（兩點鏈線）＝周圍的管線、其他支撐與結構，不屬於這組支撐，超出範圍的部分切掉；不含保溫。", 2.2, { lab: 1 });
     sheetNorth(pen, VW.top, x0 + 10, y0 + 12);
     return { around: around, svg: sheetSvg(pen.list, S), list: pen.list, S: S, name: sel.name, scale: sc, isoScale: si, tris: M.T.length, curves: curves.length, views: R };
   }
