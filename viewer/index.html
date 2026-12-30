@@ -291,6 +291,9 @@
   #bmTree .bt.v { padding-left: 34px; font-size: 12px; min-height: 23px; } #bmTree .bt.cur { background: color-mix(in srgb, var(--accent) 16%, transparent); } #bmTree .bt.off .bn { color: var(--muted); text-decoration: line-through; } #bmTree button { flex: none; padding: 0 6px; font-size: 12px; line-height: 18px; }
   #bmTree .bn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; border: 0; background: none; padding: 2px; font-size: inherit; color: inherit; } #bmTree .tw { align-self: stretch; display: flex; align-items: center; justify-content: center; width: 26px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--text); } #bmTree .tw:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
   #bmTree .tw::before { content: ""; width: 13px; height: 13px; background: currentColor; clip-path: polygon(20% 0, 90% 50%, 20% 100%); } #bmTree .tw[aria-expanded=true]::before { clip-path: polygon(0 20%, 100% 20%, 50% 90%); } .aim { display: block; width: 15px; height: 15px; margin: 1.5px 0; fill: none; stroke: currentColor; stroke-width: 1.5; } #bmTree small { flex: none; color: var(--muted); } #bmTree .plt { flex: 1; min-width: 0; font-size: 13px; padding: 1px 4px; }
+  .supQ { display: flex; align-items: center; gap: 6px; font-size: 13px; } .shPane .supQ .plt { max-width: none; } .supM { display: flex; align-items: center; gap: 8px; min-height: 26px; margin: 4px 0; font-size: 12px; color: var(--muted); } .supM button { margin-left: auto; flex: none; padding: 1px 8px; font-size: 12px; } .supM:empty { display: none; }
+  .supL { max-height: 32vh; overflow: auto; margin: 0 -10px; padding: 2px 6px; } #supList { max-height: 46vh; } .supL > div { display: flex; align-items: center; gap: 4px; padding: 0 4px; border-radius: 5px; } .supL > div:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); } .supL > .cur { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  .supL button { flex: none; min-width: 26px; padding: 0 6px; font-size: 12px; line-height: 20px; } .supL .sn { flex: 1; min-width: 0; padding: 3px 2px; border: 0; background: none; color: inherit; text-align: left; font-size: 13px; line-height: 1.35; } .supL .sn span, .supL .sn small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .supL .sn small { color: var(--muted); font-size: 11px; }
   #supPane .plOnly, #plSide .supOnly, #plOpt .supOnly, #tankPane .supOnly { display: none; }
   #ixBox { margin: 0 0 10px; padding: 8px; border: 1px solid var(--accent); border-radius: 8px; } #ixBox[hidden], .ixOn #plOpt { display: none; } #ixBox > b { display: block; margin-bottom: 6px; font-size: 12px; }
   #bmNewG { margin-left: auto; padding: 1px 8px; font-size: 12px; } #bmNewG + #bmUndo { margin-left: 4px; } #bmGRenum { margin-left: auto; padding: 1px 8px; font-size: 12px; }
@@ -511,6 +514,12 @@
     </div>
     <div class="grp" data-supset>
       <div class="gb">
+        <button class="rb" data-side="list" title="用名稱的開頭找支撐，加入 LIST，點一列就換到那張圖（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12 M9 12h12 M9 18h12"/><path class="a" d="M3 4.500h3v3H3z M3 10.500h3v3H3z M3 16.500h3v3H3z"/></svg><span class="bl">LIST</span></button>
+      </div>
+      <div class="gt">支撐清單</div>
+    </div>
+    <div class="grp" data-supset>
+      <div class="gb">
         <button class="rb" data-side="one" title="這組支撐的編號、圖號、圖名、NOTE（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z"/><path class="a" d="M8 7.500h8 M8 11.500h8 M8 15.500h5"/></svg><span class="bl">編號與<br>NOTE</span></button>
         <button class="rb" data-side="tb" title="圖紙右下角的業主、公司、簽核、版次、圖號前綴，所有支撐圖共用（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path class="a" d="M11 13h9 M11 13v7 M11 16.500h9 M15 16.500V20"/></svg><span class="bl">資訊欄</span></button>
         <div class="st" id="supOpt"><span id="sheetOpt"><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label><label class="supOnly" title="右上角 LOCATION 下面的 NOTE；取消勾選就不畫，所有支撐圖都一樣，填過的文字會保留"><input type="checkbox" id="supNoteOn" checked> NOTE</label></span></div>
@@ -577,6 +586,10 @@
 <aside class="right">
   <div id="supPane" class="shPane" hidden>
     <section class="tkg plSec" data-side="one" hidden><h2>編號與 NOTE</h2><div id="supName"></div><div class="tbg" id="supTb"><span>支撐編號</span><input type="text" class="plt" data-sup="sn" aria-label="支撐編號（SUPPORT NO.）"><span>支撐圖號</span><input type="text" class="plt" data-sup="no" aria-label="支撐圖號（SUPPORT DWG NO.）"><span>圖名</span><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（DRAWING TITLE）"></textarea><span>NOTE<span class="help" tabindex="0">?<span class="tip">圖紙右上角 LOCATION 下面的說明，一行一項，太長會自動換行。<br>・每組支撐各自記住修改；整個清空＝只有這張不寫 NOTE；全部都不要時，取消上方「圖紙」的「NOTE」。<br>・「設為預設」：把目前的內容當成其他沒改過的支撐的 NOTE。<br>・「恢復預設」：這組改回用預設的內容。</span></span></span><div><textarea class="plt" rows="4" data-sup="note" aria-label="NOTE"></textarea><div class="row"><button id="supNoteDef">設為預設</button><button id="supNoteRst">恢復預設</button></div></div></div></section>
+    <section class="tkg plSec" data-side="list" hidden><h2>支撐 LIST<span class="help" tabindex="0">?<span class="tip">輸入支撐名稱的開頭（不分大小寫），列出模型裡符合的支撐；在「編號與 NOTE」填過支撐編號的，用編號也找得到。<br>・<b>＋</b> 加入一組，<b>全部加入</b>（或按 Enter）加入所有符合的。<br>・點名稱：打開那組的支撐圖，鏡頭也對準它。<br>・同名的支撐看第二行的管線與座標分辨。<br>・LIST 記在這台電腦的瀏覽器，重新開啟同一個模型還在。</span></span></h2>
+      <div class="supQ"><label for="supQ">前綴</label><input type="search" id="supQ" class="plt" placeholder="例如 SPS-4000" autocomplete="off" spellcheck="false"></div>
+      <div class="supM"><span id="supHitN" role="status"></span><button id="supAddAll">全部加入</button></div><div class="supL" id="supHits" role="group" aria-label="符合前綴的支撐"></div>
+      <div class="supM" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><b id="supListN" role="status"></b><button id="supClear">清空</button></div><div class="supL" id="supList" role="group" aria-label="LIST"></div><div class="supM" id="supMiss"></div></section>
     <section class="tkg plSec" data-side="adj" hidden><h2 class="edh">Volume 大小（mm）<button id="supAuto" title="改回自動判定的範圍">自動</button></h2>
       <div class="row"><label><input type="checkbox" id="supAdj"> 畫出 Volume 裡的周圍物件</label></div>
       <div id="supExt"></div><p class="hint" id="supExtNo">點選一組支撐並勾選上面的選項，就能調整大小。</p></section>
@@ -8765,7 +8778,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var c = pl.cur, v = +this.value; if (pl.ix) { ixSet("sc", v); renderSheet(); return; } if (!c) return; if (c.box) { if (v) c.box.sc = v; else delete c.box.sc; bmTouch(); } else if (v) pl.set.sc[c.id] = v; else delete pl.set.sc[c.id];
     planChanged(); bmSay(v ? c.no + " 改用手動比例 1:" + v + "，其他張不變" : c.no + " 恢復共用的比例");
   });
-  function supNamed(sel) { document.getElementById("supName").textContent = sel && sel.name ? sel.name : "先在模型或選集樹點選一組支撐"; }
+  function supNamed(sel) { document.getElementById("supName").textContent = sel && sel.name ? sel.name : "先在模型或選集樹點選一組支撐"; supL.cur = sel && sel.sup && sel.items.length ? supKey(sel) : ""; supListFill(); }
   function showSheet(on) {
     sheetEl.hidden = !on; tankBtn.classList.toggle("on", on && sheetKind === "tank");     setPane(on ? sheetKind : "");
     if (on) { resetSheetView(); renderSheet(); } else sheetPaper.innerHTML = "";
@@ -8872,6 +8885,56 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   supTbEl.addEventListener("input", function (e) { if (e.target.dataset.sup) supTbSet(e.target.dataset.sup, e.target.value); });
   document.getElementById("supNoteDef").addEventListener("click", function () { try { localStorage.setItem("supNote", supTbAt(supTbSel).note); } catch (e) { return; } supTbSet("note", null); });
   document.getElementById("supNoteRst").addEventListener("click", function () { supTbSet("note", null); });
+  // 支撐 LIST：用名稱（或填過的支撐編號）的前綴搜尋、加入；只存 supKey，換模型時不在裡面的留著不顯示
+  var supL = { keys: [], undo: null, cur: "", scene: null, all: [], by: {} }, SUP_LIST_MAX = 200;
+  try { (function (a) { if (Array.isArray(a)) supL.keys = a.filter(function (k, i) { return typeof k === "string" && a.indexOf(k) === i; }); })(JSON.parse(localStorage.getItem("supList") || "null")); } catch (e) {}
+  function supAll() {                                                 // 模型裡全部的支撐：{ key, name, sub 管線與平面座標, at 完整座標, o 代表零件 }；分組規則同 sheetItems
+    if (supL.scene === scene) return supL.all;
+    var N = scene && scene.tree ? scene.tree.nodes : [], by = Object.create(null), out = [];
+    (scene ? scene.items : []).forEach(function (o) {
+      var n = o.sp["Support Assembly"]; if (!n || o.kind === "logical" || o.kind === "port" || o.kind === "volume") return;
+      var k = supKey({ name: n, items: [o] }), at = k.slice(String(n).length + 1), p = o.node >= 0 ? N[o.node].p : -1, q = p >= 0 ? N[p].p : -1; if (by[k]) return;
+      out.push(by[k] = { key: k, name: String(n), sub: [q >= 0 ? N[q].name : "", at.replace(/ mm/g, "").replace(/ EL.*$/, "").replace(/([EWNS]) /g, "$1")].filter(Boolean).join(" · "), at: at, o: o });
+    });
+    out.sort(function (a, b) { return a.name.localeCompare(b.name, "en", { numeric: true }) || (a.key < b.key ? -1 : 1); });
+    supL.scene = scene; supL.by = by; return supL.all = out;
+  }
+  function supNo(key) { return Object.prototype.hasOwnProperty.call(supTbs, key) && supTbs[key] ? String(supTbs[key].sn || "").trim() : ""; }
+  function supFind() {
+    var q = document.getElementById("supQ").value.trim().toLowerCase();
+    return supAll().filter(function (s) { return s.name.toLowerCase().indexOf(q) === 0 || supNo(s.key).toLowerCase().indexOf(q) === 0; });
+  }
+  function supListFill() {
+    if (supUi.side !== "list") return;
+    var hits = supFind(), has = Object.create(null), q = document.getElementById("supQ").value.trim(); supL.keys.forEach(function (k) { has[k] = 1; });
+    var mine = supL.keys.filter(function (k) { return supL.by[k]; }), lost = supL.keys.length - mine.length, left = hits.filter(function (s) { return !has[s.key]; }).length;
+    function at(t) { return esc(t).replace(/'/g, "&#39;"); }
+    function row(s, act) { var n = supNo(s.key); return "<div data-k='" + at(s.key) + "'><button class='sn' title='" + at(s.name + "\n" + s.sub.split(" · ")[0] + "\n" + s.at) + "'><span>" + esc(n && n !== s.name ? n + "（" + s.name + "）" : s.name) + "</span><small>" + esc(s.sub) + "</small></button>" + act + "</div>"; }
+    function put(id, h) { var e = document.getElementById(id); if (e.supHtml !== h) { e.supHtml = h; e.innerHTML = h; } e.querySelectorAll("[data-k]").forEach(function (r) { var on = r.dataset.k === supL.cur; r.classList.toggle("cur", on); if (on) r.firstChild.setAttribute("aria-current", "true"); else r.firstChild.removeAttribute("aria-current"); }); }
+    document.getElementById("supHitN").textContent = !supL.all.length ? "這個模型沒有支撐" : (q ? "符合 " : "全部 ") + hits.length + " 組" + (hits.length > SUP_LIST_MAX ? "，只列前 " + SUP_LIST_MAX + " 組" : "");
+    document.getElementById("supAddAll").disabled = !left;
+    put("supHits", hits.slice(0, SUP_LIST_MAX).map(function (s) { return row(s, has[s.key] ? "<button disabled title='已在 LIST 裡' aria-label='已加入'>✓</button>" : "<button data-add title='加入 LIST' aria-label='加入 " + at(s.name) + "'>＋</button>"); }).join(""));
+    document.getElementById("supListN").textContent = "LIST（" + mine.length + " 組）";
+    var c = document.getElementById("supClear"), un = !mine.length && !!supL.undo; c.textContent = un ? "復原" : "清空"; c.title = un ? "把剛才清空的加回來" : "把 LIST 清空"; c.disabled = !mine.length && !un;
+    put("supList", mine.map(function (k) { return row(supL.by[k], "<button data-del title='從 LIST 移除' aria-label='移除 " + at(supL.by[k].name) + "'>✕</button>"); }).join(""));
+    put("supMiss", lost ? "<span>另有 " + lost + " 組不在這個模型裡</span><button title='把不在這個模型裡的從 LIST 刪掉'>移除</button>" : "");
+  }
+  function supListSet(keys, undo) { supL.keys = keys; supL.undo = undo || null; try { localStorage.setItem("supList", JSON.stringify(keys)); } catch (e) {} supListFill(); }
+  function supListAdd(a) { supListSet(supL.keys.concat(a.filter(function (s) { return supL.keys.indexOf(s.key) < 0; }).map(function (s) { return s.key; }))); }
+  function supGoto(s) {                                               // 換到這組的支撐圖（預覽關著就打開），鏡頭對準它
+    if (supOff()) shView("split"); shZoom = true; selectObject(s.o);     // 圖由 selectObject → syncSheet 重畫
+  }
+  document.getElementById("supPane").addEventListener("click", function (e) {
+    var b = e.target.closest("button"), r = b && b.closest(".supL [data-k]"), s = r && supL.by[r.dataset.k]; if (!b) return;
+    if (b.id === "supAddAll") supListAdd(supFind());
+    else if (b.id === "supClear") { if (b.textContent === "復原") supListSet(supL.undo); else supListSet(supL.keys.filter(function (k) { return !supL.by[k]; }), supL.keys); }
+    else if (b.closest("#supMiss")) supListSet(supL.keys.filter(function (k) { return supL.by[k]; }));
+    else if (!s) return; else if ("add" in b.dataset) supListAdd([s]); else if ("del" in b.dataset) supListSet(supL.keys.filter(function (k) { return k !== s.key; })); else supGoto(s);
+  });
+  document.getElementById("supQ").addEventListener("input", supListFill);
+  document.getElementById("supQ").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && this.value.trim() && !e.isComposing) supListAdd(supFind()); else if (e.key === "Escape" && this.value) { e.preventDefault(); this.value = ""; supListFill(); }
+  });
   function supRedraw(ms) { clearTimeout(sheetTimer); sheetTimer = setTimeout(function () { if (!sheetEl.hidden && sheetKind === "support") renderSheet(); }, ms); }
   // 周圍物件的 Volume：設定欄六個方向的距離、模型上的半透明方塊
   var supNow = null, supSet = { adj: true, box: true, note: true }, SUP_DIR = ["左", "右", "前", "後", "下", "上"], supRows = document.getElementById("supExt");
@@ -8968,14 +9031,14 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (!on || !was) { var v = on ? false : cb.checked || sideInfo; cb.checked = v; cb.parentNode.classList.toggle("on", v); document.body.classList.toggle("noInfo", !v); }
     function mem(key, re, def) { var t = ""; try { t = localStorage.getItem(key) || ""; } catch (e) {} return t.split(",").filter(function (x) { return re.test(x); })[0] || (t === "0" ? "" : def); }   // 舊版存的可能有好幾項
     if (kind !== "plan") planSide(""); if (kind !== "support") supSide("");
-    if (kind === "plan") planSide(mem("planSide", /^(range|tb|tag)$/, "range")); else if (on) supSide(mem("supSide", /^(one|tb|adj)$/, "one"));
+    if (kind === "plan") planSide(mem("planSide", /^(range|tb|tag)$/, "range")); else if (on) supSide(mem("supSide", /^(one|list|tb|adj)$/, "one"));
   }
   function sideShow(k, pane, page) {                                   // 右邊欄位一次一項，工具列的按鈕跟著亮
     pane.hidden = !k; document.body.classList.toggle("sideOn", !!k); hideTip();
     pane.querySelectorAll(".plSec").forEach(function (e) { e.hidden = e.dataset.side !== k; });
     page.querySelectorAll("[data-side]").forEach(function (e) { var on = e.dataset.side === k; e.classList.toggle("on", on); e.setAttribute("aria-pressed", on); });
   }
-  function supSide(k) { supUi.side = k; sideShow(k, supPane, supPg); }   // one 編號與 NOTE、tb 資訊欄、adj Volume 大小
+  function supSide(k) { supUi.side = k; sideShow(k, supPane, supPg); supListFill(); }   // one 編號與 NOTE、list 支撐 LIST、tb 資訊欄、adj Volume 大小
   supPg.addEventListener("click", function (e) {
     var b = e.target.closest("[data-side]"); if (!b) return; var k = b.dataset.side; if (k === supUi.side) k = "";
     supSide(k); resize(); try { localStorage.setItem("supSide", k || "0"); } catch (x) {}
