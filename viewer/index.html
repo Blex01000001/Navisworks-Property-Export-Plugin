@@ -6584,7 +6584,7 @@
     return { items: L, M: M, E: E.concat(M.lines) };
   }
   // ---------- 支撐圖的右欄（寬 w、左緣 dx）----------
-  // 資訊欄 → 上緣 y。座標照範本的像素：右下角 (1140, 776)、欄寬 505，版次表在左邊、高 SUP_REV。o：supTbOpt
+  // 資訊欄 → 上緣 y。座標照範本的像素：右下角 (1140, 776)、欄寬 505，最上面四列（兩列 LOGO、工程名稱、圖名）一樣高，版次表在左邊、高 SUP_REV。o：supTbOpt
   var SUP_REV = 169, SUP_NOTE = "1.REF. PSL CATALOG\n2.SPRING HANGER SHALL BE LOCKED DURING/AFTER INSTALLATION/ERECTION/HYDRO. TEST OF PIPING SYSTEM";
   function supTitle(pen, o, x1, y1, w) {
     var K = w / 505, rev = o.rev.filter(function (r) { return r.some(function (s) { return s.trim(); }); }), sg = o.sign.slice(1), last = rev.length ? rev[rev.length - 1][0].trim() : "";
@@ -6592,9 +6592,9 @@
     function ln(a, b, c, d) { pen.line("thin", X(a), Y(b), X(c), Y(d)); }
     function mid(a, b, y, s, size) { pen.text(X((a + b) / 2), Y(y), String(s).trim(), size, { mid: 1, fit: (b - a) * K - 1.2 }); }
     function left(x, b, y, s, size) { pen.text(X(x), Y(y), String(s).trim(), size, { fit: (b - x) * K - 0.8 }); }
-    [266, 338, 397, 453, 537, 636, 720].forEach(function (y) { ln(635, y, 1140, y); });
-    titleLogo(pen, o.own, "LOGO_OWNER", X(635), w, Y(266), 72 * K, 1); titleLogo(pen, o.co, "LOGO_COMPANY", X(635), w, Y(338), 59 * K, 1);
-    left(644, 1130, 415, "PROJECT TITLE", 2); titleBlock(pen, o.proj, X(645), X(1130), Y(415), 36 * K, 3.6);
+    [201, 285, 369, 453, 537, 636, 720].forEach(function (y) { ln(635, y, 1140, y); });
+    titleLogo(pen, o.own, "LOGO_OWNER", X(635), w, Y(201), 84 * K, 1); titleLogo(pen, o.co, "LOGO_COMPANY", X(635), w, Y(285), 84 * K, 1);
+    left(644, 1130, 387, "PROJECT TITLE", 2); titleBlock(pen, o.proj, X(645), X(1130), Y(387), 64 * K, 3.6);
     left(644, 1130, 471, "DRAWING TITLE", 2); titleBlock(pen, o.title, X(645), X(1130), Y(471), 64 * K, 3.6);
     mid(635, 820, 555, "CERTIFIED FOR", 2.1); mid(635, 820, 572, "CONSTRUCTION", 2.1); left(650, 676, 602, "BY", 2.1); ln(676, 603, 812, 603); left(650, 688, 629, "DATE", 2.1); ln(690, 630, 812, 630);
     [825, 904, 982, 1061].forEach(function (x) { ln(x, 537, x, 636); }); ln(825, 566, 1140, 566);
@@ -6610,7 +6610,7 @@
     for (var i = 0; i < n; i++) ln(35, 776 - SUP_REV + i * h, 635, 776 - SUP_REV + i * h);
     C.slice(0, 5).forEach(function (x) { ln(x, 776 - SUP_REV, x, 776); }); ["REV", "DESCRIPTION", "DRAWN", "CHECKED", "APPROVED"].forEach(function (s, i) { mid(C[i], C[i + 1], 769, s, 2.1); });
     rev.forEach(function (q, i) { var y = 776 - h * (i + 1) - 8; [0, 1, 2, 3, 4].forEach(function (j) { if (j === 1) left(C[1] + 8, C[2], y, q[1], 2.4); else mid(C[j], C[j + 1], y, q[j], 2.4); }); });
-    return Y(266);
+    return Y(201);
   }
   // LOCATION：打叉的是支撐，兩條線是通過它的廠區座標線 → 下緣 y。線的方向跟著俯視圖（指北箭頭），廠北朝左右時 E／W 和 N／S 對調
   function supLocation(pen, items, V, x, y, w) {
