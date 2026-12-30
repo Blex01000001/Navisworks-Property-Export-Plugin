@@ -453,7 +453,7 @@
       <div class="gb">
         <button class="rb" id="sheetBtn" title="把選取的支撐畫成 A3 工程圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">支撐圖</span></button>
       </div>
-      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・管中心與管徑取自支撐托住的管，匯出時要把管線一起選進去。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；右側「畫面」可切換並排／只看圖紙／只看模型；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
+      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、PipeRun 與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・管中心與 PipeRun 取自支撐托住的管，匯出時要把管線一起選進去。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；右側「畫面」可切換並排／只看圖紙／只看模型；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
     </div>
   </div>
   <div class="page" id="page-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
@@ -5937,7 +5937,7 @@
     var best = { o: o, dir: norm(o.prim.dir) }, npd = parseNpd(best.o.sp.NPD), e = best.o.edit, nps = e && e.nps != null ? e.nps : npd && npd.mainIn > 0 ? npd.mainIn : null;
     return { o: o, dir: best.dir, at: add3(best.o.center, e ? e.d : [0, 0, 0], 1), nps: nps, od: nps ? odOfNps(nps) : 0 };
   }
-  // 這組支撐托住的管線→ [{ o 管件, d 同一條 PipeRun 的直管 }…]，每條 PipeRun 一筆，找不到時是空陣列。
+  // 這組支撐托住的管線 → [{ o 管件, d 同一條 PipeRun 的直管 }…]，每條 PipeRun 一筆，找不到時是空陣列。
   //   支撐本身沒有 PipeRun，但 SP3D 的 Support Location 就在管中心線上：找中心線通過那一點的直管；沒有時取外框包住那一點的管件、閥門。
   //   另外直接接觸到支撐的管（管外壁 5 mm 內）也算，例如一組支撐托兩條管。
   function sheetPipes(items, M) {
@@ -6703,7 +6703,7 @@
         pen.text(sg > 0 ? qx + 0.5 : qx - l + 0.5, ty2 - 0.8, s, 2.5);
       }
       if (D.dia) lead(D.dia, -1, "Ø" + Math.round(D.dia * 1000));
-      if (pipe.od) { if (!adj || adj.items.indexOf(pipe.o) < 0) pen.circle("ph", X, Y, pipe.od / 2 * u); lead(pipe.od, 1, "管 " + pipe.nps + "\" Ø" + Math.round(pipe.od * 10000) / 10); }
+      if (pipe.od) { if (!adj || adj.items.indexOf(pipe.o) < 0) pen.circle("ph", X, Y, pipe.od / 2 * u); lead(pipe.od, 1, String(pipe.o.sp.PipeRun || "").trim() || pipe.nps + "\" Ø" + Math.round(pipe.od * 10000) / 10); }   // 標 PipeRun，模型沒有這個屬性時標管徑
     })();
     sheetNorth(pen, VW.top, x0 + 10, y0 + 12);
     return { around: around, svg: sheetSvg(pen.list, S), list: pen.list, S: S, name: sel.name, scale: sc, isoScale: si, tris: M.T.length, curves: curves.length, views: R };
