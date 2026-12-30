@@ -2774,12 +2774,35 @@
     });
     return n < nt ? mask : null;
   }
+  // 操作維修空間（人孔開啟、閥門與儀器的操作範圍）：SP3D 在同一個物件裡用「紅色＋半透明」的顏色分段輸出（實際資料是 #8d0000、0.5；保溫是灰色）。
+  // 所有圖面都不畫。整個物件都是紅色半透明時只有設備才算，管線可能是使用者自己在 Navisworks 上的顏色。沒有顏色分段的舊匯出認不出來
+  function isMaintColor(s) { var c = hexRGB(s[1]); return !!c && +s[2] > 0.05 && c[0] >= 80 && Math.max(c[1], c[2]) <= 0.3 * c[0]; }
+  function maintMask(o) {                                               // 1＝維修空間的三角形；沒有時是 null
+    var m = o.mesh; if (!m || !m.segs) return null; if (m.maint !== undefined) return m.maint;
+    var sg = m.segs, nt = m.idx.length / 3, mask = null, n = 0;
+    sg.forEach(function (s, i) {
+      if (!isMaintColor(s)) return; if (!mask) mask = new Uint8Array(nt);
+      for (var t = Math.max(0, s[0]), end = Math.min(nt, i + 1 < sg.length ? sg[i + 1][0] : nt); t < end; t++) { mask[t] = 1; n++; }
+    });
+    return (m.maint = n && (n < nt || o.kind === "equipment") ? mask : null);
+  }
+  function drawnBox(o) {                                                // 圖面用的外框 { bmin, bmax, size }：不含維修空間；沒有維修空間（或調整過）就是物件本身
+    var k = useMeshes && !o.edit ? maintMask(o) : null, m = o.mesh; if (!k) return o; if (m.drawn && m.drawn.scene === scene) return m.drawn.box;
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], v = [0, 0, 0], c = scene.center, i, j;
+    for (i = 0; i < m.idx.length; i++) if (!k[Math.floor(i / 3)]) { meshVertex(o, m.idx[i], null, v); for (j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], v[j] + c[j]); hi[j] = Math.max(hi[j], v[j] + c[j]); } }
+    m.drawn = { scene: scene, box: lo[0] <= hi[0] ? { bmin: lo, bmax: hi, size: sub3(hi, lo) } : o }; return m.drawn.box;
+  }
+  function segShell(o) {                                                // 有保溫厚度的物件：半透明、又不是維修空間的分段就是保溫（SP3D 是灰色 #8d8d8d、0.5）
+    var t = transMask(o.mesh), k = t && maintMask(o), n = 0, i; if (!t) return null;
+    for (i = 0; i < t.length; i++) { if (k && k[i]) t[i] = 0; n += t[i]; } return n ? t : null;
+  }
   function hasShell(o) { return insOf(o.sp) > 0 || (o.kind === "equipment" && !!o.mesh && !!o.mesh.segs); }
   function findShell(o) {
     var m = o.mesh;
     if (m.shellDone) return m.shellMask;
     m.shellDone = true;
     if (o.kind === "equipment") return (m.shellMask = transMask(m));      // 設備沒有保溫厚度屬性，但保溫、維修空間在模型裡是半透明的顏色分段
+    if (insOf(o.sp) > 0 && (m.shellMask = segShell(o))) return m.shellMask;     // 匯出檔有顏色分段時直接用，不必從形狀推測
     m.shellMask = insOf(o.sp) > 0 ? (shellByOlet(o) || shellBySkeleton(o) || shellByRadius(o) || shellByComponents(o) || shellByOrder(o) || shellByParts(o)) : null;   // 沒有保溫厚度就不會有保溫殼
     if (insOf(o.sp) > 0) m.shellMask = insDiscShell(o, teeBranchShell(o, m.shellMask));
     return m.shellMask;
@@ -5406,9 +5429,9 @@
         return;
       }
       if (!others || o.kind === "port" || o.kind === "logical" || o.kind === "volume") { if (isPipingKind(o.kind)) stat.skipped++; return; }
-      var lo = [Infinity, Infinity], hi = [-Infinity, -Infinity], d = o.edit && !editIsId(o.edit) ? o.edit.d : [0, 0, 0];
+      var lo = [Infinity, Infinity], hi = [-Infinity, -Infinity], d = o.edit && !editIsId(o.edit) ? o.edit.d : [0, 0, 0], bx = drawnBox(o);
       for (var c = 0; c < 8; c++) {                                // 其他物件：外框八個角投影後的範圍
-        var q = pr2([(c & 1 ? o.bmax[0] : o.bmin[0]) + d[0], (c & 2 ? o.bmax[1] : o.bmin[1]) + d[1], (c & 4 ? o.bmax[2] : o.bmin[2]) + d[2]]);
+        var q = pr2([(c & 1 ? bx.bmax[0] : bx.bmin[0]) + d[0], (c & 2 ? bx.bmax[1] : bx.bmin[1]) + d[1], (c & 4 ? bx.bmax[2] : bx.bmin[2]) + d[2]]);
         lo = [Math.min(lo[0], q[0]), Math.min(lo[1], q[1])]; hi = [Math.max(hi[0], q[0]), Math.max(hi[1], q[1])];
       }
       if (hi[0] - lo[0] < 1e-6 && hi[1] - lo[1] < 1e-6) return;
@@ -5496,14 +5519,15 @@
     return { items: pick, name: name, sup: sup || null };
   }
   // 物件 → 三角形（世界座標、公尺，已套用調整）：頂點依座標合併、去掉退化與重複的三角形（SP3D 網格常把每個面正反各輸出一次）
-  function sheetMesh(items, whole, noIns) {       // whole：跨物件也去重（父、子物件都含同一份網格時）；noIns：一律不畫保溫
+  function sheetMesh(items, whole, noIns) {       // whole：跨物件也去重（父、子物件都含同一份網格時）；noIns：一律不畫保溫。操作維修空間（maintMask）都不畫
     var V = [], T = [], cell = {}, seen = {}, c = scene.center, showIns = !noIns && document.getElementById("insul").checked;
     items.forEach(function (o) {
-      var W = [], F = [], i, k;
+      var W = [], F = [], i, k, use = null;
       if (useMeshes && o.mesh) {
-        var m = o.mesh, xf = editXf(o), v = [0, 0, 0], mask = hasShell(o) && (!showIns || insHidden(o)) ? findShell(o) : null;
+        var m = o.mesh, xf = editXf(o), v = [0, 0, 0], mask = hasShell(o) && (!showIns || insHidden(o)) ? findShell(o) : null, mt = maintMask(o);
         for (i = 0; i < m.vcount; i++) { meshVertex(o, i, xf, v); W.push([v[0] + c[0], v[1] + c[1], v[2] + c[2]]); }
-        for (i = 0; i < m.idx.length; i += 3) if (!mask || !mask[i / 3]) F.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]);
+        for (i = 0; i < m.idx.length; i += 3) if (!(mask && mask[i / 3]) && !(mt && mt[i / 3])) F.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]);
+        if (mask || mt) { use = new Uint8Array(m.vcount); F.forEach(function (j) { use[j] = 1; }); }   // 沒畫的部分連頂點也不留，視圖範圍才不會被撐大
       } else (o.faces || []).forEach(function (f) {
         if (f.line || (f.ins && (!showIns || insHidden(o)))) return;
         var pts = o.edit ? editPts(o, f.pts, f.ins) : f.pts, b = W.length, tri = triangulate(pts, f.n);
@@ -5511,7 +5535,8 @@
         for (var q = 0; q < tri.length; q++) F.push(b + tri[q]);
       });
       var loc = [], S = 2e-4, tol2 = 1e-8; if (!whole) { cell = {}; seen = {}; }  // 0.1 mm 內視為同一點；格子 0.2 mm，查相鄰格避免剛好被切開
-      W.forEach(function (p) {
+      W.forEach(function (p, j) {
+        if (use && !use[j]) { loc.push(-1); return; }
         var g = [Math.floor(p[0] / S), Math.floor(p[1] / S), Math.floor(p[2] / S)], hit = -1;
         for (var x = -1; x <= 1 && hit < 0; x++) for (var y = -1; y <= 1 && hit < 0; y++) for (var z = -1; z <= 1 && hit < 0; z++) {
           var L = cell[(g[0] + x) + "," + (g[1] + y) + "," + (g[2] + z)];
@@ -6529,7 +6554,7 @@
     return F;
   }
   function supRange(F, o) {                                           // 物件外框在 Volume 座標系裡的範圍
-    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], i, k;
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], i, k; o = drawnBox(o);
     for (i = 0; i < 8; i++) { var p = [i & 1 ? o.bmax[0] : o.bmin[0], i & 2 ? o.bmax[1] : o.bmin[1], i & 4 ? o.bmax[2] : o.bmin[2]]; for (k = 0; k < 3; k++) { var x = dot(p, F.ax[k]); lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x); } }
     return { lo: lo, hi: hi };
   }
@@ -7716,7 +7741,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   function planShown(o) { return vis(o) && !!o.bmin && o.kind !== "logical" && o.kind !== "volume" && o.kind !== "generic"; }
   function planBounds(L, m, r) {                                      // 外框（公尺）→ [西, 東, 南, 北, 下, 上]，往外留 m 再取整到 r
     var B = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
-    L.forEach(function (o) { for (var k = 0; k < 3; k++) { B[2 * k] = Math.min(B[2 * k], o.bmin[k]); B[2 * k + 1] = Math.max(B[2 * k + 1], o.bmax[k]); } });
+    L.forEach(function (o) { o = drawnBox(o); for (var k = 0; k < 3; k++) { B[2 * k] = Math.min(B[2 * k], o.bmin[k]); B[2 * k + 1] = Math.max(B[2 * k + 1], o.bmax[k]); } });
     return B.map(function (x, i) { return isFinite(x) ? (i % 2 ? Math.ceil((x + m) / r - 1e-6) : Math.floor((x - m) / r + 1e-6)) * r : 0; });
   }
   // 所屬建築：System Path 去掉構件編號與 Steel／Concrete 那一層，例如 …\\Civil_CTCI_CV\\1000-UCH；沒有路徑時是空字串
@@ -7794,7 +7819,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     }
     return g;
   }
-  function planIn(R) { return scene.items.filter(function (o) { return planShown(o) && [0, 1, 2].every(function (k) { return o.bmin[k] < R[2 * k + 1] && o.bmax[k] > R[2 * k]; }); }); }
+  function planIn(R) { return scene.items.filter(function (o) { if (!planShown(o)) return false; var b = drawnBox(o); return [0, 1, 2].every(function (k) { return b.bmin[k] < R[2 * k + 1] && b.bmax[k] > R[2 * k]; }); }); }
   function planTris(L, R) {                                           // 真正落在範圍裡的三角形數：跨界的物件逐一看
     return L.reduce(function (n, o) {
       if (!useMeshes || !o.mesh) return n; var m = o.mesh, I = m.idx, c = scene.center;
@@ -7813,8 +7838,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var A = { V: [], T: [], keep: true }, E = {}, own = new Map();
     PLAN_LAY.forEach(function (l) { E[l] = []; });
     L.forEach(function (o) {
-      var g = planGeo(o, cache), M = g.M, e = g.E, k, b = A.V.length;
-      for (k = 0; k < 6; k++) if (k % 2 ? o.bmax[k >> 1] > R[k] + 1e-6 : o.bmin[k >> 1] < R[k] - 1e-6) M = sheetClip(M, [k >> 1 === 0 ? 1 : 0, k >> 1 === 1 ? 1 : 0, k >> 1 === 2 ? 1 : 0], R[k], k % 2 ? -1 : 1);
+      var g = planGeo(o, cache), M = g.M, e = g.E, k, b = A.V.length, bx = drawnBox(o);
+      for (k = 0; k < 6; k++) if (k % 2 ? bx.bmax[k >> 1] > R[k] + 1e-6 : bx.bmin[k >> 1] < R[k] - 1e-6) M = sheetClip(M, [k >> 1 === 0 ? 1 : 0, k >> 1 === 1 ? 1 : 0, k >> 1 === 2 ? 1 : 0], R[k], k % 2 ? -1 : 1);
       if (M !== g.M) { if (!M.T.length) return; e = sheetCutEdges(M, sheetEdges(M)); sheetCurves(M, e); e = e.concat(M.lines); }
       M.V.forEach(function (p) { A.V.push(p); });
       var lay = planLayer(o);
@@ -7843,8 +7868,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var B = [], E = [], H = 6;                                        // B：每一小段保溫 { a, b, R, o }
     function th(o) { return insHidden(o) ? 0 : o.edit && o.edit.ins != null ? o.edit.ins : insOf(o.sp); }
     function shellR(o, a, u) {                                        // 保溫殼離軸線最遠的距離（法蘭的保溫比管子大一圈）
-      var m = useMeshes && !o.edit && o.mesh, k = m && findShell(o), r = 0, c = scene.center, v = [0, 0, 0]; if (!k) return 0;
-      for (var i = 0; i < m.idx.length; i++) if (k[Math.floor(i / 3)]) { meshVertex(o, m.idx[i], null, v); var w = sub3([v[0] + c[0], v[1] + c[1], v[2] + c[2]], a), t = dot(w, u); r = Math.max(r, Math.sqrt(Math.max(0, dot(w, w) - t * t))); }
+      var m = useMeshes && !o.edit && o.mesh, k = m && findShell(o), mt = m && maintMask(o), r = 0, c = scene.center, v = [0, 0, 0]; if (!k) return 0;
+      for (var i = 0; i < m.idx.length; i++) if (k[Math.floor(i / 3)] && !(mt && mt[Math.floor(i / 3)])) { meshVertex(o, m.idx[i], null, v); var w = sub3([v[0] + c[0], v[1] + c[1], v[2] + c[2]], a), t = dot(w, u); r = Math.max(r, Math.sqrt(Math.max(0, dot(w, w) - t * t))); }
       return r;
     }
     var rest = [];
@@ -7886,9 +7911,9 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     });
     for (var id in ring) for (var g = ring[id], i = 0; i < 48; i++) { var p = [i, i + 1].map(function (j) { var a = j * Math.PI / 24; return [g.top[0] + g.s.rm * Math.cos(a), g.top[1] + g.s.rm * Math.sin(a), g.top[2]]; }); add(p[0], p[1], g.s); }
     rest.forEach(function (o) {                                       // 網格的保溫殼
-      var m = useMeshes && o.mesh, mask = m && findShell(o); if (!mask) return;
+      var m = useMeshes && o.mesh, mask = m && findShell(o), mt = m && maintMask(o); if (!mask) return;
       var F = [], v = [0, 0, 0], c = scene.center, W = [], xf = editXf(o), at = {}, i;
-      for (i = 0; i < m.idx.length; i++) if (mask[Math.floor(i / 3)]) { meshVertex(o, m.idx[i], xf, v); var p = [v[0] + c[0], v[1] + c[1], v[2] + c[2]], k = p.map(function (x) { return Math.round(x * 5000); }).join(); if (at[k] == null) { at[k] = W.length; W.push(p); } F.push(at[k]); }
+      for (i = 0; i < m.idx.length; i++) if (mask[Math.floor(i / 3)] && !(mt && mt[Math.floor(i / 3)])) { meshVertex(o, m.idx[i], xf, v); var p = [v[0] + c[0], v[1] + c[1], v[2] + c[2]], k = p.map(function (x) { return Math.round(x * 5000); }).join(); if (at[k] == null) { at[k] = W.length; W.push(p); } F.push(at[k]); }
       var M = { V: W, T: [] }; for (i = 0; i < F.length; i += 3) { var n = cross(sub3(W[F[i + 1]], W[F[i]]), sub3(W[F[i + 2]], W[F[i]])), l = Math.sqrt(dot(n, n)); if (l > 1e-10) M.T.push({ v: [F[i], F[i + 1], F[i + 2]], n: [n[0] / l, n[1] / l, n[2] / l] }); }
       sheetEdges(M).forEach(function (e) { if (!e.sharp && e.n1[2] * e.n2[2] > 0) return; add(e.a, e.b, null); });      // 平滑面上只留由上往下看的輪廓
     });
@@ -7978,10 +8003,11 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       function rect(x0, x1, y0, y1) { for (var y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (var x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) G[y * W + x] = 1; }
       function gx(x) { return Math.floor((x - B[0]) / s) + pad; } function gy(y) { return Math.floor((y - B[2]) / s) + pad; }
       S.forEach(function (o) {
-        var m = useMeshes && o.mesh; if (!m || Math.min(o.size[0], o.size[1]) <= s) { rect(gx(o.bmin[0]), gx(o.bmax[0]), gy(o.bmin[1]), gy(o.bmax[1])); return; }
+        var m = useMeshes && o.mesh, mt = m && maintMask(o), bx = drawnBox(o); if (!m || Math.min(bx.size[0], bx.size[1]) <= s) { rect(gx(bx.bmin[0]), gx(bx.bmax[0]), gy(bx.bmin[1]), gy(bx.bmax[1])); return; }
         var xf = editXf(o), v = [0, 0, 0], P = new Float64Array(m.vcount * 2);
         for (i = 0; i < m.vcount; i++) { meshVertex(o, i, xf, v); P[2 * i] = (v[0] + c[0] - B[0]) / s + pad; P[2 * i + 1] = (v[1] + c[1] - B[2]) / s + pad; }
         for (i = 0; i < m.idx.length; i += 3) {
+          if (mt && mt[i / 3]) continue;
           var a = 2 * m.idx[i], b = 2 * m.idx[i + 1], d = 2 * m.idx[i + 2], y0 = Math.min(P[a + 1], P[b + 1], P[d + 1]), y1 = Math.max(P[a + 1], P[b + 1], P[d + 1]);
           for (var y = Math.floor(y0); y <= Math.floor(y1); y++) {    // 逐列掃描：三角形在這一列裡的左右範圍
             var lo = Infinity, hi = -Infinity;
@@ -8176,17 +8202,18 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var out = {};
     function span(e, lo, hi) { var a = -1, b = -1; for (var i = 0; i + 1 < e.length; i++) if (e[i + 1] - e[i] > 1e-6 && lo < e[i + 1] - 1e-4 && hi > e[i] + 1e-4) { if (a < 0) a = i; b = i; } return a < 0 ? null : [a, b]; }
     items.forEach(function (o) {
-      var lay = planLayer(o), main = lay === "pp" || lay === "eq" || lay === "sp", hit = {}, c = scene.center;
+      var lay = planLayer(o), main = lay === "pp" || lay === "eq" || lay === "sp", hit = {}, c = scene.center, bx = drawnBox(o);
       function put(lo, hi) {
         var s = [0, 1, 2].map(function (k) { return span(E[k], lo[k], hi[k]); }); if (!s[0] || !s[1] || !s[2]) return false;
         for (var i = s[0][0]; i <= s[0][1]; i++) for (var j = s[1][0]; j <= s[1][1]; j++) for (var k = s[2][0]; k <= s[2][1]; k++) hit[i + "," + j + "," + k] = 1;
         return s.every(function (q) { return q[0] === q[1]; });
       }
-      if (!put(o.bmin, o.bmax) && useMeshes && o.mesh && Object.keys(hit).length) {   // 跨好幾格：大型彎管、L 形結構的外框會包到空的格子，改看每個三角形
+      if (!put(bx.bmin, bx.bmax) && useMeshes && o.mesh && Object.keys(hit).length) {   // 跨好幾格：大型彎管、L 形結構的外框會包到空的格子，改看每個三角形
         hit = {};
-        var m = o.mesh, xf = editXf(o), P = new Float64Array(m.vcount * 3), v = [0, 0, 0], i, k;
+        var m = o.mesh, mt = maintMask(o), xf = editXf(o), P = new Float64Array(m.vcount * 3), v = [0, 0, 0], i, k;
         for (i = 0; i < m.vcount; i++) { meshVertex(o, i, xf, v); for (k = 0; k < 3; k++) P[3 * i + k] = v[k] + c[k]; }
         for (i = 0; i < m.idx.length; i += 3) {
+          if (mt && mt[i / 3]) continue;
           var lo = [0, 0, 0], hi = [0, 0, 0]; for (k = 0; k < 3; k++) { var a = P[3 * m.idx[i] + k], b = P[3 * m.idx[i + 1] + k], d = P[3 * m.idx[i + 2] + k]; lo[k] = Math.min(a, b, d); hi[k] = Math.max(a, b, d); }
           put(lo, hi);
         }
@@ -8207,7 +8234,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (mid) for (i = 1; i < ax.length; i++) C.push((ax[i - 1].x + ax[i].x) / 2); else ax.forEach(function (a) { C.push(Math.round(a.x * 1000) / 1000); });
     for (var x = Math.ceil(lo * 2) / 2; x < hi; x += 0.5) if (!ax.length || x < ax[0].x - 1 || x > ax[ax.length - 1].x + 1) C.push(x);
     C.sort(function (a, b) { return a - b; });
-    function cost(x) { return eq.reduce(function (n, o) { return n + (o.bmin[k] < x - 0.05 && o.bmax[k] > x + 0.05 ? 1 : 0); }, 0) * 3; }
+    function cost(x) { return eq.reduce(function (n, o) { o = drawnBox(o); return n + (o.bmin[k] < x - 0.05 && o.bmax[k] > x + 0.05 ? 1 : 0); }, 0) * 3; }
     for (var n = n0; n < n0 + 4; n++) {
       var out = [], at = lo, ok = true;
       for (i = 1; i < n && ok; i++) {
@@ -8395,7 +8422,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       G.L.forEach(function (o) {
         if ((o.kind !== "equipment" && o.kind !== "port") || planLayer(o) !== "eq") return;
         var n = o.kind === "port" ? o.sp["Equipment Name"] : tankName(o); if (!n) return;
-        var q = E[n] || (E[n] = { L: [], lo: o.bmin.slice(), hi: o.bmax.slice() }); if (o.kind === "equipment" || !q.L.length) q.L.push(o); for (var k = 0; k < 3; k++) { q.lo[k] = Math.min(q.lo[k], o.bmin[k]); q.hi[k] = Math.max(q.hi[k], o.bmax[k]); }
+        var bx = drawnBox(o), q = E[n] || (E[n] = { L: [], lo: bx.bmin.slice(), hi: bx.bmax.slice() }); if (o.kind === "equipment" || !q.L.length) q.L.push(o); for (var k = 0; k < 3; k++) { q.lo[k] = Math.min(q.lo[k], bx.bmin[k]); q.hi[k] = Math.max(q.hi[k], bx.bmax[k]); }
       });
       for (var n in E) if (tag(tips("E" + n, E[n]), [n], 3.2, { b: 1 })) stat.eq++;
     })();
@@ -8403,7 +8430,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       var E = {}, rc = 4.3, stub = 2.5, codes = planCodes(opt.inst);
       G.L.forEach(function (o) {
         var t = planInst(o, codes); if (!t || !G.own.has(o)) return;
-        var id = t.join("-"), q = E[id] || (E[id] = { t: t, L: [], lo: o.bmin.slice(), hi: o.bmax.slice() }); q.L.push(o); for (var k = 0; k < 3; k++) { q.lo[k] = Math.min(q.lo[k], o.bmin[k]); q.hi[k] = Math.max(q.hi[k], o.bmax[k]); }
+        var bx = drawnBox(o), id = t.join("-"), q = E[id] || (E[id] = { t: t, L: [], lo: bx.bmin.slice(), hi: bx.bmax.slice() }); q.L.push(o); for (var k = 0; k < 3; k++) { q.lo[k] = Math.min(q.lo[k], bx.bmin[k]); q.hi[k] = Math.max(q.hi[k], bx.bmax[k]); }
       });
       for (var id in E) {
         var c0 = Q.p([0, 1, 2].map(function (k) { return (E[id].lo[k] + E[id].hi[k]) / 2; }));
@@ -9227,7 +9254,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (c) {
       var names = planShort(L.map(function (x) { return x.no || ""; }));
       svg = "<svg viewBox='0 0 " + (W * u).toFixed(1) + " " + H.toFixed(1) + "' role='group' aria-label='這一層的分圖'><path class='bg' d='" + scene.items.filter(function (o) { return planShown(o) && (isPipingKind(o.kind) || o.kind === "equipment") && o.bmin[2] < c.R[5] && o.bmax[2] > c.R[4]; }).map(function (o) {
-        var B = Q.box(o.bmin, o.bmax), a = Math.max(0, (B.lo[0] - R[0]) * u), b = Math.min(W * u, (B.hi[0] - R[0]) * u), t = Math.max(0, (R[3] - B.hi[1]) * u), e = Math.min(H, (R[3] - B.lo[1]) * u); return b > a && e > t ? "M" + a.toFixed(1) + " " + t.toFixed(1) + "H" + Math.max(b, a + 0.6).toFixed(1) + "V" + Math.max(e, t + 0.6).toFixed(1) + "H" + a.toFixed(1) + "Z" : "";
+        var bx = drawnBox(o), B = Q.box(bx.bmin, bx.bmax), a = Math.max(0, (B.lo[0] - R[0]) * u), b = Math.min(W * u, (B.hi[0] - R[0]) * u), t = Math.max(0, (R[3] - B.hi[1]) * u), e = Math.min(H, (R[3] - B.lo[1]) * u); return b > a && e > t ? "M" + a.toFixed(1) + " " + t.toFixed(1) + "H" + Math.max(b, a + 0.6).toFixed(1) + "V" + Math.max(e, t + 0.6).toFixed(1) + "H" + a.toFixed(1) + "Z" : "";
       }).join("") + "'/>" + L.map(function (x, i) {
         var r = Q.R(x.R), a = (r[0] - R[0]) * u, t = (R[3] - r[3]) * u, w = (r[1] - r[0]) * u, h = (r[3] - r[2]) * u, s = x.on ? names[i] : "不出圖", sz = Math.min(12, (w - 3) / Math.max(1, textW(s, 1)), h * 0.7);
         return "<g tabindex='0' role='button' data-id='" + x.id + "' class='" + (x === c ? "cur" : "") + (x.on ? "" : " off") + "' aria-label='" + esc(x.on ? x.no : "不出圖") + "'><title>" + esc((x.on ? x.no : "不出圖") + "（" + x.n + " 個物件）") + "</title><rect class='c' x='" + (a + 1).toFixed(1) + "' y='" + (t + 1).toFixed(1) + "' width='" + Math.max(1, w - 2).toFixed(1) + "' height='" + Math.max(1, h - 2).toFixed(1) + "'/>" + (sz > 4 ? "<text x='" + (a + w / 2).toFixed(1) + "' y='" + (t + h / 2 + sz * 0.36).toFixed(1) + "' font-size='" + sz.toFixed(1) + "'>" + esc(s) + "</text>" : "") + "</g>";
