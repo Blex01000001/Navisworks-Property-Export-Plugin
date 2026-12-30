@@ -453,7 +453,7 @@
       <div class="gb">
         <button class="rb" id="sheetBtn" title="把選取的支撐畫成 A3 工程圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">支撐圖</span></button>
       </div>
-      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・標題欄的管線資訊（Pipeline、PipeRun、管徑、保溫、管材）取自支撐托住的管，匯出時要把管線一起選進去；找不到就留空。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；右側「畫面」可切換並排／只看圖紙／只看模型；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
+      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、PipeRun 與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・管中心與 PipeRun 取自支撐托住的管，匯出時要把管線一起選進去。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；右側「畫面」可切換並排／只看圖紙／只看模型；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
     </div>
   </div>
   <div class="page" id="page-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
@@ -591,7 +591,7 @@
     <section class="tkg"><h2>範圍（mm）</h2><div id="plRange"></div></section>
     <section class="tkg"><h2>分界（mm）</h2><div class="row"><label for="plCutAt">平面分界位置</label><select id="plCutAt"><option value="0">柱線上</option><option value="1">兩柱中間</option><option value="2">平均切，不貼柱線</option></select></div><div id="plCuts"></div><div id="plMerge"></div></section>
     <div class="bmJoin"><label>區域 <select id="bmGsel" aria-label="目前的範圍屬於哪個區域"></select></label><span id="bmState" role="status"></span><button id="bmAdd" title="把這個範圍存進全廠的總表">加入總表</button></div></div>
-    <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2>資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；有「Volume 總表」時也會存進總表檔（含 LOGO 的內容），換電腦開檔就會帶回；圖名和業主圖號跟著模型檔。<br>・業主、公司、工程名稱、簽核、版次<b>平面圖、Volume Index、支撐圖共用一份</b>，在哪裡改都一樣；圖號和圖名各自填。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span></h2><div id="ixBox" hidden><b>目前預覽的 Volume Index</b><div class="tbg"><span>公司圖號</span><input type="text" class="plt" data-ix="no" aria-label="Volume Index 的公司圖號" placeholder="不占平面圖的流水號"><span>業主圖號</span><input type="text" class="plt" data-ix="own" aria-label="Volume Index 的業主圖號"><span>圖名</span><textarea class="plt" rows="2" data-ix="title" aria-label="Volume Index 的圖名"></textarea></div></div><div class="tbg supOnly" id="supTb"><span>公司圖號</span><input type="text" class="plt" data-sup="no" aria-label="這組支撐的公司圖號"><span>業主圖號</span><input type="text" class="plt" data-sup="own" aria-label="這組支撐的業主圖號"><span>圖名</span><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（TITLE）"></textarea></div><div class="tbg"><span class="plOnly">起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「屬性」的「選圖」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt plOnly" aria-label="起始圖號">
+    <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2>資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；有「Volume 總表」時也會存進總表檔（含 LOGO 的內容），換電腦開檔就會帶回；圖名和業主圖號跟著模型檔。<br>・業主、公司、工程名稱、簽核、版次<b>平面圖、Volume Index、支撐圖共用一份</b>，在哪裡改都一樣；圖號和圖名各自填。<br>・支撐圖的格式不同：版次表列最新 5 版、不列日期；簽核只有 DSGN、CHK、APPR，DATE 格填 APPR 的日期（沒填時依序用 CHK、DSGN）。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span></h2><div id="ixBox" hidden><b>目前預覽的 Volume Index</b><div class="tbg"><span>公司圖號</span><input type="text" class="plt" data-ix="no" aria-label="Volume Index 的公司圖號" placeholder="不占平面圖的流水號"><span>業主圖號</span><input type="text" class="plt" data-ix="own" aria-label="Volume Index 的業主圖號"><span>圖名</span><textarea class="plt" rows="2" data-ix="title" aria-label="Volume Index 的圖名"></textarea></div></div><div class="tbg supOnly" id="supTb"><span>支撐編號</span><input type="text" class="plt" data-sup="sn" aria-label="支撐編號（SUPPORT NO.）"><span>支撐圖號</span><input type="text" class="plt" data-sup="no" aria-label="支撐圖號（SUPPORT DWG NO.）"><span>圖名</span><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（DRAWING TITLE）"></textarea><span>NOTE<span class="help" tabindex="0">?<span class="tip">圖紙右上角 LOCATION 下面的說明，一行一項，太長會自動換行。<br>・每組支撐各自記住修改；整個清空＝這張不寫 NOTE。<br>・「設為預設」：把目前的內容當成其他沒改過的支撐的 NOTE。<br>・「恢復預設」：這組改回用預設的內容。</span></span></span><div><textarea class="plt" rows="4" data-sup="note" aria-label="NOTE"></textarea><div class="row"><button id="supNoteDef">設為預設</button><button id="supNoteRst">恢復預設</button></div></div></div><div class="tbg"><span class="plOnly">起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「屬性」的「選圖」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt plOnly" aria-label="起始圖號">
         <span>工程名稱</span><textarea class="plt" rows="2" data-tb="proj" placeholder="FOR" aria-label="工程名稱（FOR）"></textarea>
         <span class="plOnly">圖名</span><textarea class="plt plOnly" rows="2" id="plTitle" placeholder="管線平面圖" aria-label="圖名（TITLE）"></textarea></div>
       <div class="row plOnly"><label><input type="checkbox" data-tb="cnt"> 圖名後面加張數（1/3）</label></div>
@@ -607,7 +607,7 @@
           <span>LOGO</span><div data-logo="co"><label class="lgb"><input type="file" accept="image/*,.dxf" aria-label="公司 LOGO 檔案">選 DXF 或圖檔</label><span class="help" tabindex="0">?<span class="tip"><b>用 DXF 檔</b>：PDF 和輸出的 DXF 都有；在 AutoCAD 裡是一個圖塊（LOGO_COMPANY），可以整個搬動或替換。<br>・檔案裡<b>只留 LOGO</b>，存成一般的 ASCII DXF；DWG 和二進位 DXF 讀不了。<br>・花紋填充、REGION 先在 AutoCAD 炸開（EXPLODE）再存；嵌入的圖片讀不了。讀不懂的內容會在下面列出來。<br><b>用 PNG、JPG</b>：只出現在 PDF。<br><b>位置</b>：先自動縮放置中到格子裡，選好後可以改大小（%）和左右、上下位移（圖紙上的 mm）。</span></span><img alt="公司 LOGO" hidden><button data-ldel hidden title="拿掉 LOGO">✕</button><div class="lgp" hidden><label title="大小（%，100＝剛好放進格子）">大小 %<input type="number" step="5" class="plt" data-tb="co.size" aria-label="公司 LOGO 大小（%，100＝剛好放進格子）"></label><label title="往右移（圖紙上的 mm，往左填負的）">右 mm<input type="number" step="1" class="plt" data-tb="co.dx" aria-label="公司 LOGO 往右移（圖紙上的 mm，往左填負的）"></label><label title="往上移（圖紙上的 mm，往下填負的）">上 mm<input type="number" step="1" class="plt" data-tb="co.dy" aria-label="公司 LOGO 往上移（圖紙上的 mm，往下填負的）"></label></div></div>
           <span>專案編號</span><input type="text" class="plt" data-tb="co.proj" aria-label="公司專案編號">
           </div></details>
-        <details><summary>簽核</summary><div class="dirs"><span>DWG.</span><input type="text" class="plt" data-tb="sign.0.0" placeholder="姓名" aria-label="DWG. 姓名"><input type="text" class="plt" data-tb="sign.0.1" placeholder="日期" aria-label="DWG. 日期"><span>DSGN.</span><input type="text" class="plt" data-tb="sign.1.0" placeholder="姓名" aria-label="DSGN. 姓名"><input type="text" class="plt" data-tb="sign.1.1" placeholder="日期" aria-label="DSGN. 日期"><span>CHK.</span><input type="text" class="plt" data-tb="sign.2.0" placeholder="姓名" aria-label="CHK. 姓名"><input type="text" class="plt" data-tb="sign.2.1" placeholder="日期" aria-label="CHK. 日期"><span>APPR.</span><input type="text" class="plt" data-tb="sign.3.0" placeholder="姓名" aria-label="APPR. 姓名"><input type="text" class="plt" data-tb="sign.3.1" placeholder="日期" aria-label="APPR. 日期"></div></details>
+        <details><summary>簽核</summary><div class="dirs"><span class="plOnly">DWG.</span><input type="text" class="plt plOnly" data-tb="sign.0.0" placeholder="姓名" aria-label="DWG. 姓名"><input type="text" class="plt plOnly" data-tb="sign.0.1" placeholder="日期" aria-label="DWG. 日期"><span>DSGN.</span><input type="text" class="plt" data-tb="sign.1.0" placeholder="姓名" aria-label="DSGN. 姓名"><input type="text" class="plt" data-tb="sign.1.1" placeholder="日期" aria-label="DSGN. 日期"><span>CHK.</span><input type="text" class="plt" data-tb="sign.2.0" placeholder="姓名" aria-label="CHK. 姓名"><input type="text" class="plt" data-tb="sign.2.1" placeholder="日期" aria-label="CHK. 日期"><span>APPR.</span><input type="text" class="plt" data-tb="sign.3.0" placeholder="姓名" aria-label="APPR. 姓名"><input type="text" class="plt" data-tb="sign.3.1" placeholder="日期" aria-label="APPR. 日期"></div></details>
         <details><summary>版次</summary><div id="tbRev"></div><div class="row"><button id="tbAdd">＋ 版次</button></div></details>
         <details class="plOnly"><summary>方位圖<span class="help" tabindex="0">?<span class="tip">平面圖（圖紙左上角）和 KEY PLAN（右上角）各有一個方位圖，<b>分開設定</b>。<br>・廠北方向：廠北（模型的北）在圖紙上朝哪邊，<b>圖面會跟著轉</b>；平面圖以 90° 為單位，KEY PLAN 可以填任意角度（0＝朝上、90＝朝右，順時針）。改平面圖的方向時，沒有手動調過的分圖會重新切。<br>・真北、盛行風向：由廠北<b>順時針</b>量到箭頭指的方向，逆時針填負的；模型裡沒有，沒填就不畫。<br>・跟著這個模型檔記住。</span></span></summary><div class="dirs"><span></span><b>平面圖</b><b>KEY PLAN</b>
         <span>廠北方向</span><select id="plNorth" data-dir="dir" data-i="0" aria-label="平面圖的廠北方向"><option value="0">朝上</option><option value="90">朝右</option><option value="180">朝下</option><option value="270">朝左</option></select><input type="text" inputmode="decimal" class="plt" data-dir="keyDir" data-i="0" placeholder="0" aria-label="KEY PLAN 的廠北方向（度，0 朝上、90 朝右）">
@@ -5937,7 +5937,7 @@
     var best = { o: o, dir: norm(o.prim.dir) }, npd = parseNpd(best.o.sp.NPD), e = best.o.edit, nps = e && e.nps != null ? e.nps : npd && npd.mainIn > 0 ? npd.mainIn : null;
     return { o: o, dir: best.dir, at: add3(best.o.center, e ? e.d : [0, 0, 0], 1), nps: nps, od: nps ? odOfNps(nps) : 0 };
   }
-  // 這組支撐托住的管線（標題欄用）→ [{ o 管件, d 取管材的直管 }…]，每條 PipeRun 一筆，找不到時是空陣列。
+  // 這組支撐托住的管線 → [{ o 管件, d 同一條 PipeRun 的直管 }…]，每條 PipeRun 一筆，找不到時是空陣列。
   //   支撐本身沒有 PipeRun，但 SP3D 的 Support Location 就在管中心線上：找中心線通過那一點的直管；沒有時取外框包住那一點的管件、閥門。
   //   另外直接接觸到支撐的管（管外壁 5 mm 內）也算，例如一組支撐托兩條管。
   function sheetPipes(items, M) {
@@ -5984,30 +5984,15 @@
     if (t < 0) { t = 0; x = a > 0 ? cl(-c / a) : 0; } else if (t > 1) { t = 1; x = a > 0 ? cl((b - c) / a) : 0; }
     w = sub3(add3(p1, u, x), add3(p2, v, t)); return Math.sqrt(dot(w, w));
   }
-  // 標題欄的管線資訊 → sheetTitle 的 rows；找不到的欄位留空
-  function sheetPipeRows(items, M) {
-    var all = sheetPipes(items, M), P = all.slice(0, 4), rows = [], locs = {}, L;   // 選一大群支撐時最多列 4 條，標題欄才放得下
-    (P.length ? P : [null]).forEach(function (q, i) {
-      var o = q && q.o, sp = o ? o.sp : {}, e = o && o.edit, n = parseNpd(sp.NPD), nps = e && e.nps != null ? e.nps : n && n.mainIn, no = P.length > 1 ? " " + (i + 1) : "";
-      var ins = e && e.ins != null ? e.ins : sp["Insulation Thickness"] ? insOf(sp) : null, ds = (q && q.d && q.d.sp.Description || "").trim();
-      var m = /^(.*\S)\s{3,}(\S+)$/.exec(ds), one = function (s) { return String(s || "").replace(/\s+/g, " ").trim(); };   // SP3D 的描述以一串空白隔開材質與壁厚
-      rows.push({ h: 9, c: [["Pipeline" + no, one(sp.Pipeline), 0.5], ["PipeRun" + no, one(sp.PipeRun), 0.5]] });
-      rows.push({ h: 9, c: [["管徑 NPD" + no, nps ? nps + '"' : "", 0.3], ["保溫形式" + no, one(sp["Insulation Purpose"]), 0.35], ["保溫厚度" + no, ins != null ? Math.round(ins * 1000) + " mm" : "", 0.35]] });
-      rows.push({ h: 13, c: [["管材與壁厚" + no, m ? [one(m[1]), m[2]] : [one(ds)], 1]] });
-    });
-    items.forEach(function (o) { var s = String(o.sp["Support Location"] || "").replace(/\s+/g, " ").trim(); if (s) locs[s] = 1; });
-    L = Object.keys(locs);
-    rows.push({ h: 9, c: [["支撐位置", (L.length > 1 ? "共 " + L.length + " 處" : L[0] || "") + (all.length > P.length ? "（管線共 " + all.length + " 條，列前 " + P.length + " 條）" : ""), 1]] });
-    return rows;
-  }
   function sheetViews(ax) {
     var d = ax ? [ax[0], ax[1], 0] : [0, 1, 0], l = Math.hypot(d[0], d[1]), up = [0, 0, 1];
     d = l < 0.5 ? [0, 1, 0] : [d[0] / l, d[1] / l, 0];              // 立管：前視圖由南往北看
     if (Math.abs(d[0]) > Math.abs(d[1]) ? d[0] < 0 : d[1] < 0) d = [-d[0], -d[1], 0];
     var h = cross(d, up), iso = norm([d[0] - h[0], d[1] - h[1], -Math.SQRT2 * Math.tan(Math.asin(1 / Math.sqrt(3)))]);
     var ih = norm(cross(iso, up));                                  // 立體圖：從右前上方看，水平 45°、俯角 35.26°（等角）
-    return { top: { h: h, v: d, d: [0, 0, -1], label: "俯視圖" }, front: { h: h, v: up, d: d, label: "前視圖" },
-             right: { h: d, v: up, d: [-h[0], -h[1], 0], label: "右側視圖" }, iso: { h: ih, v: cross(ih, iso), d: iso, label: "45° 立體圖" } };
+    function look(a) { return "Looking " + ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"][Math.round(Math.atan2(a[0], a[1]) / (Math.PI / 4) + 8) % 8]; }   // 視線朝哪個方位（+Y＝北），取最近的八方位
+    return { top: { h: h, v: d, d: [0, 0, -1], label: "Looking Plan" }, front: { h: h, v: up, d: d, label: look(d) },
+             right: { h: d, v: up, d: [-h[0], -h[1], 0], label: look([-h[0], -h[1]]) }, iso: { h: ih, v: cross(ih, iso), d: iso, label: look(iso) + "(ISO)" } };
   }
   // ---------- 尺寸：由網格量出，單位 mm、取整數 ----------
   // 每個連通零件在（h 右、d 管軸、z 上）三個方向的範圍 → 要標的位置：兩端、管中心，再依零件大小挑幾個主要邊緣。
@@ -6598,7 +6583,62 @@
     var E = sheetCutEdges(M, sheetEdges(M)).concat(M.T.length > 20000 ? [] : sheetSeams(M), sheetSeams(M, F.M)); sheetCurves(M, E);   // 和支撐的交線：管子穿出支撐端面的截面
     return { items: L, M: M, E: E.concat(M.lines) };
   }
-  function buildSheet(sel, showHid, showDim, box, tb) {               // box：supFrame 的結果，要畫周圍物件時才給；tb：資訊欄的內容（supTbOpt），圖框和資訊欄與平面圖相同
+  // ---------- 支撐圖的右欄（寬 w、左緣 dx）----------
+  // 資訊欄 → 上緣 y。座標照範本的像素：右下角 (1140, 776)、欄寬 505，版次表在左邊、高 SUP_REV。o：supTbOpt
+  var SUP_REV = 169, SUP_NOTE = "1.REF. PSL CATALOG\n2.SPRING HANGER SHALL BE LOCKED DURING/AFTER INSTALLATION/ERECTION/HYDRO. TEST OF PIPING SYSTEM";
+  function supTitle(pen, o, x1, y1, w) {
+    var K = w / 505, rev = o.rev.filter(function (r) { return r.some(function (s) { return s.trim(); }); }), sg = o.sign.slice(1), last = rev.length ? rev[rev.length - 1][0].trim() : "";
+    function X(x) { return x1 - (1140 - x) * K; } function Y(y) { return y1 - (776 - y) * K; }
+    function ln(a, b, c, d) { pen.line("thin", X(a), Y(b), X(c), Y(d)); }
+    function mid(a, b, y, s, size) { pen.text(X((a + b) / 2), Y(y), String(s).trim(), size, { mid: 1, fit: (b - a) * K - 1.2 }); }
+    function left(x, b, y, s, size) { pen.text(X(x), Y(y), String(s).trim(), size, { fit: (b - x) * K - 0.8 }); }
+    [266, 338, 397, 453, 537, 636, 720].forEach(function (y) { ln(635, y, 1140, y); });
+    titleLogo(pen, o.own, "LOGO_OWNER", X(635), w, Y(266), 72 * K, 1); titleLogo(pen, o.co, "LOGO_COMPANY", X(635), w, Y(338), 59 * K, 1);
+    left(644, 1130, 415, "PROJECT TITLE", 2); titleBlock(pen, o.proj, X(645), X(1130), Y(415), 36 * K, 3.6);
+    left(644, 1130, 471, "DRAWING TITLE", 2); titleBlock(pen, o.title, X(645), X(1130), Y(471), 64 * K, 3.6);
+    mid(635, 820, 555, "CERTIFIED FOR", 2.1); mid(635, 820, 572, "CONSTRUCTION", 2.1); left(650, 676, 602, "BY", 2.1); ln(676, 603, 812, 603); left(650, 688, 629, "DATE", 2.1); ln(690, 630, 812, 630);
+    [825, 904, 982, 1061].forEach(function (x) { ln(x, 537, x, 636); }); ln(825, 566, 1140, 566);
+    var date = [2, 1, 0].map(function (i) { return sg[i][1].trim(); }).filter(Boolean)[0] || "";
+    [["DSGN", sg[0][0]], ["CHK", sg[1][0]], ["APPR", sg[2][0]], ["DATE", date]].forEach(function (q, i) { var a = [825, 904, 982, 1061, 1140]; mid(a[i], a[i + 1], 559, q[0], 2.6); mid(a[i], a[i + 1], 607, q[1], 2.6); });
+    // 專案編號、支撐編號、圖號、版次
+    ln(635, 664, 888, 664); ln(635, 692, 888, 692); ln(698, 636, 698, 720); ln(888, 636, 888, 776); ln(635, 748, 1100, 748); ln(1100, 720, 1100, 776); ln(635, 636, 698, 664); ln(888, 636, 1140, 720);
+    left(707, 885, 657, "PROJ. NO.", 2.6); [[o.own, 684], [o.co, 712]].forEach(function (q) { mid(635, 698, q[1], q[0].sh, 2.4); left(705, 885, q[1], q[0].proj, 2.6); });
+    left(646, 885, 740, "SUPPORT NO.", 2.4); left(646, 885, 768, "SUPPORT DWG NO.", 2.4); mid(888, 1100, 741, o.sn, 2.8); mid(888, 1100, 769, o.no, 2.8);
+    mid(1100, 1140, 737, "REV", 2); pen.poly("thin", [[X(1120), Y(741)], [X(1138), Y(770)], [X(1102), Y(770)]], true); mid(1106, 1134, 767, last, 2.2);
+    // 版次表：最下面是表頭，第一版在它上面，新的往上加；最多 5 版，取最新的
+    var C = [35, 75, 335, 435, 535, 635], n = 6, h = SUP_REV / n; rev = rev.slice(-(n - 1));
+    for (var i = 0; i < n; i++) ln(35, 776 - SUP_REV + i * h, 635, 776 - SUP_REV + i * h);
+    C.slice(0, 5).forEach(function (x) { ln(x, 776 - SUP_REV, x, 776); }); ["REV", "DESCRIPTION", "DRAWN", "CHECKED", "APPROVED"].forEach(function (s, i) { mid(C[i], C[i + 1], 769, s, 2.1); });
+    rev.forEach(function (q, i) { var y = 776 - h * (i + 1) - 8; [0, 1, 2, 3, 4].forEach(function (j) { if (j === 1) left(C[1] + 8, C[2], y, q[1], 2.4); else mid(C[j], C[j + 1], y, q[j], 2.4); }); });
+    return Y(266);
+  }
+  // LOCATION：打叉的是支撐，兩條線是通過它的廠區座標線 → 下緣 y。線的方向跟著俯視圖（指北箭頭），廠北朝左右時 E／W 和 N／S 對調
+  function supLocation(pen, items, V, x, y, w) {
+    var h = w * 253 / 379, px = x + w * 0.37, py = y + h * 0.66, L = {}, P, l = w * 0.28;
+    items.forEach(function (o) { var m = /([EW])\s*([+-]?[\d.]+)\s*mm\s+([NS])\s*([+-]?[\d.]+)/i.exec(String(o.sp["Support Location"] || "")); if (m) L[m.slice(1).join()] = [m[1].toUpperCase() + " " + m[2], m[3].toUpperCase() + " " + m[4]]; });
+    P = Object.keys(L).map(function (k) { return L[k]; });
+    if (P.length === 1) {
+      var q = P[0]; if (Math.abs(V.v[1]) < Math.abs(V.h[1])) q = [q[1], q[0]];
+      pen.line("thin", px, py - 0.9, px, py - l); pen.line("thin", px + 0.9, py, px + l, py); pen.line("thin", px - 0.6, py - 0.6, px + 0.6, py + 0.6); pen.line("thin", px - 0.6, py + 0.6, px + 0.6, py - 0.6);
+      pen.text(px - 1.6, py - l / 2, q[0], 4, { mid: 1, rot: 1 }); pen.text(px + l / 2 + 1, py + 4.8, q[1], 4, { mid: 1 });
+    } else if (P.length) pen.text(x + w / 2, y + h / 2, "共 " + P.length + " 處", 4, { mid: 1 });
+    pen.text(x + w / 2, y + h * 0.91, "LOCATION", 3, { mid: 1 }); pen.line("thin", x, y + h, x + w, y + h); return y + h;
+  }
+  function supNote(pen, t, x, y, w, y1) {                             // NOTE：依欄寬換行，「1.」這種編號的續行內縮；放不下（到 y1 為止）就縮小
+    var A = String(t).replace(/\s+$/, "").split(/\r?\n/), z = 2.6, L; if (!A.join("").trim()) return;
+    function wrap() {
+      L = []; A.forEach(function (s) {
+        var m = /^\s*\d+\s*\.\s*/.exec(s), ind = m ? textW(m[0].trim(), z) + 0.3 : 0, cur = "", first = true;
+        function out() { L.push([first ? 0 : ind, cur]); cur = ""; first = false; }
+        (s.match(/[\u2e80-\uffff]|[^\s\/\u2e80-\uffff]*\/|[^\s\/\u2e80-\uffff]+|\s+/g) || [""]).forEach(function (p) { if (cur.trim() && textW(cur + p.trim(), z) + (first ? 0 : ind) > w - 3) out(); if (cur || p.trim()) cur += p; });
+        out();
+      });
+    }
+    for (wrap(); z > 1.2 && y + 5.5 + L.length * z * 1.4 > y1 - 1; ) { z -= 0.1; wrap(); }
+    pen.text(x + 1.5, y + 4.5, "NOTE", 2.6); pen.line("thin", x + 1.5, y + 5.1, x + 1.5 + textW("NOTE", 2.6) * 1.25, y + 5.1);
+    L.forEach(function (q, i) { pen.text(x + 1.5 + q[0], y + 5.5 + (i + 1) * z * 1.4, q[1].trim(), z, { fit: w - 2.5 - q[0] }); });
+  }
+  function buildSheet(sel, showHid, showDim, box, tb) {               // box：supFrame 的結果，要畫周圍物件時才給；tb：資訊欄的內容（supTbOpt）；圖框和平面圖相同，右欄由上到下是 LOCATION、NOTE、資訊欄
     var raw = sheetTris(sel.items);
     if (raw > SHEET_MAX_TRI) return { err: "選取的物件太多（" + raw.toLocaleString() + " 個三角形），請只選一組支撐。" };
     var M = box ? box.M : sheetMesh(sel.items);
@@ -6615,7 +6655,7 @@
       }
     })();
     var S = SUP_S, x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - S.tb;   // 圖框與繪圖區右界
-    var aw = dx - x0, ah = y1 - y0, GAP = 14, LB = 14;               // 視圖間距、視圖名稱與比例兩行的高度（mm）
+    var aw = dx - x0, ah = y1 - y0 - SUP_REV * S.tb / 505, GAP = 14, LB = 14;               // 視圖間距、視圖名稱與比例兩行的高度（mm）；下面留給版次表
     var DL = showDim ? 15 : 0, DB = showDim ? 14 : 0, DT = showDim ? 7 : 0, DR = showDim ? 10 : 0;   // 尺寸要的空間：前視圖左、下、上（直徑引線）、右（高程）
     function pickScale(w, h, W, H) { for (var i = 0; i < SHEET_SCALES.length; i++) { var s = SHEET_SCALES[i]; if (w * 1000 / s <= W && h * 1000 / s <= H) return s; } return SHEET_SCALES[SHEET_SCALES.length - 1]; }
     var sc = pickScale(R.front.w + R.right.w, R.front.h + R.top.h, aw - 3 * GAP - DL - DR, ah - 3 * 7 - 2 * LB - 2 * DB - DT), u = 1000 / sc;
@@ -6623,11 +6663,11 @@
     var gx = (aw - DL - DR - (R.front.w + R.right.w) * u) / 3, gy = (ah - 2 * LB - 2 * DB - DT - (R.front.h + R.top.h) * u) / 3;
     var fx = x0 + gx + DL, fy = y0 + 2 * gy + LB + DB + DT + R.top.h * u, sx = fx + R.front.w * u + gx + DR;
     var pos = { top: [fx, y0 + gy], front: [fx, fy], right: [sx, fy] };
-    var pen = sheetPen(), tt; planFrame(pen, x0, y0, x1, y1, S.z);
-    tt = sheetRows(pen, sheetPipeRows(sel.items, M).concat([{ h: 9, c: [["單位", "mm", 0.3], ["投影法", "第三角法", 0.7, 1]] }]), dx, planTitle(pen, tb, x1, y1, S.tb, S.z, sc), S.tb); pen.line("frm", dx, tt, x1, tt); pen.line("frm", dx, tt, dx, y1);
-    // 立體圖放右上角：用到右邊圖框、下面到管線資訊為止；管線資訊很長時改放在它的左邊。取畫得比較大的
-    var ix0 = sx - gx / 2, iq = [[x1, Math.min(fy, tt)], [dx, fy]].map(function (q) { var w = q[0] - ix0 - GAP / 2, h = q[1] - y0 - GAP / 2 - LB - DT; return { w: w, h: h, s: Math.max(sc, pickScale(R.iso.w, R.iso.h, w, h - GAP / 2)) }; }), ib = iq[1].s < iq[0].s ? iq[1] : iq[0], iw = ib.w, ih = ib.h, si = ib.s;
-    pos.iso = [ix0 + (iw - R.iso.w * 1000 / si) / 2, y0 + GAP / 2 + (ih - R.iso.h * 1000 / si) / 2];   // 立體圖用到右邊圖框，標題欄上方的空間也算
+    var pen = sheetPen(); planFrame(pen, x0, y0, x1, y1, S.z); pen.line("frm", dx, y0, dx, y1);
+    var tt = supTitle(pen, tb, x1, y1, S.tb);
+    supNote(pen, tb.note, dx, supLocation(pen, sel.items, VW.top, dx, y0, S.tb), S.tb, tt);
+    var ix0 = sx - gx / 2, iw = dx - ix0 - GAP / 2, ih = fy - y0 - GAP / 2 - LB - DT, si = Math.max(sc, pickScale(R.iso.w, R.iso.h, iw, ih - GAP / 2));   // 立體圖：右側視圖上方
+    pos.iso = [ix0 + (iw - R.iso.w * 1000 / si) / 2, y0 + GAP / 2 + (ih - R.iso.h * 1000 / si) / 2];
     for (k in R) {
       var vs = k === "iso" ? si : sc, m = 1000 / vs;
       if (adj) sheetDraw(pen, A[k], pos[k], vs, "adj");
@@ -6663,9 +6703,8 @@
         pen.text(sg > 0 ? qx + 0.5 : qx - l + 0.5, ty2 - 0.8, s, 2.5);
       }
       if (D.dia) lead(D.dia, -1, "Ø" + Math.round(D.dia * 1000));
-      if (pipe.od) { if (!adj || adj.items.indexOf(pipe.o) < 0) pen.circle("ph", X, Y, pipe.od / 2 * u); lead(pipe.od, 1, "管 " + pipe.nps + "\" Ø" + Math.round(pipe.od * 10000) / 10); }
+      if (pipe.od) { if (!adj || adj.items.indexOf(pipe.o) < 0) pen.circle("ph", X, Y, pipe.od / 2 * u); lead(pipe.od, 1, String(pipe.o.sp.PipeRun || "").trim() || pipe.nps + "\" Ø" + Math.round(pipe.od * 10000) / 10); }   // 標 PipeRun，模型沒有這個屬性時標管徑
     })();
-    if (adj) pen.text(x0 + 2, y1 - 2, "假想線（兩點鏈線）＝周圍的管線、其他支撐與結構，不屬於這組支撐，超出範圍的部分切掉；不含保溫。", 2.2, { lab: 1 });
     sheetNorth(pen, VW.top, x0 + 10, y0 + 12);
     return { around: around, svg: sheetSvg(pen.list, S), list: pen.list, S: S, name: sel.name, scale: sc, isoScale: si, tris: M.T.length, curves: curves.length, views: R };
   }
@@ -8132,20 +8171,35 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       for (var i = 0; i < q[0]; i++) {
         var w = (q[2] - q[1]) / q[0], a = q[1] + w * i, m = a + w / 2, t = q[5] ? "ABCDEF"[i] : String(i + 1);
         [[q[3], -1], [q[4], 1]].forEach(function (e) {
-          var c = e[0] + e[1] * z / 2; if (q[5]) pen.text(c, m + 1.5, t, 4.2, { mid: 1, c: "frm" }); else pen.text(i === 7 && e[1] > 0 && w / 2 - 3 < PLAN_M.tb * 0.33 ? a + (w - PLAN_M.tb * 0.33) / 2 : m, c + 1.5, t, 4.2, { mid: 1, c: "frm" });   // A3 的格子窄：右下角的 8 讓開 SCALE 那一格
+          var c = e[0] + e[1] * z / 2; if (q[5]) pen.text(c, m + 1.5, t, 4.2, { mid: 1, c: "frm" }); else pen.text(m, c + 1.5, t, 4.2, { mid: 1, c: "frm" });
           if (i) { if (q[5]) pen.line("thin", e[0], a, c, a); else pen.line("thin", a, e[0], a, c); }
         });
       }
     });
   }
-  // 資訊欄（右下角，寬 w）→ 上緣 y。o：planTb 的設定 ＋ { no 公司圖號, ownNo 業主圖號, idx, n 第幾張／共幾張, f 整張圖之後的放大倍率（預設 A1 的） }；沒填的留白
+  function titleLines(t) { return String(t).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
+  function titleBlock(pen, t, a, b, top, h, size) {                   // 多行文字在 a～b、top 往下 h 的格子裡置中，放不下就縮小
+    var L = titleLines(t), k = Math.min(size, h / Math.max(1, L.length) / 1.35); L.forEach(function (s, i) { pen.text((a + b) / 2, top + h / 2 + (i - (L.length - 1) / 2) * k * 1.35 + k * 0.36, s, k, { mid: 1, fit: b - a }); });
+  }
+  // 一格 LOGO＋名稱：c＝planTb 的 own／co、id＝DXF 圖塊名稱、f＝整張圖之後的放大倍率
+  function titleLogo(pen, c, id, x0, w, y, h0, f) {
+    var L = titleLines(c.name), h = h0 - 3, lw = 0, tw = L.length ? Math.max.apply(null, L.map(function (s) { return textW(s, Math.min(4, h / L.length / 1.35)); })) : 0, g = 0;
+    var ar = c.vec ? c.vec.w / c.vec.h : c.logo ? c.ar : 0; if (ar) { lw = Math.min(h * ar, L.length ? 26 : w - 6); g = L.length ? 3 : 0; }
+    tw = Math.min(tw, w - 5 - lw - g); var a = x0 + (w - lw - g - tw) / 2;
+    if (ar) {                                                       // 大小（%）以原本的中心縮放，左右、上下是圖紙上的 mm
+      function nv(k, d) { var t = String(c[k]).trim(), x = +t; return t !== "" && isFinite(x) ? x : d; }
+      var lz = lw * Math.max(1, nv("size", 100)) / 100, cx = a + lw / 2 + nv("dx", 0) / f, cy = y + h0 / 2 - nv("dy", 0) / f;
+      if (c.vec) pen.vec(cx - lz / 2, cy + lz / ar / 2, lz, c.vec, id); else pen.img(cx - lz / 2, cy - lz / ar / 2, lz, lz / ar, c.logo);
+    }
+    titleBlock(pen, c.name, a + lw + g, a + lw + g + tw, y + 1.5, h, 4);
+  }
+  // 資訊欄（右下角，寬 w）→ 上緣 y。o：planTb 的設定 ＋ { no 公司圖號, ownNo 業主圖號, idx, n 第幾張／共幾張 }；沒填的留白
   function planTitle(pen, o, x1, y1, w, z, sc) {
     var x0 = x1 - w, y = y1, rev = o.rev.filter(function (r) { return r.some(function (s) { return s.trim(); }); }), last = rev.length ? rev[rev.length - 1][0] : "";
     function X(f) { return x0 + w * f; }
     function mid(f0, f1, b, s, size) { pen.text(X((f0 + f1) / 2), b, String(s).trim(), size, { mid: 1, fit: w * (f1 - f0) - 1.4 }); }
     function row(h, F) { y -= h; pen.line("thin", x0, y, x1, y); (F || []).forEach(function (f) { pen.line("thin", X(f), y, X(f), y + h); }); }
-    function lines(t) { return String(t).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
-    function block(t, a, b, top, h, size) { var L = lines(t), k = Math.min(size, h / Math.max(1, L.length) / 1.35); L.forEach(function (s, i) { pen.text((a + b) / 2, top + h / 2 + (i - (L.length - 1) / 2) * k * 1.35 + k * 0.36, s, k, { mid: 1, fit: b - a }); }); }
+    function block(t, a, b, top, h, size) { titleBlock(pen, t, a, b, top, h, size); }
     var b0 = X(0.67); pen.poly("thin", [[b0, y1], [b0, y1 + z * 0.74], [x1, y1 + z * 0.74], [x1, y1]]); pen.text(b0 + 2, y1 + z * 0.37 + 0.8, "SCALE.", 2.1); pen.text(X(0.91), y1 + z * 0.37 + 1.1, "1:" + sc, 3, { mid: 1 });
     [["co", o.no], ["own", o.ownNo]].forEach(function (q) {
       var c = o[q[0]], pre = c.sh.trim() ? c.sh.trim() + " " : ""; row(9.3, [0.333, 0.835]);
@@ -8158,15 +8212,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     row(16.4); pen.text(x0 + 1.5, y + 3.4, "TITLE", 2); block((o.title.trim() || "管線平面圖") + (o.cnt ? "  (" + o.idx + "/" + o.n + ")" : ""), x0 + 2, x1 - 2, y + 3.4, 12, 3.6);
     row(11); pen.text(x0 + 1.5, y + 3.4, "FOR", 2); block(o.proj, x0 + 2, x1 - 2, y + 3, 7.6, 3.8);
     [[13.5, o.co, "LOGO_COMPANY"], [14.7, o.own, "LOGO_OWNER"]].forEach(function (q) {              // LOGO 在左、名稱在右，合起來置中
-      row(q[0]); var c = q[1], L = lines(c.name), h = q[0] - 3, lw = 0, tw = L.length ? Math.max.apply(null, L.map(function (s) { return textW(s, Math.min(4, h / L.length / 1.35)); })) : 0, g = 0;
-      var ar = c.vec ? c.vec.w / c.vec.h : c.logo ? c.ar : 0; if (ar) { lw = Math.min(h * ar, L.length ? 26 : w - 6); g = L.length ? 3 : 0; }
-      tw = Math.min(tw, w - 5 - lw - g); var a = x0 + (w - lw - g - tw) / 2, f = o.f || SHEETS.A1.f;
-      if (ar) {                                                       // 大小（%）以原本的中心縮放，左右、上下是圖紙上的 mm
-        function nv(k, d) { var t = String(c[k]).trim(), x = +t; return t !== "" && isFinite(x) ? x : d; }
-        var lz = lw * Math.max(1, nv("size", 100)) / 100, cx = a + lw / 2 + nv("dx", 0) / f, cy = y + q[0] / 2 - nv("dy", 0) / f;
-        if (c.vec) pen.vec(cx - lz / 2, cy + lz / ar / 2, lz, c.vec, q[2]); else pen.img(cx - lz / 2, cy - lz / ar / 2, lz, lz / ar, c.logo);
-      }
-      block(c.name, a + lw + g, a + lw + g + tw, y + 1.5, h, 4);
+      row(q[0]); titleLogo(pen, q[1], q[2], x0, w, y, q[0], SHEETS.A1.f);
     });
     F = [0, 0.075, 0.53, 0.63, 0.73, 0.83, 1]; row(5.1, F.slice(1, 6)); ["REV.", "DESCRIPTION", "BY", "CHK.", "APPR.", "DATE"].forEach(function (s, i) { mid(F[i], F[i + 1], y + 3.3, s, 2); });
     for (var i = 0; i < Math.max(4, rev.length); i++) { row(4, F.slice(1, 6)); if (rev[i]) rev[i].forEach(function (s, j) { if (j === 1) pen.text(X(F[1]) + 0.8, y + 2.8, s.trim(), 2.1, { fit: w * (F[2] - F[1]) - 1.4 }); else mid(F[j], F[j + 1], y + 2.8, s, 2.1); }); }   // 第一版緊貼表頭，新的往上加
@@ -8680,10 +8726,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       if (!tank) { supNow = sel && sel.items.length ? supFrame(sel) : null; fillSup(); requestDraw(); }
       if (shZoom) { shZoom = false; sheetLook(tank ? sel : supBox(sel)); }
       if (!sel || (!sel.items.length && !sel.err)) r = { err: sel ? "選取的物件目前是隱藏的，或沒有可以畫的形狀。" : tank ? "請先匯入模型。" : "請先選取一組支撐。" };
-      else if (sel.err) r = { err: sel.err }; else r = tank ? buildTank(sel, tankOpt(), tk.cache) : buildSheet(sel, hid.checked, dim, supSet.adj ? supNow : null, supTbOpt(sel.name));
+      else if (sel.err) r = { err: sel.err }; else r = tank ? buildTank(sel, tankOpt(), tk.cache) : buildSheet(sel, hid.checked, dim, supSet.adj ? supNow : null, supTbOpt(sel));
     } catch (err) { r = { err: "產生圖紙失敗：" + err.message }; }
     if (!tank && !plan) document.getElementById("supName").textContent = sel && sel.name ? sel.name : "";
-    if (!tank && !plan) fillSupTb(sel && !sel.err && sel.items.length ? sel.name : "");
+    if (!tank && !plan) fillSupTb(sel && !sel.err && sel.items.length ? sel : null);
     sheetPaper.innerHTML = r.svg || "<p></p>";
     if (r.err) sheetPaper.firstChild.textContent = r.err;
     else if (plan) msg.textContent = r.clash ? "⚠ " + r.clash + " 個標註和其他標註重疊，請縮小範圍或放大比例" : "";
@@ -8782,24 +8828,34 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (supSet.adj && supNow) supCorners(supNow).forEach(function (p) { put(p, p); });
     return { lo: lo, hi: hi };
   }
-  // 資訊欄：業主、公司、簽核、版次和平面圖共用 planTb；圖號、圖名每組支撐各記一份（依名稱，存在瀏覽器），沒填的不存
-  var supTbs = {}, supTbName = "", supTbEl = document.getElementById("supTb");
-  try { supTbs = JSON.parse(localStorage.getItem("supTitle") || "null") || {}; } catch (e) {}
-  function supTbAt(name) { var o = Object.prototype.hasOwnProperty.call(supTbs, name) && supTbs[name] || {}; return { no: String(o.no || ""), own: String(o.own || ""), title: String(o.title || "") }; }
-  function supTbOpt(name) {
-    var q = supTbAt(name), T = planTbLoad(), o = {}; for (var k in T) o[k] = T[k];
-    o.no = q.no; o.ownNo = q.own; o.title = q.title.trim() || "管線支撐圖\n" + name; o.cnt = false; o.f = 1; return o;
+  // 資訊欄：業主、公司、簽核、版次和平面圖共用 planTb；支撐編號、圖號、圖名、NOTE 每組支撐各記一份（存在瀏覽器），沒改的不存。
+  // 名稱是型式（如 11C-A-CR37-18B），不同位置會重複，所以加上 Support Location 才認得出是哪一組
+  var supTbs = {}, supTbSel = null, supTbEl = document.getElementById("supTb");
+  try { supTbs = JSON.parse(localStorage.getItem("supTitle2") || "null") || {}; } catch (e) {}
+  function supKey(sel) { var o = sel.items.filter(function (o) { return o.sp["Support Location"]; })[0]; return sel.name + "|" + (o ? String(o.sp["Support Location"]).replace(/\s+/g, " ").trim() : ""); }
+  function supNoteDef() { var t = null; try { t = localStorage.getItem("supNote"); } catch (e) {} return t == null ? SUP_NOTE : t; }
+  function supTbAt(sel) { var k = supKey(sel), o = Object.prototype.hasOwnProperty.call(supTbs, k) && supTbs[k] || {}, q = {}; ["sn", "no", "title"].forEach(function (f) { q[f] = String(o[f] || ""); }); if (o.note != null) q.note = String(o.note); return q; }
+  function supTbOpt(sel) {
+    var q = supTbAt(sel), T = planTbLoad(), o = {}; for (var k in T) o[k] = T[k];
+    o.sn = q.sn.trim() || sel.name; o.no = q.no; o.title = q.title.trim() || "管線支撐圖\n" + sel.name; o.note = q.note == null ? supNoteDef() : q.note; return o;
   }
-  function fillSupTb(name) {
-    var q = supTbAt(name); supTbName = name;
-    supTbEl.querySelectorAll("[data-sup]").forEach(function (e) { e.disabled = !name; if (e !== document.activeElement || e.dataset.of !== name) e.value = q[e.dataset.sup]; e.dataset.of = name; if (e.dataset.sup === "title") e.placeholder = "管線支撐圖\n" + name; });
+  function fillSupTb(sel) {
+    var q = sel ? supTbAt(sel) : { sn: "", no: "", title: "", note: "" }, key = sel ? supKey(sel) : "", name = sel ? sel.name : ""; supTbSel = sel;
+    supTbEl.querySelectorAll("[data-sup]").forEach(function (e) {
+      var f = e.dataset.sup; e.disabled = !sel; if (e !== document.activeElement || e.dataset.of !== key) e.value = f === "note" && q.note == null ? supNoteDef() : q[f]; e.dataset.of = key;
+      if (f === "sn") e.placeholder = name; else if (f === "title") e.placeholder = "管線支撐圖\n" + name;
+    });
+    document.getElementById("supNoteDef").disabled = document.getElementById("supNoteRst").disabled = !sel || q.note == null;
   }
-  supTbEl.addEventListener("input", function (e) {
-    var f = e.target.dataset.sup, q = supTbAt(supTbName); if (!f || !supTbName) return;
-    q[f] = e.target.value; if (q.no || q.own || q.title) supTbs[supTbName] = q; else delete supTbs[supTbName];
-    try { localStorage.setItem("supTitle", JSON.stringify(supTbs)); } catch (x) {}
-    supRedraw(350);
-  });
+  function supTbSet(f, v) {                                          // v＝null：拿掉這一欄的修改
+    if (!supTbSel) return; var k = supKey(supTbSel), q = supTbAt(supTbSel); if (v == null) delete q[f]; else q[f] = v;
+    if (q.sn || q.no || q.title || q.note != null) supTbs[k] = q; else delete supTbs[k];
+    try { localStorage.setItem("supTitle2", JSON.stringify(supTbs)); } catch (x) {}
+    fillSupTb(supTbSel); supRedraw(350);
+  }
+  supTbEl.addEventListener("input", function (e) { if (e.target.dataset.sup) supTbSet(e.target.dataset.sup, e.target.value); });
+  document.getElementById("supNoteDef").addEventListener("click", function () { try { localStorage.setItem("supNote", supTbAt(supTbSel).note); } catch (e) { return; } supTbSet("note", null); });
+  document.getElementById("supNoteRst").addEventListener("click", function () { supTbSet("note", null); });
   function supRedraw(ms) { clearTimeout(sheetTimer); sheetTimer = setTimeout(function () { if (!sheetEl.hidden && sheetKind === "support") renderSheet(); }, ms); }
   // 周圍物件的 Volume：設定欄六個方向的距離、模型上的半透明方塊
   var supNow = null, supSet = { adj: true, box: true }, SUP_DIR = ["左", "右", "前", "後", "下", "上"], supRows = document.getElementById("supExt");
