@@ -8877,8 +8877,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // 周圍物件的 Volume：設定欄六個方向的距離、模型上的半透明方塊
   var supNow = null, supSet = { adj: true, box: true, note: true }, SUP_DIR = ["左", "右", "前", "後", "下", "上"], supRows = document.getElementById("supExt");
   try { (function (o) { if (o) ["adj", "box", "note"].forEach(function (k) { if (typeof o[k] === "boolean") supSet[k] = o[k]; }); })(JSON.parse(localStorage.getItem("supSet") || "null")); } catch (e) {}
-  supRows.innerHTML = SUP_DIR.map(function (n, i) {
-    var a = "aria-label='Volume 往" + n + "超出支撐的距離（mm）' min='0'";
+  supRows.innerHTML = [0, 1, 2, 3, 5, 4].map(function (i) {                // 「上」排在「下」的上面；i 是 ext 的第幾個
+    var n = SUP_DIR[i], a = "aria-label='Volume 往" + n + "超出支撐的距離（mm）' min='0'";
     return "<div class='tkc' data-i='" + i + "'><span>" + n + "</span><input type='number' step='50' max='20000' " + a + "><input type='range' step='10' max='2000' " + a + "></div>";
   }).join("");
   function supCorners(F) {
