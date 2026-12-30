@@ -211,7 +211,7 @@
   #sheetPaper { flex: 1; min-height: 0; padding: 12px; overflow: hidden; background: var(--line); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
   #sheetPaper svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; }
   /* 出圖（支撐圖、Nozzle & Platform 共用）：右側是設定欄；3D 與圖紙並排，可切換成只看圖紙或只看模型 */
-  body.shOn:not(.planOn) { --infoW: 320px; } body.shOn:not(.planOn) aside.right { display: block; }
+  body.shOn:not(.sideMode) { --infoW: 320px; } body.shOn:not(.sideMode) aside.right { display: block; }
   body.shOn:not(.shSheet):not(.shModel) #sheet { left: var(--shX, 50%); border-left: 1px solid var(--line); }
   body.shOn:not(.shSheet):not(.shModel) #cv { width: var(--shX, 50%); }
   /* 模型與圖紙中間的分隔線：左右拖曳改比例 */
@@ -224,7 +224,7 @@
   body.shOn .shBar { flex-wrap: wrap; } body.shOn:not(.planOn) .shInfo { flex-basis: 120px; }
   .shPane h1 { display: flex; align-items: center; gap: 6px; } .shPane h1 button { margin-left: auto; padding: 0 8px; font-size: 12px; }
   .shPane h2 .help { margin: 0 6px; } .shPane h2.edh button + button { margin-left: 4px; }
-  #supPane:not([hidden]) + #infoWrap { margin-top: 20px; }
+  #supPane:not([hidden]) ~ #infoWrap { margin-top: 20px; }
   #supName, #tkName, .tkn { color: var(--muted); font-size: 12px; }
   .shPane .row { justify-content: space-between; font-size: 13px; } .shPane select { font-size: 13px; }
   .shPane label { display: flex; align-items: center; gap: 6px; } .shPane input[type=checkbox] { margin: 0; }
@@ -282,7 +282,8 @@
   @media (max-width: 1700px) { /* 筆電寬度：縮小按鈕與欄位 */
     #page-plan .rb { min-width: 44px; padding: 4px 1px; font-size: 11.5px; } #page-plan .grp { padding: 4px 4px 2px; } #page-plan .gb { gap: 2px; } #page-plan .ic { width: 26px; height: 26px; }
   }
-  body.planOn.sideOn { --infoW: 320px; } body.planOn.sideOn aside.right { display: block; } body.planOn.noInfo #infoWrap { display: none; } #plSide .tkg:first-child, #plSide > .tkg { margin-top: 0; } #plSide + #infoWrap { margin-top: 20px; } #plSide[hidden] + #infoWrap { margin-top: 0; }
+  body.sideMode.sideOn { --infoW: 320px; } body.sideMode.sideOn aside.right { display: block; } body.sideMode.noInfo #infoWrap { display: none; } #supPane .tkg { margin-top: 0; }
+  #supOpt #sheetOpt { flex-direction: column; gap: 1px; } #supOpt label { display: flex; align-items: center; gap: 4px; height: 24px; white-space: nowrap; } #supOpt input { margin: 0; } #supViewAt { margin-left: 6px; } #supViewAt #shView { margin: 0; } #supViewAt button { white-space: nowrap; padding: 3px 9px; } #plSide .tkg:first-child, #plSide > .tkg { margin-top: 0; } #plSide + #infoWrap { margin-top: 20px; } #plSide[hidden] + #infoWrap { margin-top: 0; }
   #plSide:not([hidden]) { display: flex; flex-direction: column; gap: 12px; } .shPane .plMode { gap: 0; margin-bottom: 8px; } .plMode button { flex: 1; padding: 2px 0; font-size: 12px; border-radius: 6px 0 0 6px; } .plMode button + button { border-radius: 0 6px 6px 0; margin-left: -1px; } .plMode button[aria-pressed=true] { position: relative; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); } #plMap .no { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; } #plMap g[data-q]:not(.cur):not(:hover) .c { fill: var(--panel); } #plMap text.el { font-weight: 400; fill: var(--muted); } #plMapOf { margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--muted); }
   #plSplit { margin-left: auto; padding: 1px 10px; font-size: 12px; } .plCnt { gap: 8px; } .shPane .plCnt label { gap: 3px; flex: 1; min-width: 0; white-space: nowrap; } .plCnt input[type=number] { flex: 1; width: 0; min-width: 0; }
   #plSide .plSec > .tkg + .tkg { margin-top: 12px; } #bmUndo { margin-left: auto; padding: 1px 10px; font-size: 12px; }
@@ -321,6 +322,7 @@
       <button role="tab" id="tab-show" aria-controls="page-show" aria-selected="false" tabindex="-1">顯示</button>
       <button role="tab" id="tab-info" aria-controls="page-info" aria-selected="false" tabindex="-1">Info</button>
       <button role="tab" id="tab-plan" aria-controls="page-plan" aria-selected="false" tabindex="-1">平面圖</button>
+      <button role="tab" id="tab-sup" aria-controls="page-sup" aria-selected="false" tabindex="-1">支撐圖</button>
     </div>
     <span class="opHelp">操作說明<span class="help" tabindex="0">?<span class="tip">左鍵拖曳：旋轉<br>Shift＋拖曳／右鍵：平移<br>滾輪：縮放（拉到很近時會往前穿過物件）<br>W／A／S／D：上／左／下／右平移（按住 Shift 加速）<br>點選物件：看屬性<br>選取一個區域：「常用」頁「選取 ▾」換成「選取方塊」後拖曳，按住 Ctrl＝加入選取<br>Ctrl＋點選：多選，再點一次取消（選集樹也可以，另可用 Shift＋點選連續選取）<br>雙擊：聚焦並設為軸心；軸心在「常用」頁、近／遠截面在「顯示」頁設定</span></span></span>
     <button id="ribToggle" title="收合工具列" aria-label="收合工具列" aria-expanded="true">▴</button>
@@ -449,12 +451,6 @@
       </div>
       <div class="gt">設備<span class="help" tabindex="0">?<span class="tip"><b>Nozzle Orientation &amp; Platform</b>：把直立儲槽或臥式容器（熱交換器）周圍的 Nozzle、平台、爬梯畫成一張圖。<br>・按下後右側換成設定欄，3D 模型和圖紙預覽並排，改設定會自動更新。<br>・還沒選儲槽時自動找模型裡最大的圓筒；要換一座，就在選集樹或 3D 畫面點它（或它的 Nozzle、平台）。<br>・自動收集的零件不對時，改用框選指定物件。<br>・方位角、標高、中心距都由模型量出，順時針為正。<br>・臥式容器改標軸向位置（距基準）與端視圖上的角度（正上方 0°）。</span></span></div>
     </div>
-    <div class="grp">
-      <div class="gb">
-        <button class="rb" id="sheetBtn" title="把選取的支撐畫成 A3 工程圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">支撐圖</span></button>
-      </div>
-      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、PipeRun 與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・管中心與 PipeRun 取自支撐托住的管，匯出時要把管線一起選進去。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；右側「畫面」可切換並排／只看圖紙／只看模型；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
-    </div>
   </div>
   <div class="page" id="page-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
     <div class="grp">
@@ -504,6 +500,31 @@
     </div>
     <div id="plColP" class="pop shPane plp" role="dialog" aria-label="柱子與柱號" hidden><h2>柱子與柱號</h2><div class="row"><span id="plColMsg" role="status"></span></div><details class="fold" id="plColFold"><summary></summary><div id="plColList" role="group" aria-label="柱位"></div></details><div class="tkc"><span>西→東</span><input type="text" id="plAx0" class="plt" placeholder="自動：1,2,3…" aria-label="由西到東的柱號"></div>
       <div class="tkc"><span>南→北</span><input type="text" id="plAx1" class="plt" placeholder="自動：A,B,C…" aria-label="由南到北的柱號"></div></div>
+  </div>
+  <div class="page" id="page-sup" role="tabpanel" aria-labelledby="tab-sup" hidden>
+    <div class="grp">
+      <div class="gb">
+        <button class="rb" id="sheetBtn" title="顯示或關閉支撐圖的預覽（切換）；先點選一組支撐" aria-pressed="false" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">預覽支撐圖</span></button>
+        <button class="rb" id="supBoxOn" data-supset title="在 3D 模型上顯示或隱藏周圍物件的 Volume（切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path class="a" d="M4 7.500l8 4.500 8-4.500 M12 12v9"/></svg><span class="bl">顯示 Volume</span></button>
+        <div id="supViewAt" data-supset><div id="shView" role="group" aria-label="預覽畫面"><button data-view="split" title="3D 模型和圖紙並排">並排</button><button data-view="sheet" title="圖紙佔滿整個畫面（Esc 回到並排）">只看圖紙</button><button data-view="model" title="3D 模型佔滿整個畫面">只看模型</button></div></div>
+      </div>
+      <div class="gt">預覽<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「預覽支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、PipeRun 與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・管中心與 PipeRun 取自支撐托住的管，匯出時要把管線一起選進去。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；再按一次「預覽支撐圖」關掉預覽，這一頁的設定照常可以用；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
+    </div>
+    <div class="grp" data-supset>
+      <div class="gb">
+        <button class="rb" data-side="one" title="這組支撐的編號、圖號、圖名、NOTE（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z"/><path class="a" d="M8 7.500h8 M8 11.500h8 M8 15.500h5"/></svg><span class="bl">編號與<br>NOTE</span></button>
+        <button class="rb" data-side="tb" title="圖紙右下角的業主、公司、簽核、版次、圖號前綴，所有支撐圖共用（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path class="a" d="M11 13h9 M11 13v7 M11 16.500h9 M15 16.500V20"/></svg><span class="bl">資訊欄</span></button>
+        <div class="st" id="supOpt"><span id="sheetOpt"><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label><label class="supOnly" title="右上角 LOCATION 下面的 NOTE；取消勾選就不畫，所有支撐圖都一樣，填過的文字會保留"><input type="checkbox" id="supNoteOn" checked> NOTE</label></span></div>
+      </div>
+      <div class="gt">圖紙</div>
+    </div>
+    <div class="grp" data-supset>
+      <div class="gb">
+        <button class="rb" data-side="adj" title="Volume 六個方向的大小（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4"/><path class="a" d="M9 9h6v6H9z"/></svg><span class="bl">Volume<br>大小</span></button>
+        <div class="st"><div class="row"><label><input type="checkbox" id="supAdj"> 畫出 Volume 裡的周圍物件</label></div></div>
+      </div>
+      <div class="gt">周圍物件<span class="help" tabindex="0">?<span class="tip">把支撐旁邊的管子、CRADLE、土木結構也畫進各視圖，用<b>假想線</b>（兩點鏈線）表示不屬於這組支撐。<br>・只畫落在 Volume 裡的部分，超出的切掉，所以大型結構不會整個畫出來。<br>・預設包住支撐、它托住的管子和直接接觸的 CRADLE；數值是由支撐外緣往外的距離（mm），方向同前視圖，模型上的 Volume 會跟著動。<br>・每組支撐各自記住調整，按「自動」改回預設。<br>・不想畫的物件，在選集樹把它隱藏即可。不畫保溫。</span></span></div>
+    </div>
   </div>
 </header>
 
@@ -557,24 +578,9 @@
 
 <aside class="right">
   <div id="supPane" class="shPane" hidden>
-    <h1>支撐圖<button id="supClose" title="關閉圖紙（Esc）">關閉</button></h1>
-    <div id="supName"></div>
-    <section class="tkg">
-      <h2>畫面</h2>
-      <div id="supViewAt"><div id="shView" role="group" aria-label="預覽畫面"><button data-view="split" title="3D 模型和圖紙並排">並排</button><button data-view="sheet" title="圖紙佔滿整個畫面（Esc 回到並排）">只看圖紙</button><button data-view="model" title="3D 模型佔滿整個畫面">只看模型</button></div></div>
-    </section>
-    <section class="tkg">
-      <h2>圖紙</h2>
-      <div class="row" id="supOpt"><span id="sheetOpt"><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label><label class="supOnly" title="右上角 LOCATION 下面的 NOTE；取消勾選就不畫，所有支撐圖都一樣，填過的文字會保留"><input type="checkbox" id="supNoteOn" checked> NOTE</label></span></div>
-    </section>
-    <section class="tkg">
-      <h2 class="edh">周圍物件<span class="help" tabindex="0">?<span class="tip">把支撐旁邊的管子、CRADLE、土木結構也畫進各視圖，用<b>假想線</b>（兩點鏈線）表示不屬於這組支撐。<br>・只畫落在 Volume 裡的部分，超出的切掉，所以大型結構不會整個畫出來。<br>・預設包住支撐、它托住的管子和直接接觸的 CRADLE；數值是由支撐外緣往外的距離（mm），方向同前視圖，模型上的 Volume 會跟著動。<br>・每組支撐各自記住調整，按「自動」改回預設。<br>・不想畫的物件，在選集樹把它隱藏即可。不畫保溫。</span></span><button id="supAuto" title="改回自動判定的範圍">自動</button></h2>
-      <div class="row"><label><input type="checkbox" id="supAdj"> 畫出 Volume 裡的周圍物件</label></div>
-      <div id="supBoxSet">
-        <div class="row"><label><input type="checkbox" id="supBoxOn"> 在模型上顯示 Volume</label></div>
-        <div id="supExt"></div>
-      </div>
-    </section>
+    <section class="tkg plSec" data-side="one" hidden><h2>編號與 NOTE</h2><div id="supName"></div><div class="tbg" id="supTb"><span>支撐編號</span><input type="text" class="plt" data-sup="sn" aria-label="支撐編號（SUPPORT NO.）"><span>支撐圖號</span><input type="text" class="plt" data-sup="no" aria-label="支撐圖號（SUPPORT DWG NO.）"><span>圖名</span><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（DRAWING TITLE）"></textarea><span>NOTE<span class="help" tabindex="0">?<span class="tip">圖紙右上角 LOCATION 下面的說明，一行一項，太長會自動換行。<br>・每組支撐各自記住修改；整個清空＝只有這張不寫 NOTE；全部都不要時，取消上方「圖紙」的「NOTE」。<br>・「設為預設」：把目前的內容當成其他沒改過的支撐的 NOTE。<br>・「恢復預設」：這組改回用預設的內容。</span></span></span><div><textarea class="plt" rows="4" data-sup="note" aria-label="NOTE"></textarea><div class="row"><button id="supNoteDef">設為預設</button><button id="supNoteRst">恢復預設</button></div></div></div></section>
+    <section class="tkg plSec" data-side="adj" hidden><h2 class="edh">Volume 大小（mm）<button id="supAuto" title="改回自動判定的範圍">自動</button></h2>
+      <div id="supExt"></div><p class="hint" id="supExtNo">先點選一組支撐，並勾選「畫出 Volume 裡的周圍物件」。</p></section>
   </div>
   <div id="plSide" class="shPane" hidden><div class="plSec" data-side="range" hidden><section class="tkg" id="bmListBox"><h2>區域與範圍<span class="help" tabindex="0">?<span class="tip">三個層級：<b>區域</b>包含一個或多個範圍，共用一套圖號與圖名規則；<b>範圍</b>是一次分圖，可以有很多張，也可以只有一張；<b>Volume</b> 是一張圖。<br>・「＋ 區域」新增區域，目前的範圍會放進去。點區域那一列，在下面設定前綴、後綴與編號。<br>・把範圍拖到別的區域就換過去，拖曳上下順序就是編號的順序；也可以在最下面的「區域」選單選。<br>・刪除區域只會解散它，範圍和圖號都留著。<br>・點一列就換到那個範圍或那張圖，準星按鈕把鏡頭對準它。<br>・<b>✕ 刪除</b>：範圍連同裡面的 Volume 一起刪；Volume 只刪那一張，其他張的圖號不變，刪掉的可以按「加回」。<br>・<b>復原</b>：回到上一步，刪除、拆開、合併、改分界、改圖號都可以。<br>・自動分圖不合用的地方：在「分界」按「拆開」，把範圍拆成兩個，再各自調整。</span></span><button id="bmNewG" title="新增一個區域，目前的範圍會放進去">＋ 區域</button><button id="bmUndo" title="回到總表上一步的樣子" disabled>復原</button></h2><div id="bmTree" role="list"></div></section>
     <section class="tkg" id="plMapBox"><h2>選圖<span class="help" tabindex="0">?<span class="tip">點格子就換到那張圖，和上面的清單一起換。<br>・<b>範圍</b>：目前這個範圍的一個樓層。<br>・<b>區域</b>：同一個區域的所有範圍。各範圍的樓層不一定一樣高，所以選的是<b>標高</b>：每個範圍顯示那個高度所在的 Volume，格子裡的小字是它自己的上下標高；虛線空框是那個高度沒有 Volume 的範圍。點清單或格子換到別張時，標高會自動跳到那張所在的高度。<br>・虛線格子是不出的圖（沒有管線、設備、支撐時預設不出，旁邊的圖會標 DRAWING LIMIT），點它再勾「出這張圖」就會出。</span></span><small id="plMapOf"></small></h2><div class="row plMode" role="group" aria-label="顯示的內容"><button data-mode="" aria-pressed="true">範圍</button><button data-mode="g" aria-pressed="false">區域</button></div><div class="row" id="plLvRow"><label for="plLv" id="plLvLb">樓層</label><select id="plLv"></select></div><div id="plMap"></div><div class="row"><label for="plNo">圖號</label><input type="text" id="plNo" class="plt" title="這張的圖號"><label style="flex:none"><input type="checkbox" id="plOn"> 出這張圖</label></div></section>
@@ -591,7 +597,7 @@
     <section class="tkg"><h2>範圍（mm）</h2><div id="plRange"></div></section>
     <section class="tkg"><h2>分界（mm）</h2><div class="row"><label for="plCutAt">平面分界位置</label><select id="plCutAt"><option value="0">柱線上</option><option value="1">兩柱中間</option><option value="2">平均切，不貼柱線</option></select></div><div id="plCuts"></div><div id="plMerge"></div></section>
     <div class="bmJoin"><label>區域 <select id="bmGsel" aria-label="目前的範圍屬於哪個區域"></select></label><span id="bmState" role="status"></span><button id="bmAdd" title="把這個範圍存進全廠的總表">加入總表</button></div></div>
-    <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2 class="edh">資訊欄<span id="tbWho"></span><span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；圖名和業主圖號跟著模型檔。<br>・<b>支撐圖自己一份，平面圖和 Volume Index 一份</b>，分開儲存，互不影響。<br>・換電腦：平面圖這一份會存進「Volume 總表」檔（含 LOGO 的內容）；支撐圖這一份用右邊的「匯出」「匯入」，連同圖號前綴、每組支撐填過的編號、圖號、圖名、NOTE。要把一邊的內容帶到另一邊，也是匯出再匯入。<br>・支撐圖的格式不同：版次表列最新 5 版、不列日期；簽核只有 DSGN、CHK、APPR，DATE 格填 APPR 的日期（沒填時依序用 CHK、DSGN）。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span><button id="tbOut" title="把這一份資訊欄（含 LOGO）存成檔案">匯出</button><button id="tbIn" title="讀入資訊欄檔案，也可以讀另一種圖的檔案或 Volume 總表檔">匯入</button></h2><div id="ixBox" hidden><b>目前預覽的 Volume Index</b><div class="tbg"><span>公司圖號</span><input type="text" class="plt" data-ix="no" aria-label="Volume Index 的公司圖號" placeholder="不占平面圖的流水號"><span>業主圖號</span><input type="text" class="plt" data-ix="own" aria-label="Volume Index 的業主圖號"><span>圖名</span><textarea class="plt" rows="2" data-ix="title" aria-label="Volume Index 的圖名"></textarea></div></div><div class="tbg supOnly" id="supTb"><span>支撐編號</span><input type="text" class="plt" data-sup="sn" aria-label="支撐編號（SUPPORT NO.）"><span>圖號前綴<span class="help" tabindex="0">?<span class="tip">SUPPORT DWG NO. 自動寫成「前綴＋支撐編號」，例如前綴 AB12-、支撐編號 SPS-1000-001，圖號就是 AB12-SPS-1000-001。<br>・前綴填一次，<b>所有支撐圖共用</b>；要有連接的「-」就一起填。<br>・支撐編號自動帶入模型裡的支撐名稱（Support Assembly）。名稱是型式（如 11C-A-…）的支撐，自己填編號，圖號會跟著變。<br>・個別不一樣的，直接在「支撐圖號」填，清空就恢復自動。</span></span></span><input type="text" class="plt" data-tb="pre" placeholder="例如 AB12-" aria-label="支撐圖號的前綴（所有支撐圖共用）"><span>支撐圖號</span><input type="text" class="plt" data-sup="no" aria-label="支撐圖號（SUPPORT DWG NO.）"><span>圖名</span><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（DRAWING TITLE）"></textarea><span>NOTE<span class="help" tabindex="0">?<span class="tip">圖紙右上角 LOCATION 下面的說明，一行一項，太長會自動換行。<br>・每組支撐各自記住修改；整個清空＝只有這張不寫 NOTE；全部都不要時，取消「圖紙」裡「隱藏線」旁邊的「NOTE」。<br>・「設為預設」：把目前的內容當成其他沒改過的支撐的 NOTE。<br>・「恢復預設」：這組改回用預設的內容。</span></span></span><div><textarea class="plt" rows="4" data-sup="note" aria-label="NOTE"></textarea><div class="row"><button id="supNoteDef">設為預設</button><button id="supNoteRst">恢復預設</button></div></div></div><div class="tbg"><span class="plOnly">起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「屬性」的「選圖」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt plOnly" aria-label="起始圖號">
+    <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2 class="edh">資訊欄<span id="tbWho"></span><span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；圖名和業主圖號跟著模型檔。<br>・<b>支撐圖自己一份，平面圖和 Volume Index 一份</b>，分開儲存，互不影響。<br>・換電腦：平面圖這一份會存進「Volume 總表」檔（含 LOGO 的內容）；支撐圖這一份用右邊的「匯出」「匯入」，連同圖號前綴、每組支撐填過的編號、圖號、圖名、NOTE。要把一邊的內容帶到另一邊，也是匯出再匯入。<br>・支撐圖的格式不同：版次表列最新 5 版、不列日期；簽核只有 DSGN、CHK、APPR，DATE 格填 APPR 的日期（沒填時依序用 CHK、DSGN）。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span><button id="tbOut" title="把這一份資訊欄（含 LOGO）存成檔案">匯出</button><button id="tbIn" title="讀入資訊欄檔案，也可以讀另一種圖的檔案或 Volume 總表檔">匯入</button></h2><div id="ixBox" hidden><b>目前預覽的 Volume Index</b><div class="tbg"><span>公司圖號</span><input type="text" class="plt" data-ix="no" aria-label="Volume Index 的公司圖號" placeholder="不占平面圖的流水號"><span>業主圖號</span><input type="text" class="plt" data-ix="own" aria-label="Volume Index 的業主圖號"><span>圖名</span><textarea class="plt" rows="2" data-ix="title" aria-label="Volume Index 的圖名"></textarea></div></div><div class="tbg supOnly"><span>圖號前綴<span class="help" tabindex="0">?<span class="tip">SUPPORT DWG NO. 自動寫成「前綴＋支撐編號」，例如前綴 AB12-、支撐編號 SPS-1000-001，圖號就是 AB12-SPS-1000-001。<br>・前綴填一次，<b>所有支撐圖共用</b>；要有連接的「-」就一起填。<br>・支撐編號自動帶入模型裡的支撐名稱（Support Assembly）。名稱是型式（如 11C-A-…）的支撐，自己填編號，圖號會跟著變。<br>・個別不一樣的，直接在「支撐圖號」填，清空就恢復自動。</span></span></span><input type="text" class="plt" data-tb="pre" placeholder="例如 AB12-" aria-label="支撐圖號的前綴（所有支撐圖共用）"></div><div class="tbg"><span class="plOnly">起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「屬性」的「選圖」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt plOnly" aria-label="起始圖號">
         <span>工程名稱</span><textarea class="plt" rows="2" data-tb="proj" placeholder="FOR" aria-label="工程名稱（FOR）"></textarea>
         <span class="plOnly">圖名</span><textarea class="plt plOnly" rows="2" id="plTitle" placeholder="管線平面圖" aria-label="圖名（TITLE）"></textarea></div>
       <div class="row plOnly"><label><input type="checkbox" data-tb="cnt"> 圖名後面加張數（1/3）</label></div>
@@ -8703,6 +8709,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   var sheetView = { x: 0, y: 0, k: 1 }, sheetTimer = 0, sheetDrag = null, sheetNow = null, sheetKind = "support", tankBtn = document.getElementById("tankBtn"), planBtn = document.getElementById("planBtn"), ixBtn = document.getElementById("ixBtn"), sheetHidOn = { support: true, tank: false, plan: false }, pageCss = document.head.appendChild(document.createElement("style"));
   function applySheetView() { var s = sheetPaper.querySelector("svg"); if (s) s.style.transform = "translate(" + sheetView.x + "px," + sheetView.y + "px) scale(" + sheetView.k + ")"; }
   function resetSheetView() { sheetView = { x: 0, y: 0, k: 1 }; applySheetView(); }
+  var supPg = document.getElementById("page-sup"), supUi = { side: "", stale: false }, pvOn = { plan: false, support: false };   // pvOn：兩種圖的預覽各自開著嗎（換分頁時恢復）
+  function supOff() { return sheetKind === "support" && shMode === "model"; }   // 支撐圖的預覽關著：設定與 Volume 照常，只是不算圖
   function planOff() { return sheetKind === "plan" && shMode === "model"; }   // 平面圖的預覽關著：設定與 Volume 照常，只是不算圖
   function renderSheet(go) {
     if (go !== true && sheetKind === "plan" && !pl.ix && !planOff() && scene && !(useMeshes && meshLoading)) {        // 三角形多時要算好幾秒：先把訊息畫出來再開始
@@ -8713,6 +8721,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     msg.textContent = ""; hid.checked = sheetHidOn[sheetKind];
     if (tank) { tk.sel = tankPick(); fillPane(); requestDraw(); }
     if (plan && scene) { planSync(); pl.sig = planSig(); fillPlan(); bmTable(); requestDraw(); }
+    if (supOff()) {
+      try { sel = scene && !(useMeshes && meshLoading) ? supPick() : null; if (sel && !(sel.sup && sel.items.length)) sel = null; supNow = sel ? supFrame(sel) : null; } catch (err) { sel = supNow = null; }
+      supNamed(sel); fillSup(); fillSupTb(sel); requestDraw(); supUi.stale = true; return;
+    }
     if (planOff()) { pl.stale = true; return; } if (plan) pl.stale = false;
     if (useMeshes && meshLoading) r = { err: "網格還在載入，載入完會自動更新。" };
     else if (plan && pl.ix) try { r = buildIndex(ixOpt()); pl.ixR = r; } catch (err) { r = { err: "產生圖紙失敗：" + err.message }; }
@@ -8728,7 +8740,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       if (!sel || (!sel.items.length && !sel.err)) r = { err: sel ? "選取的物件目前是隱藏的，或沒有可以畫的形狀。" : tank ? "請先匯入模型。" : "請先選取一組支撐。" };
       else if (sel.err) r = { err: sel.err }; else r = tank ? buildTank(sel, tankOpt(), tk.cache) : buildSheet(sel, hid.checked, dim, supSet.adj ? supNow : null, supTbOpt(sel));
     } catch (err) { r = { err: "產生圖紙失敗：" + err.message }; }
-    if (!tank && !plan) document.getElementById("supName").textContent = sel && sel.name ? sel.name : "";
+    if (!tank && !plan) { supNamed(sel); supUi.stale = false; }
     if (!tank && !plan) fillSupTb(sel && !sel.err && sel.items.length ? sel : null);
     sheetPaper.innerHTML = r.svg || "<p></p>";
     if (r.err) sheetPaper.firstChild.textContent = r.err;
@@ -8754,27 +8766,31 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var c = pl.cur, v = +this.value; if (pl.ix) { ixSet("sc", v); renderSheet(); return; } if (!c) return; if (c.box) { if (v) c.box.sc = v; else delete c.box.sc; bmTouch(); } else if (v) pl.set.sc[c.id] = v; else delete pl.set.sc[c.id];
     planChanged(); bmSay(v ? c.no + " 改用手動比例 1:" + v + "，其他張不變" : c.no + " 恢復共用的比例");
   });
+  function supNamed(sel) { document.getElementById("supName").textContent = sel && sel.name ? sel.name : "先在模型或選集樹點選一組支撐"; }
   function showSheet(on) {
-    sheetEl.hidden = !on; sheetBtn.classList.toggle("on", on && sheetKind === "support"); tankBtn.classList.toggle("on", on && sheetKind === "tank");     setPane(on ? sheetKind : "");
+    sheetEl.hidden = !on; tankBtn.classList.toggle("on", on && sheetKind === "tank");     setPane(on ? sheetKind : "");
     if (on) { resetSheetView(); renderSheet(); } else sheetPaper.innerHTML = "";
   }
-  function syncSheetBtn() { sheetBtn.disabled = (sheetEl.hidden || sheetKind !== "support") && !(selected || (group && group.idx.length)); tankBtn.disabled = planBtn.disabled = ixBtn.disabled = !scene; planSelBtn(); }
+  function syncSheetBtn() { sheetBtn.disabled = tankBtn.disabled = planBtn.disabled = ixBtn.disabled = !scene; planSelBtn(); }
   function syncSheet() {                            // 選取或調整改變時由 showInfo／showGroup 呼叫
     syncSheetBtn();
-    if (sheetEl.hidden && scene && !plPane.hidden) { clearTimeout(sheetTimer); sheetTimer = setTimeout(planTab, 150); return; }   // 在「平面圖」頁匯入模型
+    if (sheetEl.hidden && scene && !(plPane.hidden && supPg.hidden)) { clearTimeout(sheetTimer); sheetTimer = setTimeout(sheetTab, 150); return; }   // 在「平面圖」「支撐圖」頁匯入模型
     if (sheetEl.hidden || (sheetKind === "plan" && scene && pl.scene === scene && pl.sig === planSig())) return;
     clearTimeout(sheetTimer);
     sheetTimer = setTimeout(function () { if (!sheetEl.hidden) renderSheet(); }, 150);
   }
-  [[sheetBtn, "support"], [tankBtn, "tank"]].forEach(function (b) {
-    b[0].addEventListener("click", function () { var on = sheetEl.hidden || sheetKind !== b[1]; sheetKind = b[1]; shZoom = on; if (on) supSel = null; showSheet(on); syncSheetBtn(); });
-  });
+  tankBtn.addEventListener("click", function () { var on = sheetEl.hidden || sheetKind !== "tank"; sheetKind = "tank"; shZoom = on; pvOn.plan = pvOn.support = false; showSheet(on); syncSheetBtn(); });
+  // 支撐圖：和平面圖一樣，切到「支撐圖」頁就能設定（預覽先關著），「預覽支撐圖」只切換預覽。back＝從別的分頁回來，留著原來那組與視角
+  function supGo(pv, back) { sheetKind = "support"; shMode = pv ? "split" : "model"; shZoom = pv && !back; if (!back) supSel = null; showSheet(true); syncSheetBtn(); }
+  function supView(v) { var was = supOff(); shView(v); if (was && !supOff()) { shZoom = true; renderSheet(); } }
+  sheetBtn.addEventListener("click", function () { if (sheetEl.hidden || sheetKind !== "support") supGo(true); else supView(supOff() ? "split" : "model"); });
   // 平面圖：切到「平面圖」頁就能設定（預覽先關著），「預覽平面圖」只切換預覽；預覽關著時離開這一頁就結束
-  function planGo(pv) { sheetKind = "plan"; shMode = pv ? "split" : "model"; supSel = null; planZoom(); showSheet(true); syncSheetBtn(); }
+  function planGo(pv) { sheetKind = "plan"; shMode = pv ? "split" : "model"; planZoom(); showSheet(true); syncSheetBtn(); }
   function planZoom() { shZoom = shMode !== "model" && pl.seen !== scene; if (shZoom) pl.seen = scene; }   // 每個模型第一次打開預覽時才對準，之後保留使用者的視角
-  function planTab() {
-    if (!plPane.hidden) { if (scene && !scene.meta.bm && sheetEl.hidden) planGo(false); }
-    else if (pl.open && planOff()) { showSheet(false); syncSheetBtn(); }
+  function sheetTab() {                                               // 換分頁：預覽關著的圖離開它的分頁就結束；進到「平面圖」「支撐圖」頁換成那種圖
+    var on = !sheetEl.hidden; if (on && ((planOff() && plPane.hidden) || (supOff() && supPg.hidden))) { showSheet(false); syncSheetBtn(); on = false; }
+    if (!scene || scene.meta.bm) return;
+    if (!plPane.hidden && (!on || sheetKind === "support")) planGo(pvOn.plan); else if (!supPg.hidden && (!on || sheetKind === "plan")) supGo(pvOn.support, true);
   }
   // 預覽欄位一次一種圖：平面圖（pl.ix 為 false）或 Volume Index；再按同一顆就關掉預覽
   function planShow(ix) {
@@ -8798,7 +8814,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   });
   document.getElementById("sheetPrint").addEventListener("click", function () { if (pl.ix && sheetKind === "plan" && ixFlush()) renderSheet(); window.print(); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !sheetEl.hidden && !tipFor && !e.defaultPrevented) { if (shMode === "sheet") shView("split"); else if (sheetKind !== "plan") closeSheet(); else if (!planOff()) { if (plPane.hidden) closeSheet(); else planShow(pl.ix); } }
+    if (e.key === "Escape" && !sheetEl.hidden && !tipFor && !e.defaultPrevented) { if (shMode === "sheet") shView("split"); else if (sheetKind === "tank") closeSheet(); else if (sheetKind === "support") { if (!supOff()) { if (supPg.hidden) closeSheet(); else supView("model"); } } else if (!planOff()) { if (plPane.hidden) closeSheet(); else planShow(pl.ix); } }
   });
   sheetPaper.addEventListener("wheel", function (e) {
     e.preventDefault();
@@ -8871,7 +8887,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     return out;                                                       // 底面四點、頂面四點
   }
   function fillSup(skip) {
-    document.getElementById("supAdj").checked = supSet.adj; document.getElementById("supBoxOn").checked = supSet.box; document.getElementById("supNoteOn").checked = supSet.note; document.getElementById("supBoxSet").hidden = !supSet.adj || !supNow;
+    document.getElementById("supAdj").checked = supSet.adj; var vb = document.getElementById("supBoxOn"); vb.classList.toggle("on", supSet.adj && supSet.box); vb.setAttribute("aria-pressed", supSet.adj && supSet.box); vb.disabled = !supSet.adj; document.getElementById("supNoteOn").checked = supSet.note; supRows.hidden = !(document.getElementById("supExtNo").hidden = !!(supSet.adj && supNow));
     document.getElementById("supAuto").disabled = !supSet.adj || !supNow || !supNow.items[0].shBox;
     if (supNow) supRows.querySelectorAll("input").forEach(function (e) { if (e !== skip && !(e.type === "number" && e === document.activeElement)) e.value = tkMm(supNow.ext[+e.parentNode.dataset.i]); });
   }
@@ -8889,7 +8905,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   document.getElementById("supAuto").addEventListener("click", function () { if (supNow) { delete supNow.items[0].shBox; supNow.ext = supNow.auto.slice(); fillSup(); supChanged(); } });
   document.getElementById("supNoteOn").addEventListener("change", function () { supSet.note = this.checked; supChanged(); });
   document.getElementById("supAdj").addEventListener("change", function () { supSet.adj = this.checked; fillSup(); supChanged(); });
-  document.getElementById("supBoxOn").addEventListener("change", function () { supSet.box = this.checked; supChanged(true); });
+  document.getElementById("supBoxOn").addEventListener("click", function () { supSet.box = !supSet.box; fillSup(); supChanged(true); });
   function drawSupBox(vp) {
     var o = scene.center, P = supCorners(supNow).map(function (p) { return sub3(p, o); }), B = supLimits(supNow), col = TK_PAL[0], G = boxGeo(), k, j;
     for (k = 0; k < 4; k++) { j = (k + 1) % 4; G.face([P[k + 4], P[j + 4], P[j], P[k]], col, 0.1); G.seg(P[k], P[k + 4], col, 0.9); G.seg(P[k], P[j], col, 0.9); G.seg(P[k + 4], P[j + 4], col, 0.9); }
@@ -8909,7 +8925,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   var shMode = "split", shZoom = false, supPane = document.getElementById("supPane");
   function shView(v) {
     var on = !sheetEl.hidden;
-    shMode = v; var pv = on && sheetKind === "plan" && v !== "model"; [[planBtn, pv && !pl.ix], [ixBtn, pv && pl.ix]].forEach(function (b) { b[0].classList.toggle("on", b[1]); b[0].setAttribute("aria-pressed", b[1]); }); document.body.classList.toggle("ixOn", pv && pl.ix); document.getElementById("ixBox").hidden = !(pv && pl.ix);
+    shMode = v; if (on && sheetKind !== "tank") pvOn[sheetKind] = v !== "model"; var pv = on && sheetKind === "plan" && v !== "model"; [[planBtn, pv && !pl.ix], [ixBtn, pv && pl.ix], [sheetBtn, on && sheetKind === "support" && v !== "model"]].forEach(function (b) { b[0].classList.toggle("on", b[1]); b[0].setAttribute("aria-pressed", b[1]); }); document.body.classList.toggle("ixOn", pv && pl.ix); document.getElementById("ixBox").hidden = !(pv && pl.ix);
     document.querySelectorAll("#shView button").forEach(function (b) { var x = b.dataset.view === v; b.classList.toggle("on", x); b.setAttribute("aria-pressed", x); });
     document.body.classList.toggle("shSheet", on && v === "sheet"); document.body.classList.toggle("shModel", on && v === "model");
     resetSheetView(); resize();
@@ -8935,26 +8951,40 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var tank = kind === "tank", plan = kind === "plan", at = tank ? "tk" : plan ? "pl" : "sup";
     if (tank && !tk.on) tk.sel = null;
     tk.on = tank; document.body.classList.toggle("shOn", !!kind);
-    var tb = document.getElementById("plTb"), was = tbKind(); if (kind === "support") { supPane.appendChild(tb); tb.hidden = false; } else if (was === "support") { plSide.appendChild(tb); tb.hidden = pl.side !== "tb"; }   // 資訊欄的欄位只有一份，跟著目前的設定欄，內容換成那種圖的
+    var tb = document.getElementById("plTb"), was = tbKind(); if (kind === "support") { supPane.appendChild(tb); } else if (was === "support") { plSide.appendChild(tb); }   // 資訊欄的欄位只有一份，跟著目前的設定欄，內容換成那種圖的
     if (tbKind() !== was) { document.getElementById("tbMsg").textContent = ""; fillTb(true); }
-    tkPane.hidden = !tank; supPane.hidden = kind !== "support"; planOpen(plan); document.getElementById("infoWrap").hidden = tank;   // 支撐圖的設定欄下面保留物件屬性
-    if (kind) {                                                       // 切換按鈕（平面圖沒有）、尺寸、隱藏線只有一份，放進目前的設定欄（平面圖放在預覽畫面上方）
+    tkPane.hidden = !tank; sideOpen(tank ? "" : kind); document.getElementById("infoWrap").hidden = tank;
+    if (kind) {                                                       // 切換按鈕（平面圖沒有）、尺寸、隱藏線只有一份，放進目前的設定欄（支撐圖在工具列，平面圖在預覽畫面上方）
       if (!plan) document.getElementById(at + "ViewAt").appendChild(document.getElementById("shView"));
       document.getElementById(at + "Opt").appendChild(document.getElementById("sheetOpt"));
     }
-    shView(!plan && shMode === "model" ? "split" : shMode);
+    shView(tank && shMode === "model" ? "split" : shMode);
     if (!tank) { tkLbl.innerHTML = ""; requestDraw(); }
   }
-  function planOpen(on) {                                              // 平面圖的設定在工具列，內容多的在右邊欄位，物件屬性先收起來（「常用」頁仍可打開），關閉平面圖時恢復
-    var cb = document.getElementById("infoOn"); document.body.classList.toggle("planOn", on); plPane.querySelectorAll("[data-plan]").forEach(function (e) { e.inert = !on; });
-    if (on === pl.open) return; pl.open = on; closePops();
-    if (on) pl.info = cb.checked; var v = on ? false : cb.checked || pl.info; cb.checked = v; cb.parentNode.classList.toggle("on", v); document.body.classList.toggle("noInfo", !v);
-    var sd = ""; try { sd = localStorage.getItem("planSide") || ""; } catch (e) {} var L = sd.split(","), k = L.filter(function (x) { return /^(range|tb|tag)$/.test(x); })[0] || (sd === "0" ? "" : "range");   // 舊版存的可能有好幾項
-    planSide(on ? k : "");
+  var sideKind = "", sideInfo = true;
+  function sideOpen(kind) {                                            // "plan"／"support"／""：設定在工具列，內容多的在右邊欄位，物件屬性先收起來（「常用」頁仍可打開），關閉圖紙時恢復
+    var cb = document.getElementById("infoOn"), on = !!kind, was = sideKind; document.body.classList.toggle("planOn", kind === "plan"); document.body.classList.toggle("sideMode", on);
+    plPane.querySelectorAll("[data-plan]").forEach(function (e) { e.inert = kind !== "plan"; }); supPg.querySelectorAll("[data-supset]").forEach(function (e) { e.inert = kind !== "support"; });
+    if (kind === was) return; sideKind = kind; pl.open = kind === "plan"; closePops();
+    if (on && !was) sideInfo = cb.checked;
+    if (!on || !was) { var v = on ? false : cb.checked || sideInfo; cb.checked = v; cb.parentNode.classList.toggle("on", v); document.body.classList.toggle("noInfo", !v); }
+    function mem(key, re, def) { var t = ""; try { t = localStorage.getItem(key) || ""; } catch (e) {} return t.split(",").filter(function (x) { return re.test(x); })[0] || (t === "0" ? "" : def); }   // 舊版存的可能有好幾項
+    if (kind !== "plan") planSide(""); if (kind !== "support") supSide("");
+    if (kind === "plan") planSide(mem("planSide", /^(range|tb|tag)$/, "range")); else if (on) supSide(mem("supSide", /^(one|tb|adj)$/, "one"));
   }
-  function closeSheet() { var b = tk.on ? tankBtn : sheetKind === "plan" ? planBtn : sheetBtn; showSheet(false); syncSheet(); if (!b.disabled && b.offsetParent) b.focus(); }
-  document.getElementById("shView").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) shView(b.dataset.view); });
-  ["supClose", "tkClose"].forEach(function (id) { document.getElementById(id).addEventListener("click", closeSheet); });
+  function sideShow(k, pane, page) {                                   // 右邊欄位一次一項，工具列的按鈕跟著亮
+    pane.hidden = !k; document.body.classList.toggle("sideOn", !!k); hideTip();
+    pane.querySelectorAll(".plSec").forEach(function (e) { e.hidden = e.dataset.side !== k; });
+    page.querySelectorAll("[data-side]").forEach(function (e) { var on = e.dataset.side === k; e.classList.toggle("on", on); e.setAttribute("aria-pressed", on); });
+  }
+  function supSide(k) { supUi.side = k; sideShow(k, supPane, supPg); }   // one 編號與 NOTE、tb 資訊欄、adj Volume 大小
+  supPg.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-side]"); if (!b) return; var k = b.dataset.side; if (k === supUi.side) k = "";
+    supSide(k); resize(); try { localStorage.setItem("supSide", k || "0"); } catch (x) {}
+  });
+  function closeSheet() { pvOn.plan = pvOn.support = false; var b = tk.on ? tankBtn : sheetKind === "plan" ? planBtn : sheetBtn; showSheet(false); syncSheet(); if (!b.disabled && b.offsetParent) b.focus(); }
+  document.getElementById("shView").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; if (sheetKind === "support") supView(b.dataset.view); else shView(b.dataset.view); });
+  document.getElementById("tkClose").addEventListener("click", closeSheet);
   function sheetLook(t) {                                             // 進入時把鏡頭對準要畫的東西（{ lo, hi }）
     var c = scene.center; if (!t || t.err) return;
     var s = sub3(t.hi, t.lo); for (var k = 0; k < 3; k++) cam.target[k] = (t.lo[k] + t.hi[k]) / 2 - c[k];
@@ -9296,9 +9326,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // 右邊欄位（data-side：range 屬性、tb 資訊欄、tag 顯示項目）一次一項；選圖的小地圖 #plMapBox 是屬性裡「區域與範圍」下面的一塊
   // 再按同一個按鈕收起；記在瀏覽器，物件屬性打開時排在下面
   function planSide(k) {
-    pl.side = k; plSide.hidden = !k; document.body.classList.toggle("sideOn", !!k); hideTip();
-    plSide.querySelectorAll(".plSec").forEach(function (e) { e.hidden = e.dataset.side !== k; });
-    plPane.querySelectorAll("[data-side]").forEach(function (e) { var on = e.dataset.side === k; e.classList.toggle("on", on); e.setAttribute("aria-pressed", on); });
+    pl.side = k; sideShow(k, plSide, plPane);
   }
   plPane.addEventListener("click", function (e) {
     var b = e.target.closest("[data-side]"); if (!b) return; var k = b.dataset.side;
@@ -10616,7 +10644,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
       document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
     });
-    closePops(); planTab();
+    closePops(); sheetTab();
   }
   tabBtns.forEach(function (b, i) {
     b.addEventListener("click", function (e) {
@@ -10634,7 +10662,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   ribbon.addEventListener("wheel", function (e) {                     // 視窗太窄放不下時，滾輪左右捲動功能頁
     var p = e.target.closest(".page"); if (!p || e.target.closest(".pop, select, input[type=number]") || p.scrollWidth <= p.clientWidth || e.deltaX) return; p.scrollLeft += e.deltaY; e.preventDefault();
   }, { passive: false });
-  plPane.querySelectorAll("[data-plan]").forEach(function (e) { e.inert = true; });
+  document.querySelectorAll("#page-plan [data-plan], #page-sup [data-supset]").forEach(function (e) { e.inert = true; });
   try { if (localStorage.getItem("ribbonMin") === "1") setRibbon(true); } catch (e) {}
 
   // 說明圖示（圓圈問號）：滑過或聚焦時顯示，點擊可固定；點其他地方或 Esc 關閉
