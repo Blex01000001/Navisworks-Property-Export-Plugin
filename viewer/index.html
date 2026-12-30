@@ -453,7 +453,7 @@
       <div class="gb">
         <button class="rb" id="sheetBtn" title="把選取的支撐畫成 A3 工程圖" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M15 20v-4h6"/><path class="a" d="M6 7h4v3H6z M6 13h4v4H6z M13 13h-1v-1 M14 7l3-1.500 2 1v3l-3 1.500-2-1z"/></svg><span class="bl">支撐圖</span></button>
       </div>
-      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・標題欄的管線資訊（Pipeline、PipeRun、管徑、保溫、管材）取自支撐托住的管，匯出時要把管線一起選進去；找不到就留空。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；右側「畫面」可切換並排／只看圖紙／只看模型；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
+      <div class="gt">支撐<span class="help" tabindex="0">?<span class="tip">先點選支撐的任一個零件，再按「支撐圖」：自動找出<b>整組支撐</b>，在 A3 圖紙上畫出俯視圖、前視圖、右側視圖（第三角法、同一比例）和 45° 立體圖。<br>・前視圖沿管軸方向看。<br>・線條取自真實網格，實線＝看得到、虛線＝被擋住。<br>・尺寸由模型量出（mm），標總長寬高、管中心、管徑與主要零件的邊緣；螺栓、板厚等小尺寸不標。<br>・管中心與管徑取自支撐托住的管，匯出時要把管線一起選進去。<br>・「下載 DXF」：三視圖 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯。<br>・滾輪縮放、拖曳平移；右側「畫面」可切換並排／只看圖紙／只看模型；圖紙開著時點模型或選集樹裡別的支撐，圖會跟著換。<br>・也可以選取一組物件（選集樹節點、框選），就只畫那些物件。</span></span></div>
     </div>
   </div>
   <div class="page" id="page-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
@@ -5937,7 +5937,7 @@
     var best = { o: o, dir: norm(o.prim.dir) }, npd = parseNpd(best.o.sp.NPD), e = best.o.edit, nps = e && e.nps != null ? e.nps : npd && npd.mainIn > 0 ? npd.mainIn : null;
     return { o: o, dir: best.dir, at: add3(best.o.center, e ? e.d : [0, 0, 0], 1), nps: nps, od: nps ? odOfNps(nps) : 0 };
   }
-  // 這組支撐托住的管線（標題欄用）→ [{ o 管件, d 取管材的直管 }…]，每條 PipeRun 一筆，找不到時是空陣列。
+  // 這組支撐托住的管線→ [{ o 管件, d 同一條 PipeRun 的直管 }…]，每條 PipeRun 一筆，找不到時是空陣列。
   //   支撐本身沒有 PipeRun，但 SP3D 的 Support Location 就在管中心線上：找中心線通過那一點的直管；沒有時取外框包住那一點的管件、閥門。
   //   另外直接接觸到支撐的管（管外壁 5 mm 內）也算，例如一組支撐托兩條管。
   function sheetPipes(items, M) {
@@ -5983,22 +5983,6 @@
     var x = D > 1e-12 ? cl((b * f - c * e) / D) : 0, t = (b * x + f) / e;
     if (t < 0) { t = 0; x = a > 0 ? cl(-c / a) : 0; } else if (t > 1) { t = 1; x = a > 0 ? cl((b - c) / a) : 0; }
     w = sub3(add3(p1, u, x), add3(p2, v, t)); return Math.sqrt(dot(w, w));
-  }
-  // 標題欄的管線資訊 → sheetTitle 的 rows；找不到的欄位留空
-  function sheetPipeRows(items, M) {
-    var all = sheetPipes(items, M), P = all.slice(0, 3), rows = [], locs = {}, L;   // 選一大群支撐時最多列 3 條，右欄才放得下
-    (P.length ? P : [null]).forEach(function (q, i) {
-      var o = q && q.o, sp = o ? o.sp : {}, e = o && o.edit, n = parseNpd(sp.NPD), nps = e && e.nps != null ? e.nps : n && n.mainIn, no = P.length > 1 ? " " + (i + 1) : "";
-      var ins = e && e.ins != null ? e.ins : sp["Insulation Thickness"] ? insOf(sp) : null, ds = (q && q.d && q.d.sp.Description || "").trim();
-      var m = /^(.*\S)\s{3,}(\S+)$/.exec(ds), one = function (s) { return String(s || "").replace(/\s+/g, " ").trim(); };   // SP3D 的描述以一串空白隔開材質與壁厚
-      rows.push({ h: 9, c: [["Pipeline" + no, one(sp.Pipeline), 0.5], ["PipeRun" + no, one(sp.PipeRun), 0.5]] });
-      rows.push({ h: 9, c: [["管徑 NPD" + no, nps ? nps + '"' : "", 0.3], ["保溫形式" + no, one(sp["Insulation Purpose"]), 0.35], ["保溫厚度" + no, ins != null ? Math.round(ins * 1000) + " mm" : "", 0.35]] });
-      rows.push({ h: 13, c: [["管材與壁厚" + no, m ? [one(m[1]), m[2]] : [one(ds)], 1]] });
-    });
-    items.forEach(function (o) { var s = String(o.sp["Support Location"] || "").replace(/\s+/g, " ").trim(); if (s) locs[s] = 1; });
-    L = Object.keys(locs);
-    rows.push({ h: 9, c: [["支撐位置", (L.length > 1 ? "共 " + L.length + " 處" : L[0] || "") + (all.length > P.length ? "（管線共 " + all.length + " 條，列前 " + P.length + " 條）" : ""), 1]] });
-    return rows;
   }
   function sheetViews(ax) {
     var d = ax ? [ax[0], ax[1], 0] : [0, 1, 0], l = Math.hypot(d[0], d[1]), up = [0, 0, 1];
@@ -6654,7 +6638,7 @@
     pen.text(x + 1.5, y + 4.5, "NOTE", 2.6); pen.line("thin", x + 1.5, y + 5.1, x + 1.5 + textW("NOTE", 2.6) * 1.25, y + 5.1);
     L.forEach(function (q, i) { pen.text(x + 1.5 + q[0], y + 5.5 + (i + 1) * z * 1.4, q[1].trim(), z, { fit: w - 2.5 - q[0] }); });
   }
-  function buildSheet(sel, showHid, showDim, box, tb) {               // box：supFrame 的結果，要畫周圍物件時才給；tb：資訊欄的內容（supTbOpt）；圖框和平面圖相同，右欄由上到下是 LOCATION、NOTE、管線資訊、資訊欄
+  function buildSheet(sel, showHid, showDim, box, tb) {               // box：supFrame 的結果，要畫周圍物件時才給；tb：資訊欄的內容（supTbOpt）；圖框和平面圖相同，右欄由上到下是 LOCATION、NOTE、資訊欄
     var raw = sheetTris(sel.items);
     if (raw > SHEET_MAX_TRI) return { err: "選取的物件太多（" + raw.toLocaleString() + " 個三角形），請只選一組支撐。" };
     var M = box ? box.M : sheetMesh(sel.items);
@@ -6680,7 +6664,7 @@
     var fx = x0 + gx + DL, fy = y0 + 2 * gy + LB + DB + DT + R.top.h * u, sx = fx + R.front.w * u + gx + DR;
     var pos = { top: [fx, y0 + gy], front: [fx, fy], right: [sx, fy] };
     var pen = sheetPen(); planFrame(pen, x0, y0, x1, y1, S.z); pen.line("frm", dx, y0, dx, y1);
-    var tt = sheetRows(pen, sheetPipeRows(sel.items, M).concat([{ h: 9, c: [["單位", "mm", 0.3], ["投影法", "第三角法", 0.7, 1]] }]), dx, supTitle(pen, tb, x1, y1, S.tb), S.tb);
+    var tt = supTitle(pen, tb, x1, y1, S.tb);
     supNote(pen, tb.note, dx, supLocation(pen, sel.items, VW.top, dx, y0, S.tb), S.tb, tt);
     var ix0 = sx - gx / 2, iw = dx - ix0 - GAP / 2, ih = fy - y0 - GAP / 2 - LB - DT, si = Math.max(sc, pickScale(R.iso.w, R.iso.h, iw, ih - GAP / 2));   // 立體圖：右側視圖上方
     pos.iso = [ix0 + (iw - R.iso.w * 1000 / si) / 2, y0 + GAP / 2 + (ih - R.iso.h * 1000 / si) / 2];
