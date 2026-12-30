@@ -591,7 +591,7 @@
     <section class="tkg"><h2>範圍（mm）</h2><div id="plRange"></div></section>
     <section class="tkg"><h2>分界（mm）</h2><div class="row"><label for="plCutAt">平面分界位置</label><select id="plCutAt"><option value="0">柱線上</option><option value="1">兩柱中間</option><option value="2">平均切，不貼柱線</option></select></div><div id="plCuts"></div><div id="plMerge"></div></section>
     <div class="bmJoin"><label>區域 <select id="bmGsel" aria-label="目前的範圍屬於哪個區域"></select></label><span id="bmState" role="status"></span><button id="bmAdd" title="把這個範圍存進全廠的總表">加入總表</button></div></div>
-    <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2>資訊欄<span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；有「Volume 總表」時也會存進總表檔（含 LOGO 的內容），換電腦開檔就會帶回；圖名和業主圖號跟著模型檔。<br>・業主、公司、工程名稱、簽核、版次<b>平面圖、Volume Index、支撐圖共用一份</b>，在哪裡改都一樣；圖號和圖名各自填。<br>・支撐圖的格式不同：版次表列最新 5 版、不列日期；簽核只有 DSGN、CHK、APPR，DATE 格填 APPR 的日期（沒填時依序用 CHK、DSGN）。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span></h2><div id="ixBox" hidden><b>目前預覽的 Volume Index</b><div class="tbg"><span>公司圖號</span><input type="text" class="plt" data-ix="no" aria-label="Volume Index 的公司圖號" placeholder="不占平面圖的流水號"><span>業主圖號</span><input type="text" class="plt" data-ix="own" aria-label="Volume Index 的業主圖號"><span>圖名</span><textarea class="plt" rows="2" data-ix="title" aria-label="Volume Index 的圖名"></textarea></div></div><div class="tbg supOnly" id="supTb"><span>支撐編號</span><input type="text" class="plt" data-sup="sn" aria-label="支撐編號（SUPPORT NO.）"><span>支撐圖號</span><input type="text" class="plt" data-sup="no" aria-label="支撐圖號（SUPPORT DWG NO.）"><span>圖名</span><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（DRAWING TITLE）"></textarea><span>NOTE<span class="help" tabindex="0">?<span class="tip">圖紙右上角 LOCATION 下面的說明，一行一項，太長會自動換行。<br>・每組支撐各自記住修改；整個清空＝這張不寫 NOTE。<br>・「設為預設」：把目前的內容當成其他沒改過的支撐的 NOTE。<br>・「恢復預設」：這組改回用預設的內容。</span></span></span><div><textarea class="plt" rows="4" data-sup="note" aria-label="NOTE"></textarea><div class="row"><button id="supNoteDef">設為預設</button><button id="supNoteRst">恢復預設</button></div></div></div><div class="tbg"><span class="plOnly">起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「屬性」的「選圖」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt plOnly" aria-label="起始圖號">
+    <section class="tkg plSec" data-side="tb" id="plTb" hidden><h2 class="edh">資訊欄<span id="tbWho"></span><span class="help" tabindex="0">?<span class="tip">圖紙右下角的欄位，沒填的留白。<br>・自動帶入：張數、比例、公司圖號（起始圖號往後編）、REV.（版次表最新一版）。<br>・業主圖號由業主的起始圖號往後編，順序一樣；四周 MATCHLINE 和「上層／下層平面圖」寫業主圖號，沒填時才寫公司圖號。<br>・業主、公司、工程名稱、簽核、版次記在這台電腦的瀏覽器裡，換模型也沿用；圖名和業主圖號跟著模型檔。<br>・<b>支撐圖自己一份，平面圖和 Volume Index 一份</b>，分開儲存，互不影響。<br>・換電腦：平面圖這一份會存進「Volume 總表」檔（含 LOGO 的內容）；支撐圖這一份用右邊的「匯出」「匯入」，連同圖號前綴、每組支撐填過的編號、圖號、圖名、NOTE。要把一邊的內容帶到另一邊，也是匯出再匯入。<br>・支撐圖的格式不同：版次表列最新 5 版、不列日期；簽核只有 DSGN、CHK、APPR，DATE 格填 APPR 的日期（沒填時依序用 CHK、DSGN）。<br>・CERTIFIED FOR CONSTRUCTION 留給紙本簽名。</span></span><button id="tbOut" title="把這一份資訊欄（含 LOGO）存成檔案">匯出</button><button id="tbIn" title="讀入資訊欄檔案，也可以讀另一種圖的檔案或 Volume 總表檔">匯入</button></h2><div id="ixBox" hidden><b>目前預覽的 Volume Index</b><div class="tbg"><span>公司圖號</span><input type="text" class="plt" data-ix="no" aria-label="Volume Index 的公司圖號" placeholder="不占平面圖的流水號"><span>業主圖號</span><input type="text" class="plt" data-ix="own" aria-label="Volume Index 的業主圖號"><span>圖名</span><textarea class="plt" rows="2" data-ix="title" aria-label="Volume Index 的圖名"></textarea></div></div><div class="tbg supOnly" id="supTb"><span>支撐編號</span><input type="text" class="plt" data-sup="sn" aria-label="支撐編號（SUPPORT NO.）"><span>圖號前綴<span class="help" tabindex="0">?<span class="tip">SUPPORT DWG NO. 自動寫成「前綴＋支撐編號」，例如前綴 AB12-、支撐編號 SPS-1000-001，圖號就是 AB12-SPS-1000-001。<br>・前綴填一次，<b>所有支撐圖共用</b>；要有連接的「-」就一起填。<br>・支撐編號自動帶入模型裡的支撐名稱（Support Assembly）。名稱是型式（如 11C-A-…）的支撐，自己填編號，圖號會跟著變。<br>・個別不一樣的，直接在「支撐圖號」填，清空就恢復自動。</span></span></span><input type="text" class="plt" data-tb="pre" placeholder="例如 AB12-" aria-label="支撐圖號的前綴（所有支撐圖共用）"><span>支撐圖號</span><input type="text" class="plt" data-sup="no" aria-label="支撐圖號（SUPPORT DWG NO.）"><span>圖名</span><textarea class="plt" rows="2" data-sup="title" aria-label="這組支撐的圖名（DRAWING TITLE）"></textarea><span>NOTE<span class="help" tabindex="0">?<span class="tip">圖紙右上角 LOCATION 下面的說明，一行一項，太長會自動換行。<br>・每組支撐各自記住修改；整個清空＝這張不寫 NOTE。<br>・「設為預設」：把目前的內容當成其他沒改過的支撐的 NOTE。<br>・「恢復預設」：這組改回用預設的內容。</span></span></span><div><textarea class="plt" rows="4" data-sup="note" aria-label="NOTE"></textarea><div class="row"><button id="supNoteDef">設為預設</button><button id="supNoteRst">恢復預設</button></div></div></div><div class="tbg"><span class="plOnly">起始圖號<span class="help" tabindex="0">?<span class="tip">後面的圖依序加 1，例如 4000-PP-001、002、003…。順序：由下層到上層，同一層由北到南、由西到東。<br>・個別要改的，在「屬性」的「選圖」點那張再改圖號。<br>・這是公司的圖號；業主的圖號在下面的「業主」。</span></span></span><input type="text" id="plName" class="plt plOnly" aria-label="起始圖號">
         <span>工程名稱</span><textarea class="plt" rows="2" data-tb="proj" placeholder="FOR" aria-label="工程名稱（FOR）"></textarea>
         <span class="plOnly">圖名</span><textarea class="plt plOnly" rows="2" id="plTitle" placeholder="管線平面圖" aria-label="圖名（TITLE）"></textarea></div>
       <div class="row plOnly"><label><input type="checkbox" data-tb="cnt"> 圖名後面加張數（1/3）</label></div>
@@ -6603,7 +6603,7 @@
     // 專案編號、支撐編號、圖號、版次
     ln(635, 664, 888, 664); ln(635, 692, 888, 692); ln(698, 636, 698, 720); ln(888, 636, 888, 776); ln(635, 748, 1100, 748); ln(1100, 720, 1100, 776); ln(635, 636, 698, 664); ln(888, 636, 1140, 720);
     left(707, 885, 657, "PROJ. NO.", 2.6); [[o.own, 684], [o.co, 712]].forEach(function (q) { mid(635, 698, q[1], q[0].sh, 2.4); left(705, 885, q[1], q[0].proj, 2.6); });
-    left(646, 885, 740, "SUPPORT NO.", 2.4); left(646, 885, 768, "SUPPORT DWG NO.", 2.4); mid(888, 1100, 741, o.sn, 2.8); mid(888, 1100, 769, o.no, 2.8);
+    left(646, 885, 740, "SUPPORT NO.", 2.4); left(646, 885, 768, "SUPPORT DWG NO.", 2.4); left(895, 1096, 741, o.sn, 2.8); left(895, 1096, 769, o.no, 2.8);
     mid(1100, 1140, 737, "REV", 2); pen.poly("thin", [[X(1120), Y(741)], [X(1138), Y(770)], [X(1102), Y(770)]], true); mid(1106, 1134, 767, last, 2.2);
     // 版次表：最下面是表頭，第一版在它上面，新的往上加；最多 5 版，取最新的
     var C = [35, 75, 335, 435, 535, 635], n = 6, h = SUP_REV / n; rev = rev.slice(-(n - 1));
@@ -8181,7 +8181,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   function titleBlock(pen, t, a, b, top, h, size) {                   // 多行文字在 a～b、top 往下 h 的格子裡置中，放不下就縮小
     var L = titleLines(t), k = Math.min(size, h / Math.max(1, L.length) / 1.35); L.forEach(function (s, i) { pen.text((a + b) / 2, top + h / 2 + (i - (L.length - 1) / 2) * k * 1.35 + k * 0.36, s, k, { mid: 1, fit: b - a }); });
   }
-  // 一格 LOGO＋名稱：c＝planTb 的 own／co、id＝DXF 圖塊名稱、f＝整張圖之後的放大倍率
+  // 一格 LOGO＋名稱：c＝資訊欄的 own／co、id＝DXF 圖塊名稱、f＝整張圖之後的放大倍率
   function titleLogo(pen, c, id, x0, w, y, h0, f) {
     var L = titleLines(c.name), h = h0 - 3, lw = 0, tw = L.length ? Math.max.apply(null, L.map(function (s) { return textW(s, Math.min(4, h / L.length / 1.35)); })) : 0, g = 0;
     var ar = c.vec ? c.vec.w / c.vec.h : c.logo ? c.ar : 0; if (ar) { lw = Math.min(h * ar, L.length ? 26 : w - 6); g = L.length ? 3 : 0; }
@@ -8193,7 +8193,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     }
     titleBlock(pen, c.name, a + lw + g, a + lw + g + tw, y + 1.5, h, 4);
   }
-  // 資訊欄（右下角，寬 w）→ 上緣 y。o：planTb 的設定 ＋ { no 公司圖號, ownNo 業主圖號, idx, n 第幾張／共幾張 }；沒填的留白
+  // 資訊欄（右下角，寬 w）→ 上緣 y。o：planTbLoad() 的設定 ＋ { no 公司圖號, ownNo 業主圖號, idx, n 第幾張／共幾張 }；沒填的留白
   function planTitle(pen, o, x1, y1, w, z, sc) {
     var x0 = x1 - w, y = y1, rev = o.rev.filter(function (r) { return r.some(function (s) { return s.trim(); }); }), last = rev.length ? rev[rev.length - 1][0] : "";
     function X(f) { return x0 + w * f; }
@@ -8828,30 +8828,31 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (supSet.adj && supNow) supCorners(supNow).forEach(function (p) { put(p, p); });
     return { lo: lo, hi: hi };
   }
-  // 資訊欄：業主、公司、簽核、版次和平面圖共用 planTb；支撐編號、圖號、圖名、NOTE 每組支撐各記一份（存在瀏覽器），沒改的不存。
+  // 資訊欄：業主、公司、簽核、版次、圖號前綴是 planTbLoad("support") 那一份；支撐編號、圖號、圖名、NOTE 每組支撐各記一份（存在瀏覽器），沒改的不存。
   // 名稱是型式（如 11C-A-CR37-18B），不同位置會重複，所以加上 Support Location 才認得出是哪一組
   var supTbs = {}, supTbSel = null, supTbEl = document.getElementById("supTb");
   try { supTbs = JSON.parse(localStorage.getItem("supTitle2") || "null") || {}; } catch (e) {}
   function supKey(sel) { var o = sel.items.filter(function (o) { return o.sp["Support Location"]; })[0]; return sel.name + "|" + (o ? String(o.sp["Support Location"]).replace(/\s+/g, " ").trim() : ""); }
   function supNoteDef() { var t = null; try { t = localStorage.getItem("supNote"); } catch (e) {} return t == null ? SUP_NOTE : t; }
   function supTbAt(sel) { var k = supKey(sel), o = Object.prototype.hasOwnProperty.call(supTbs, k) && supTbs[k] || {}, q = {}; ["sn", "no", "title"].forEach(function (f) { q[f] = String(o[f] || ""); }); if (o.note != null) q.note = String(o.note); return q; }
+  function supNoAuto(q, name) { return planTbLoad("support").pre.trim() + (q.sn.trim() || name); }   // 沒填圖號：前綴＋支撐編號
   function supTbOpt(sel) {
-    var q = supTbAt(sel), T = planTbLoad(), o = {}; for (var k in T) o[k] = T[k];
-    o.sn = q.sn.trim() || sel.name; o.no = q.no; o.title = q.title.trim() || "管線支撐圖\n" + sel.name; o.note = q.note == null ? supNoteDef() : q.note; return o;
+    var q = supTbAt(sel), T = planTbLoad("support"), o = {}; for (var k in T) o[k] = T[k];
+    o.sn = q.sn.trim() || sel.name; o.no = q.no.trim() || supNoAuto(q, sel.name); o.title = q.title.trim() || "管線支撐圖\n" + sel.name; o.note = q.note == null ? supNoteDef() : q.note; return o;
   }
   function fillSupTb(sel) {
     var q = sel ? supTbAt(sel) : { sn: "", no: "", title: "", note: "" }, key = sel ? supKey(sel) : "", name = sel ? sel.name : ""; supTbSel = sel;
     supTbEl.querySelectorAll("[data-sup]").forEach(function (e) {
       var f = e.dataset.sup; e.disabled = !sel; if (e !== document.activeElement || e.dataset.of !== key) e.value = f === "note" && q.note == null ? supNoteDef() : q[f]; e.dataset.of = key;
-      if (f === "sn") e.placeholder = name; else if (f === "title") e.placeholder = "管線支撐圖\n" + name;
+      if (f === "sn") e.placeholder = name; else if (f === "no") e.placeholder = sel ? supNoAuto(q, name) : ""; else if (f === "title") e.placeholder = "管線支撐圖\n" + name;
     });
     document.getElementById("supNoteDef").disabled = document.getElementById("supNoteRst").disabled = !sel || q.note == null;
   }
+  function supTbStore() { try { localStorage.setItem("supTitle2", JSON.stringify(supTbs)); } catch (e) {} }
   function supTbSet(f, v) {                                          // v＝null：拿掉這一欄的修改
     if (!supTbSel) return; var k = supKey(supTbSel), q = supTbAt(supTbSel); if (v == null) delete q[f]; else q[f] = v;
     if (q.sn || q.no || q.title || q.note != null) supTbs[k] = q; else delete supTbs[k];
-    try { localStorage.setItem("supTitle2", JSON.stringify(supTbs)); } catch (x) {}
-    fillSupTb(supTbSel); supRedraw(350);
+    supTbStore(); fillSupTb(supTbSel); supRedraw(350);
   }
   supTbEl.addEventListener("input", function (e) { if (e.target.dataset.sup) supTbSet(e.target.dataset.sup, e.target.value); });
   document.getElementById("supNoteDef").addEventListener("click", function () { try { localStorage.setItem("supNote", supTbAt(supTbSel).note); } catch (e) { return; } supTbSet("note", null); });
@@ -8933,7 +8934,8 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var tank = kind === "tank", plan = kind === "plan", at = tank ? "tk" : plan ? "pl" : "sup";
     if (tank && !tk.on) tk.sel = null;
     tk.on = tank; document.body.classList.toggle("shOn", !!kind);
-    var tb = document.getElementById("plTb"); if (kind === "support") { supPane.appendChild(tb); tb.hidden = false; } else if (tb.parentNode === supPane) { plSide.appendChild(tb); tb.hidden = pl.side !== "tb"; }   // 資訊欄只有一份，跟著目前的設定欄
+    var tb = document.getElementById("plTb"), was = tbKind(); if (kind === "support") { supPane.appendChild(tb); tb.hidden = false; } else if (was === "support") { plSide.appendChild(tb); tb.hidden = pl.side !== "tb"; }   // 資訊欄的欄位只有一份，跟著目前的設定欄，內容換成那種圖的
+    if (tbKind() !== was) { document.getElementById("tbMsg").textContent = ""; fillTb(true); }
     tkPane.hidden = !tank; supPane.hidden = kind !== "support"; planOpen(plan); document.getElementById("infoWrap").hidden = tank;   // 支撐圖的設定欄下面保留物件屬性
     if (kind) {                                                       // 切換按鈕（平面圖沒有）、尺寸、隱藏線只有一份，放進目前的設定欄（平面圖放在預覽畫面上方）
       if (!plan) document.getElementById(at + "ViewAt").appendChild(document.getElementById("shView"));
@@ -9220,13 +9222,19 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var G = planGrid(); pl.cell = G.by[pl.set.cur] || G.on[0] || G.cells[0] || null; pl.cur = pl.cell && pl.cell.on ? pl.cell : null;
   }
   // 資訊欄的手動內容：業主、公司、工程、簽核、版次換模型也沿用，有 Volume 總表時一起存進總表檔（LOGO 存內容，不是路徑）；圖名與業主圖號跟著模型檔（pl.set.title、pl.set.own）
-  var planTb = null;
-  function planTbLoad() {
-    if (!planTb) { var o = null; try { o = JSON.parse(localStorage.getItem("planTitle") || "null"); } catch (e) {} planTb = planTbRead(o); }
-    return planTb;
+  // 每種圖各存一份（TB_KEY）：plan＝平面圖與 Volume Index、support＝支撐圖；沒寫 kind 就是 plan。總表檔只帶 plan 那一份
+  var TB_KEY = { plan: "planTitle", support: "supTitleBlock" }, tbs = {};
+  function tbKind() { return document.getElementById("plTb").parentNode === supPane ? "support" : "plan"; }   // 畫面上的欄位目前是哪一份
+  function planTbLoad(kind) {
+    kind = kind || "plan"; if (tbs[kind]) return tbs[kind];
+    var o = null, s = null; try { s = localStorage.getItem(TB_KEY[kind]); o = JSON.parse(s || "null"); } catch (e) {}
+    if (s == null && kind !== "plan") { tbs[kind] = planTbRead(JSON.parse(JSON.stringify(planTbLoad())), kind); planTbSave(true, kind); }   // 以前共用一份：第一次照抄平面圖的，馬上存起來，之後各改各的
+    else tbs[kind] = planTbRead(o, kind);
+    return tbs[kind];
   }
-  function planTbRead(o) {                                            // 整理瀏覽器或總表檔裡的內容；沒有內容時傳回空白的欄位
+  function planTbRead(o, kind) {                                            // 整理瀏覽器或總表檔裡的內容；沒有內容時傳回空白的欄位
     var T = { own: { sh: "", name: "", proj: "", logo: "", ar: 1, vec: null, size: "100", dx: "0", dy: "0" }, co: { sh: "", name: "", proj: "", logo: "", ar: 1, vec: null, size: "100", dx: "0", dy: "0" }, proj: "", cnt: true, sign: [["", ""], ["", ""], ["", ""], ["", ""]], rev: [] };
+    if (kind === "support") T.pre = String(o && o.pre || "");
     if (!o) return T;
     ["own", "co"].forEach(function (k) { var a = o[k] || {}; ["sh", "name", "proj"].forEach(function (f) { T[k][f] = String(a[f] || ""); }); if (/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(a.logo) && a.ar > 0) { T[k].logo = a.logo; T[k].ar = +a.ar; } if (logoOk(a.vec)) T[k].vec = a.vec; ["size", "dx", "dy"].forEach(function (f) { if (a[f] != null) T[k][f] = String(a[f]); }); });
     T.proj = String(o.proj || ""); T.cnt = o.cnt !== false;
@@ -9234,22 +9242,44 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (Array.isArray(o.rev)) T.rev = o.rev.slice(0, 20).map(function (q) { return [0, 1, 2, 3, 4, 5].map(function (j) { return String((q || [])[j] == null ? "" : q[j]); }); });
     return T;
   }
-  function planTbHas() { return JSON.stringify(planTbLoad()) !== JSON.stringify(planTbRead(null)); }
-  function planTbSave(quiet) {                                        // quiet：從總表檔帶進來的，不算修改
-    if (!quiet) { if (bm.areas.length) bmTouch(); else bm.tbIn = false; }
-    var m = ""; try { localStorage.setItem("planTitle", JSON.stringify(planTb)); } catch (e) { m = "瀏覽器的儲存空間不夠，這次的內容關掉網頁後不會留著（LOGO 換小一點的圖）"; } document.getElementById("tbMsg").textContent = m;
+  function planTbHas(kind) { return JSON.stringify(planTbLoad(kind)) !== JSON.stringify(planTbRead(null, kind)); }
+  function planTbSave(quiet, kind) {                                  // quiet：從總表檔帶進來的，不算修改
+    kind = kind || "plan"; if (!quiet && kind === "plan") { if (bm.areas.length) bmTouch(); else bm.tbIn = false; }
+    var m = ""; try { localStorage.setItem(TB_KEY[kind], JSON.stringify(tbs[kind])); } catch (e) { m = "瀏覽器的儲存空間不夠，這次的內容關掉網頁後不會留著（LOGO 換小一點的圖）"; } document.getElementById("tbMsg").textContent = m;
   }
-  function tbAt(k) { var a = k.split("."), T = planTbLoad(), f = a.pop(); a.forEach(function (x) { T = T[x]; }); return [T, f]; }
+  function tbAt(k) { var a = k.split("."), T = planTbLoad(tbKind()), f = a.pop(); a.forEach(function (x) { T = T[x]; }); return [T, f]; }
   function fillTb(all) {                                              // all：LOGO 按鈕、版次列也重建
-    var T = planTbLoad(), box = document.getElementById("plTb");
+    var T = planTbLoad(tbKind()), box = document.getElementById("plTb");
     if (all) {
+      document.getElementById("tbWho").textContent = tbKind() === "support" ? "（支撐圖）" : "（平面圖）";
       document.getElementById("tbRev").innerHTML = T.rev.map(function (q, i) { return "<div class='rv'>" + ["版次", "說明", "BY", "CHK.", "APPR.", "日期"].map(function (n, j) { return "<input type='text' class='plt' data-tb='rev." + i + "." + j + "' placeholder='" + n + "' aria-label='第 " + (i + 1) + " 列" + n + "'>"; }).join("") + "<button data-rdel='" + i + "' title='刪除這一版' aria-label='刪除第 " + (i + 1) + " 列'>✕</button></div>"; }).join("");
       box.querySelectorAll("[data-logo]").forEach(function (b) {
         var c = T[b.dataset.logo], m = b.querySelector("img"), on = !!(c.logo || c.vec); m.hidden = !on; b.querySelector("[data-ldel]").hidden = !on; b.querySelector(".lgp").hidden = !on;
         if (on) m.src = c.vec ? "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='" + c.vec.w + "' height='" + c.vec.h + "' viewBox='0 0 " + c.vec.w / 10 + " " + c.vec.h / 10 + "'>" + logoSvg(c.vec, 0, c.vec.h / 10, 0.1) + "</svg>") : c.logo; else m.removeAttribute("src");
       });
     }
-    box.querySelectorAll("[data-tb]").forEach(function (e) { var a = tbAt(e.dataset.tb), v = a[0][a[1]]; if (e.type === "checkbox") e.checked = v; else if (e !== document.activeElement) e.value = v; });
+    box.querySelectorAll("[data-tb]").forEach(function (e) { var a = tbAt(e.dataset.tb), v = a[0][a[1]]; if (e.type === "checkbox") e.checked = v; else if (e !== document.activeElement) e.value = v == null ? "" : v; });
+  }
+  // 匯出、匯入目前這一份（支撐圖的連同每組支撐填過的內容）。匯入時收得下另一種圖的檔案，也收總表檔
+  function tbExport() {
+    var k = tbKind(), D = { format: "navis-title-v1", kind: k, savedAt: new Date().toISOString(), titleBlock: planTbLoad(k) }, n = null;
+    if (k === "support") { D.supports = supTbs; try { n = localStorage.getItem("supNote"); } catch (e) {} if (n != null) D.note = n; }
+    bmDown(JSON.stringify(D), (k === "support" ? "support" : "plan") + "-sheet.title.json", "application/json");
+  }
+  function tbImport(text) {
+    var k = tbKind(), o = null, say = document.getElementById("tbMsg"), t, T, S = {}, note = null, old = null, cur = planTbLoad(k);
+    try { o = JSON.parse(text.replace(/^\ufeff/, "")); } catch (e) {} t = o && o.titleBlock;
+    if (!t || typeof t !== "object") { say.textContent = "這個檔案裡沒有資訊欄，請選「匯出」存下來的檔案，或存有資訊欄的 Volume 總表檔"; return; }
+    T = planTbRead(t, k); if (k === "support" && t.pre == null) T.pre = cur.pre;
+    if (k === "support" && o.kind === "support") {
+      if (o.supports && typeof o.supports === "object") Object.keys(o.supports).forEach(function (n) { var q = o.supports[n]; if (q && typeof q === "object") S[n] = q; });
+      if (typeof o.note === "string") note = o.note; try { old = localStorage.getItem("supNote"); } catch (e) {}
+    }
+    var diff = planTbHas(k) && JSON.stringify(T) !== JSON.stringify(cur) || note != null && old != null && old !== note || Object.keys(S).some(function (n) { return Object.prototype.hasOwnProperty.call(supTbs, n) && JSON.stringify(supTbs[n]) !== JSON.stringify(S[n]); });
+    if (diff && !confirm((k === "support" ? "支撐圖" : "平面圖與 Volume Index") + "目前的資訊欄和檔案裡的不同，要換成檔案裡的嗎？")) return;
+    tbs[k] = T; planTbSave(false, k); if (!say.textContent) say.textContent = "已匯入資訊欄";
+    if (k === "support") { Object.keys(S).forEach(function (n) { supTbs[n] = S[n]; }); supTbStore(); if (note != null) try { localStorage.setItem("supNote", note); } catch (e) {} }
+    fillTb(true); tbChanged();
   }
   function planOpt(c) {
     var s = pl.set, G = pl.grid, o = { sig: pl.sig, dim: document.getElementById("sheetDim").checked, hid: document.getElementById("sheetHid").checked, name: c.no, range: c.R, scale: c.scale, ax: s.ax, cols: planColAll(), tag: s.tag, inst: s.inst }, N = bmAdj(c); o.adj = N.adj; o.up = N.up; o.down = N.down;
@@ -9261,7 +9291,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   }
   var plPane = document.getElementById("page-plan"), plRows = document.getElementById("plRange"), plSide = document.getElementById("plSide");
   function planOn(type, f) { plPane.addEventListener(type, f); plSide.addEventListener(type, f); supPane.addEventListener(type, function (e) { if (e.target.closest("#plTb")) f(e); }); }   // 設定分在工具列與右邊欄位，事件一起處理；資訊欄在支撐圖打開時會移到 #supPane
-  function tbChanged(skip) { if (sheetKind === "support" && !sheetEl.hidden) supRedraw(350); else planChanged(false, skip); }   // 資訊欄改了：重畫目前開著的那種圖
+  function tbChanged(skip) { if (tbKind() === "support") { fillSupTb(supTbSel); supRedraw(350); } else planChanged(false, skip); }   // 資訊欄改了：重畫目前開著的那種圖
   // 右邊欄位（data-side：range 屬性、tb 資訊欄、tag 顯示項目）一次一項；選圖的小地圖 #plMapBox 是屬性裡「區域與範圍」下面的一塊
   // 再按同一個按鈕收起；記在瀏覽器，物件屬性打開時排在下面
   function planSide(k) {
@@ -9397,7 +9427,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   }
   planOn("input", function (e) {
     var t = e.target, d = t.closest(".tkc"); if (!scene) return;
-    if (t.dataset.tb) { var tb = tbAt(t.dataset.tb); tb[0][tb[1]] = t.type === "checkbox" ? t.checked : t.value; planTbSave(); tbChanged(t); }
+    if (t.dataset.tb) { var tb = tbAt(t.dataset.tb); tb[0][tb[1]] = t.type === "checkbox" ? t.checked : t.value; planTbSave(false, tbKind()); tbChanged(t); }
     else if (t.id === "plInst") { pl.set.inst = t.value.trim() === PLAN_INST ? "" : t.value; planChanged(false, t); }
     else if (t.id === "plTitle" || t.id === "plOwn") { pl.set[t.id === "plOwn" ? "own" : "title"] = t.value; if (pl.area && t.id === "plOwn") { bmPull(); bmRenumber(pl.area, "own"); } planChanged(false, t); }
     else if (d && d.dataset.i) { var x = parseFloat(t.value); if (!isFinite(x)) return; pl.set.range[+d.dataset.i] = bmDrag(t, +d.dataset.i, x / 1000); pl.set.auto = false; planCount(); planChanged(t.type === "range", t); }   // 拖滑桿時只動 Volume，放開才重畫圖紙
@@ -9413,17 +9443,17 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   planOn("change", function (e) {
     var t = e.target; if (bm.drag && bm.drag.t === t) bm.drag = null; if (!scene || t.dataset.tb || t.dataset.sup || t.closest("#plBm")) return;
     if (t.type === "file") {                                          // LOGO：縮到 800 px 以內的 PNG 再記住
-      var f = t.files[0], im = new Image(), who = t.closest("[data-logo]").dataset.logo; t.value = ""; if (!f) return;
+      var f = t.files[0], im = new Image(), who = t.closest("[data-logo]").dataset.logo, kind = tbKind(); t.value = ""; if (!f) return;
       if (/\.(dxf|dwg)$/i.test(f.name)) {
         var rd = new FileReader(); rd.onload = function () {
           var v, note = document.getElementById("tbMsg"); try { v = logoDxf(rd.result); } catch (err) { v = { err: "讀不懂這個 DXF（" + err.message + "）" }; } if (v.err) { note.textContent = v.err; return; }
-          var T = planTbLoad()[who], no = v.skip; delete v.skip; T.vec = v; T.logo = ""; T.size = "100"; T.dx = T.dy = "0"; planTbSave(); fillTb(true); if (no.length && !note.textContent) note.textContent = "有些圖形讀不懂，沒有畫出來：" + no.join("、") + "。可以在 AutoCAD 先炸開（EXPLODE）再存檔"; tbChanged();
+          var T = planTbLoad(kind)[who], no = v.skip; delete v.skip; T.vec = v; T.logo = ""; T.size = "100"; T.dx = T.dy = "0"; planTbSave(false, kind); fillTb(true); if (no.length && !note.textContent) note.textContent = "有些圖形讀不懂，沒有畫出來：" + no.join("、") + "。可以在 AutoCAD 先炸開（EXPLODE）再存檔"; tbChanged();
         }; rd.readAsArrayBuffer(f); return;
       }
       var u = URL.createObjectURL(f);
       im.onload = function () {
         var w = im.naturalWidth || 400, h = im.naturalHeight || 200, k = Math.min(1, 800 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-        var T = planTbLoad()[who]; T.logo = c.toDataURL("image/png"); T.ar = c.width / c.height; T.vec = null; T.size = "100"; T.dx = T.dy = "0"; planTbSave(); fillTb(true); tbChanged();
+        var T = planTbLoad(kind)[who]; T.logo = c.toDataURL("image/png"); T.ar = c.width / c.height; T.vec = null; T.size = "100"; T.dx = T.dy = "0"; planTbSave(false, kind); fillTb(true); tbChanged();
       };
       im.onerror = function () { URL.revokeObjectURL(u); document.getElementById("tbMsg").textContent = "讀不到這個圖檔，請用 PNG 或 JPG"; }; im.src = u; return;
     }
@@ -9443,12 +9473,14 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   });
   document.getElementById("plBox").addEventListener("click", function () { if (scene) { pl.set.box = !pl.set.box; planChanged(true); } });
   document.getElementById("plTb").addEventListener("click", function (e) {
-    var b = e.target.closest("button"), T = planTbLoad(); if (!b || !scene) return;
+    var b = e.target.closest("button"), T = planTbLoad(tbKind()); if (!b || !scene) return;
+    if (b.id === "tbOut") { tbExport(); return; }
+    if (b.id === "tbIn") { var fi = document.createElement("input"); fi.type = "file"; fi.accept = ".json"; fi.onchange = function () { if (fi.files[0]) fi.files[0].text().then(tbImport); }; fi.click(); return; }
     if (b.id === "tbAdd") { var q = T.rev[T.rev.length - 1], n = q ? /^\d+$/.test(q[0]) ? String(+q[0] + 1) : "" : "0"; T.rev.push([n, "", q ? q[2] : "", q ? q[3] : "", q ? q[4] : "", ""]); }
     else if (b.dataset.rdel) T.rev.splice(+b.dataset.rdel, 1); else if (b.dataset.ldel != null) { var lg = T[b.closest("[data-logo]").dataset.logo]; lg.logo = ""; lg.vec = null; } else return;
-    planTbSave(); fillTb(true); tbChanged();
+    planTbSave(false, tbKind()); fillTb(true); tbChanged();
   });
-  fillTb(true);
+  planTbLoad("support"); fillTb(true);
   function planPick(e) {
     var g = e.target.closest("#plMap g[tabindex]"), id, q; if (!g) return; e.preventDefault(); bm.gsel = "";
     if ((id = g.dataset.q) && id[0] !== "~") { q = bmList().filter(function (x) { return x.id === id; })[0]; if (!q) return; bm.sel = id; bmGo(q.a, q.cell); } else { pl.set.cur = id ? id.slice(1) : g.dataset.id; planChanged(); }
@@ -10203,7 +10235,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (!o || typeof o !== "object") { bm.tbIn = false; return planTbHas() ? "。檔案裡沒有資訊欄，沿用目前的內容，存檔時會一起存入" : ""; }
     var T = planTbRead(o); if (JSON.stringify(T) !== JSON.stringify(planTbLoad())) {
       if (!bm.tbIn && planTbHas() && !confirm("總表裡的資訊欄（業主、公司、LOGO、簽核、版次）和目前這台電腦上的不同。要改用總表裡的嗎？\n（按「取消」會保留目前的，下次存檔時寫進總表）")) { bm.dirty = true; return "。資訊欄保留目前的內容，還沒存進總表"; }
-      planTb = T; planTbSave(true); fillTb(true);
+      tbs.plan = T; planTbSave(true); fillTb(true);
     }
     bm.tbIn = true; return "，含資訊欄";
   }
