@@ -36,6 +36,7 @@ Navisworks Manage／Simulate 2021～2023 外掛「匯出屬性」＋離線網頁
 - `properties.json`：`meta`（含 `meshIndexFile/meshBinFile/meshesExported`；v2 起 `formatVersion:2`、`unitsToMeters`、`scope`）、`items[]`（path、displayName、boundingBox、categories…；v2 起 `node`、`model`、`guid`、`color`＝#rrggbb、`transparency`）。v2 在 items 之後另有 `bounds`、`models[]`（來源檔）、`tree[]`（`{id,p,name,cls,item,model,hidden}`，父節點在前）、`selectionSets[]`（`{name,folder,type,items:[index]}`）。外掛端在 `ModelTree.cs`（TreeBuilder、UnitScale）、`SetReader.cs`。
 - `meshes.json`：`{format:"navis-mesh-v1", binFile, modelUnits, unitsToMeters, origin{x,y,z}, itemCount, items:[{i,o,v,t,c?}]}`（`c`＝顏色分段 `[[起始三角形,"#rrggbb",透明度]…]`，不同色不共用頂點）；`meshes.bin` 每物件：v×3 float32（相對 origin）＋ t×3 uint32 區域索引，小端序。物件內頂點依座標去重，三角形依 fragment 順序附加。單位公尺。
 - 檢視器載入：選 `properties.json` 即可自動找同名前綴的網格檔；也可拖放資料夾或「匯入資料夾」。檢視器名稱「Navisworks Model Review/Revise」。
+- 大檔：JSON 用 `readJson` 分段讀（Chrome 單一字串上限約 512 MB，**不要用 `readAsText`／`text()` 讀匯出檔**），`propSlimmer` 只留屬性的 name／displayName／displayValue；網格用 `readBin` 分段。`buildScene` 是 async（`eachItem` 分批），找相鄰物件用 `makeNear`，不要掃過全部物件；擬合形狀的面用 `facesOf(o)` 取（超過 `BIG` 個物件時不快取），改了 `prim` 要清 `o.fc`。
 
 ## 檢視器架構（viewer/index.html）
 - 類別 `KINDS`：pipe 直管、fitting 管件、valve 閥門、cvalve 控制閥、svalve 安全閥、equipment、instrument 儀表、structure、generic、support、logical、port、volume、other。`classify()`：ShortCode 空時，安全閥（名稱 PSV/PRV/TSV/PSE＋數字，或描述含 Relief/Safety）→ 控制閥（描述含 Valve，或名稱位號以 V 結尾如 LV-）→ 儀表（描述 CTCITransmitter/Gauge/Cylinder/LGPart 或 ISA 位號）。`isValveKind()` 涵蓋 valve／cvalve／svalve。

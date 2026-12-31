@@ -892,6 +892,7 @@
   }
 
   // 回傳 { dir（各分量 >= 0）, rms } ；先判斷軸向對齊，否則在第一象限格點搜尋再細修
+  var dirGrid = null;                                 // 每 1° 一個方向，所有斜管共用
   function solveDirection(size, L, D) {
     var ax, best = null;
     for (ax = 0; ax < 3; ax++) {
@@ -903,11 +904,13 @@
     if (Math.sqrt(best.err / 3) <= tol) return { dir: best.dir, rms: Math.sqrt(best.err / 3), axis: best.axis };
 
     var th, ph, bt = 0, bp = 0, be = Infinity, step = Math.PI / 180;
-    for (th = 0; th <= Math.PI / 2 + 1e-9; th += step) {
-      for (ph = 0; ph <= Math.PI / 2 + 1e-9; ph += step) {
-        var e = dirError(dirFromAngles(th, ph), size, L, D);
-        if (e < be) { be = e; bt = th; bp = ph; }
-      }
+    if (!dirGrid) {
+      dirGrid = [];
+      for (th = 0; th <= Math.PI / 2 + 1e-9; th += step) for (ph = 0; ph <= Math.PI / 2 + 1e-9; ph += step) dirGrid.push({ d: dirFromAngles(th, ph), th: th, ph: ph });
+    }
+    for (var gi = 0; gi < dirGrid.length; gi++) {
+      var e = dirError(dirGrid[gi].d, size, L, D);
+      if (e < be) { be = e; bt = dirGrid[gi].th; bp = dirGrid[gi].ph; }
     }
     var cth = bt, cph = bp, fine = step / 12;
     for (th = cth - 1.5 * step; th <= cth + 1.5 * step; th += fine) {
@@ -920,6 +923,44 @@
     return { dir: dirFromAngles(bt, bp), rms: Math.sqrt(be / 3), axis: -1 };
   }
 
+  // 找鄰近物件：回傳 near(lo, hi, pad)＝外框碰到 lo～hi 外擴 pad 的物件，順序和 list 相同（擬合結果不能因此改變）。
+  // 十萬個物件時每個管件都掃過全部會跑好幾分鐘，所以先依外框分進 NEAR_C 公尺的格子；跨太多格的大物件另外放，每次都比對
+  var NEAR_C = 6;
+  function makeNear(list) {
+    if (list.length < 300) return function () { return list; };
+    var G = new Map(), big = [], mark = new Int32Array(list.length), run = 0;
+    function cells(lo, hi, f) {
+      var a = [0, 1, 2].map(function (k) { return Math.floor(lo[k] / NEAR_C); }), b = [0, 1, 2].map(function (k) { return Math.floor(hi[k] / NEAR_C); });
+      if (!((b[0] - a[0] + 1) * (b[1] - a[1] + 1) * (b[2] - a[2] + 1) <= 500)) return false;
+      for (var x = a[0]; x <= b[0]; x++) for (var y = a[1]; y <= b[1]; y++) for (var z = a[2]; z <= b[2]; z++) f(x + "," + y + "," + z);
+      return true;
+    }
+    list.forEach(function (o, i) {
+      if (!cells(o.bmin, o.bmax, function (k) { var c = G.get(k); if (c) c.push(i); else G.set(k, [i]); })) big.push(i);
+    });
+    return function (lo, hi, pad) {
+      var l = [lo[0] - pad, lo[1] - pad, lo[2] - pad], h = [hi[0] + pad, hi[1] + pad, hi[2] + pad], out = [];
+      run++;
+      function take(i) {
+        if (mark[i] === run) return; mark[i] = run;
+        var o = list[i]; for (var k = 0; k < 3; k++) if (o.bmin[k] > h[k] || o.bmax[k] < l[k]) return;
+        out.push(i);
+      }
+      if (cells(l, h, function (k) { var c = G.get(k); if (c) c.forEach(take); })) big.forEach(take);
+      else for (var i = 0; i < list.length; i++) take(i);
+      return out.sort(function (a, b) { return a - b; }).map(function (i) { return list[i]; });
+    };
+  }
+  // 點 p 到 list 裡（除了 o）最近外框的距離；near＝makeNear(list)。先找附近，找不到再放大範圍
+  function nearestBox(p, o, near, list) {
+    for (var r = 1; r <= 16; r *= 4) {
+      var d = Infinity; near(p, p, r).forEach(function (q) { if (q !== o) d = Math.min(d, distPointBox(p, q)); });
+      if (d <= r) return d;
+    }
+    d = Infinity; list.forEach(function (q) { if (q !== o) d = Math.min(d, distPointBox(p, q)); });
+    return d;
+  }
+  var NEAR_PAD = 2;                                   // 接口的容許距離都在 1 公尺內
   function distPointBox(p, o) {
     var s = 0;
     for (var i = 0; i < 3; i++) {
@@ -930,7 +971,7 @@
   }
 
   // 對斜管挑符號：非零分量的所有正負組合（第一個非零分量固定為正，整體反向等價）
-  function resolveSigns(o, dir, L, neighbors) {
+  function resolveSigns(o, dir, L, neighbors, near) {
     var nz = [], i;
     for (i = 0; i < 3; i++) if (dir[i] > 0.03) nz.push(i);
     var combos = [], n = 1 << (nz.length - 1);
@@ -945,11 +986,7 @@
     var scored = combos.map(function (d) {
       var a = [o.center[0] + d[0] * L / 2, o.center[1] + d[1] * L / 2, o.center[2] + d[2] * L / 2];
       var b = [o.center[0] - d[0] * L / 2, o.center[1] - d[1] * L / 2, o.center[2] - d[2] * L / 2];
-      var da = Infinity, db = Infinity;
-      neighbors.forEach(function (q) {
-        if (q === o) return;
-        da = Math.min(da, distPointBox(a, q)); db = Math.min(db, distPointBox(b, q));
-      });
+      var da = nearestBox(a, o, near, neighbors), db = nearestBox(b, o, near, neighbors);
       return { dir: d, score: (isFinite(da) ? da : L) + (isFinite(db) ? db : L) };
     });
     scored.sort(function (x, y) { return x.score - y.score; });
@@ -958,7 +995,7 @@
   }
 
   // 直管：回傳新的 primitive；失敗回傳 null（呼叫端退回外框擬合）
-  function fitPipe(o, neighbors) {
+  function fitPipe(o, neighbors, near) {
     var sp = o.sp;
     var L = parseLengthM(sp.Length != null ? sp.Length : sp["Cut length"]);
     var npd = parseNpd(sp.NPD);
@@ -979,7 +1016,7 @@
 
     var dir = best.dir, ambiguous = false, score = 0;
     if (best.axis < 0) {
-      var rs = resolveSigns(o, dir, L, neighbors);
+      var rs = resolveSigns(o, dir, L, neighbors, near);
       dir = rs.dir; ambiguous = rs.ambiguous; score = rs.score;
     }
     return { type: "cylinder", axis: best.axis, dir: dir, diameter: best.D, length: L,
@@ -1054,18 +1091,23 @@
     return makeElbowGeom(P1, a, n, theta, R);
   }
 
+  // 掃掠管的外框。單一接口的彎頭要試幾千組 (ψ, R)，所以三角函數先算好放在表裡
+  var TUBE_M = 8, TUBE_N = 8, tubeC = [], tubeS = [], tubeT = { theta: null, c: [], s: [] };
+  for (var tq = 0; tq < TUBE_N; tq++) { tubeC.push(Math.cos(2 * Math.PI * tq / TUBE_N)); tubeS.push(Math.sin(2 * Math.PI * tq / TUBE_N)); }
   function tubeBox(g, r) {
-    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], M = 8, N = 8, m, q, k;
-    for (m = 0; m <= M; m++) {
-      var phi = g.theta * m / M, c = elbowPoint(g, phi), ip = elbowInPlane(g, phi);
-      for (q = 0; q < N; q++) {
-        var al = 2 * Math.PI * q / N, ca = Math.cos(al), sa = Math.sin(al);
-        for (k = 0; k < 3; k++) {
-          var x = c[k] + r * (ca * ip[k] + sa * g.bn[k]);
-          if (x < lo[k]) lo[k] = x;
-          if (x > hi[k]) hi[k] = x;
+    var lo = [0, 0, 0], hi = [0, 0, 0], T = tubeT, m, q, k;
+    if (T.theta !== g.theta) { T.theta = g.theta; for (m = 0; m <= TUBE_M; m++) { T.c[m] = Math.cos(g.theta * m / TUBE_M); T.s[m] = Math.sin(g.theta * m / TUBE_M); } }
+    for (k = 0; k < 3; k++) {
+      var O = g.O[k], n = g.n[k], a = g.a[k], bn = g.bn[k], R = g.R, l = Infinity, h = -Infinity;
+      for (m = 0; m <= TUBE_M; m++) {
+        var ip = -n * T.c[m] + a * T.s[m], c = O + R * ip;
+        for (q = 0; q < TUBE_N; q++) {
+          var x = c + r * (tubeC[q] * ip + tubeS[q] * bn);
+          if (x < l) l = x;
+          if (x > h) h = x;
         }
       }
+      lo[k] = l; hi[k] = h;
     }
     return { lo: lo, hi: hi };
   }
@@ -1172,7 +1214,7 @@
   // 保溫厚度（m）；管件的外框含保溫，所以擬合直徑 = NPD 外徑 + 2×保溫
   function insOf(sp) { return parseLengthM(sp["Insulation Thickness"]) || 0; }
 
-  function fitElbow(o, pipes, others) {
+  function fitElbow(o, pipes, others, twoOnly) {   // twoOnly：只要兩端都有接口的結果，不做單一接口的搜尋（最慢）
     var theta0 = elbowTheta(o);
     if (theta0 == null) return null;
     var ports = [], seen = [];
@@ -1192,7 +1234,7 @@
       var g = elbowFromPorts(ports[0].P, ports[0].d, ports[1].P, ports[1].d);
       if (g) return { type: "elbow", geom: g, diameter: D, source: "two", fitError: 0 };
     }
-    if (ports.length >= 1) {
+    if (ports.length >= 1 && !twoOnly) {
       var farPorts = [];
       pipes.concat(others).forEach(function (q) { if (q !== o) axisEnds(q).forEach(function (e) { farPorts.push(e); }); });
       var r = elbowFromOnePort(ports[0].P, ports[0].d, theta0, D, o, farPorts);
@@ -1687,7 +1729,8 @@
   //      正負號用「端點是否接上其他結構」挑；畫成斜向擠出。
   //   3) 其餘（空間斜撐）維持方塊。斷面的開口方向（C 的翼板側、L 的角落）一律取座標小的一側。
   // ------------------------------------------------------------
-  function fitSteel(o, steels, assigned, flip) {
+  function fitSteel(o, steels, assigned, flip, nearS) {
+    nearS = nearS || function () { return steels; };
     var secStr = String(o.sp["Section Name"] || supportName(o));
     var sec = sectionSpec(secStr.replace(/^.*?([LCH]\d)/, "$1"));
     if (!sec) return null;
@@ -1737,8 +1780,7 @@
       var d = [0, 0, 0]; d[a] = sg[0] * Math.cos(bestT); d[b] = sg[1] * Math.sin(bestT);
       var pa = [o.center[0] + d[0] * L / 2, o.center[1] + d[1] * L / 2, o.center[2] + d[2] * L / 2];
       var pb = [o.center[0] - d[0] * L / 2, o.center[1] - d[1] * L / 2, o.center[2] - d[2] * L / 2];
-      var da = Infinity, db = Infinity;
-      steels.forEach(function (q) { if (q === o) return; da = Math.min(da, distPointBox(pa, q)); db = Math.min(db, distPointBox(pb, q)); });
+      var da = nearestBox(pa, o, nearS, steels), db = nearestBox(pb, o, nearS, steels);
       return { d: d, sg: sg[1], score: (isFinite(da) ? da : L) + (isFinite(db) ? db : L) };
     });
     cands.sort(function (x, y) { return x.score - y.score; });
@@ -1823,7 +1865,20 @@
   // ============================================================
   var scene = null;   // { items: [], center, radius, scale }
 
-  function buildScene(data) {
+  // 逐一處理物件，每 50 ms 讓畫面更新一次進度（十萬個物件要跑十幾秒，不能讓瀏覽器以為網頁沒有回應）
+  function eachItem(list, msg, fn) {
+    var i = 0, n = list.length;
+    return new Promise(function (res, rej) {
+      (function step() {
+        var t = performance.now();
+        try { while (i < n && performance.now() - t < 50) { fn(list[i], i); i++; } } catch (e) { rej(e); return; }
+        if (i >= n) { res(); return; }
+        progress("scene", i / n, "建立場景…", msg + " " + i.toLocaleString() + " / " + n.toLocaleString());
+        setTimeout(step, 0);
+      })();
+    });
+  }
+  async function buildScene(data) {
     // 模型單位 → 公尺：新版外掛直接寫 unitsToMeters；舊檔依單位名稱換算，不認得時當作公尺（並在畫面上方提示）
     var meta = data.meta || {}, scale = meta.unitsToMeters > 0 ? meta.unitsToMeters : MODEL_UNITS_TO_M[meta.modelUnits];
     var unitsKnown = scale > 0;
@@ -1832,7 +1887,7 @@
     var min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     var skippedNoBox = 0;
 
-    data.items.forEach(function (it) {
+    await eachItem(data.items, "讀取物件", function (it) {
       if (!it.boundingBox) { skippedNoBox++; return; }
       var bmin = [it.boundingBox.min.x * scale, it.boundingBox.min.y * scale, it.boundingBox.min.z * scale];
       var bmax = [it.boundingBox.max.x * scale, it.boundingBox.max.y * scale, it.boundingBox.max.z * scale];
@@ -1844,7 +1899,7 @@
       var obj = {
         src: it, sp: sp || {}, part: part, kind: kind, bmin: bmin, bmax: bmax, size: size, prim: prim,
         center: [(bmin[0] + bmax[0]) / 2, (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2],
-        faces: null
+        fc: null
       };
       for (var i = 0; i < 3; i++) { min[i] = Math.min(min[i], bmin[i]); max[i] = Math.max(max[i], bmax[i]); }
       items.push(obj);
@@ -1861,11 +1916,12 @@
       }
     });
     var stat = { pipes: 0, diagonal: 0, ambiguous: 0, failed: 0 };
-    items.forEach(function (o) {
+    var nearLine = {}, nearAll = makeNear(all), byAll = function (o) { return nearAll(o.bmin, o.bmax, NEAR_PAD); };
+    await eachItem(items, "直管", function (o) {
       if (o.kind !== "pipe") return;
       stat.pipes++;
-      var nb = (o.sp.Pipeline && byLine[o.sp.Pipeline]) ? byLine[o.sp.Pipeline] : all;
-      var fit = fitPipe(o, nb);
+      var ln = o.sp.Pipeline, nb = (ln && byLine[ln]) ? byLine[ln] : all;
+      var fit = fitPipe(o, nb, nb === all ? nearAll : nearLine[ln] || (nearLine[ln] = makeNear(nb)));
       if (fit) {
         o.prim = fit;
         if (fit.diagonal) { stat.diagonal++; if (fit.ambiguous) stat.ambiguous++; }
@@ -1875,54 +1931,55 @@
     });
 
     // 管件擬合。順序有相依：實心圓柱（法蘭等）與異徑管先做，彎頭、三通可用它們的端面當接口，閥門最後（需要鄰居的軸向）
-    var pipeItems = items.filter(function (o) { return o.kind === "pipe"; });
+    var pipeItems = items.filter(function (o) { return o.kind === "pipe"; }), nearPipe = makeNear(pipeItems), byPipe = function (o) { return nearPipe(o.bmin, o.bmax, NEAR_PAD); };
     var cnt = { solid: [0, 0], reducer: [0, 0], reducerKnown: 0, elbow: [0, 0], elbowTwo: 0, elbowOne: 0, tee: [0, 0], valve: [0, 0] };
     var isSpecial = function (o) { return elbowTheta(o) != null || reducerKind(o) || teeKind(o); };
 
-    items.forEach(function (o) {                       // 1) 其餘管件：實心圓柱
+    await eachItem(items, "管件", function (o) {                       // 1) 其餘管件：實心圓柱
       if (o.kind !== "fitting" || isSpecial(o)) return;
       cnt.solid[1]++;
-      var fit = fitSolidCylinder(o, all) || fitSpectacle(o);
+      var fit = fitSolidCylinder(o, byAll(o)) || fitSpectacle(o);
       if (fit) { o.prim = fit; cnt.solid[0]++; }
     });
-    items.forEach(function (o) {                       // 2) 異徑管
+    await eachItem(items, "異徑管", function (o) {                       // 2) 異徑管
       if (o.kind !== "fitting" || !reducerKind(o)) return;
       cnt.reducer[1]++;
-      var fit = fitReducer(o, all);
+      var fit = fitReducer(o, byAll(o));
       if (fit) { o.prim = fit; cnt.reducer[0]++; if (fit.known) cnt.reducerKnown++; }
     });
-    items.forEach(function (o) {                       // 3) 彎頭
+    await eachItem(items, "彎頭", function (o) {                       // 3) 彎頭
       if (o.kind !== "fitting" || elbowTheta(o) == null) return;
       cnt.elbow[1]++;
-      var fit = fitElbow(o, pipeItems, all);
+      var fit = fitElbow(o, byPipe(o), byAll(o));
       if (fit) { o.prim = fit; cnt.elbow[0]++; if (fit.source === "two") cnt.elbowTwo++; else cnt.elbowOne++; }
     });
-    items.forEach(function (o) {                       // 3b) 第二輪：只有單一接口的彎頭，用相鄰彎頭的端面重新接合
+    await eachItem(items, "彎頭", function (o) {                       // 3b) 第二輪：只有單一接口的彎頭，用相鄰彎頭的端面重新接合
       if (o.kind !== "fitting" || o.prim.type !== "elbow" || o.prim.source !== "one") return;
-      var again = fitElbow(o, pipeItems, all);
+      var again = fitElbow(o, byPipe(o), byAll(o), true);
       if (again && again.source === "two") { o.prim = again; cnt.elbowOne--; cnt.elbowTwo++; }
     });
-    items.forEach(function (o) {                       // 4) 三通
+    await eachItem(items, "三通", function (o) {                       // 4) 三通
       if (o.kind !== "fitting" || !teeKind(o)) return;
       cnt.tee[1]++;
-      var fit = fitTee(o, pipeItems, all);
+      var fit = fitTee(o, byPipe(o), byAll(o));
       if (fit) { o.prim = fit; cnt.tee[0]++; }
     });
-    items.forEach(function (o) {                       // 5) 閥門
+    await eachItem(items, "閥門", function (o) {                       // 5) 閥門
       if (!isValveKind(o.kind)) return;
       cnt.valve[1]++;
-      var fit = fitValve(o, all);
+      var fit = fitValve(o, byAll(o));
       if (fit) { o.prim = fit; cnt.valve[0]++; }
     });
     cnt.support = [0, 0]; cnt.equip = [0, 0]; cnt.struct = [0, 0]; cnt.generic = [0, 0]; cnt.steel = [0, 0];
-    var steels = items.filter(function (q) { return q.kind === "structure"; }), diagAssigned = [];
-    items.forEach(function (o) {                       // 結構型鋼（H／L／C）
+    var steels = items.filter(function (q) { return q.kind === "structure"; }), diagAssigned = [], nearSteel = makeNear(steels);
+    var frame = items.filter(function (q) { return q.kind === "structure" || q.kind === "support"; }), nearFrame = makeNear(frame);
+    await eachItem(items, "型鋼", function (o) {                       // 結構型鋼（H／L／C）
       if (o.kind !== "structure" || o.prim.type !== "box" || !o.sp["Section Name"] || /Stair|Handrail|Railing|Ladder/i.test(o.src.displayName)) return;
       cnt.steel[1]++;
-      var ft = fitSteel(o, steels, diagAssigned);
+      var ft = fitSteel(o, steels, diagAssigned, false, nearSteel);
       if (ft) { o.prim = ft; cnt.steel[0]++; }
     });
-    items.forEach(function (o) {                       // 結構附屬（欄杆、樓梯、爬梯）、GenericElement
+    await eachItem(items, "結構", function (o) {                       // 結構附屬（欄杆、樓梯、爬梯）、GenericElement
       if (o.kind === "structure" && /Handrail|Railing|Stair|Ladder/i.test(String(o.sp.Name || o.src.displayName))) {
         cnt.struct[1]++;
         var fs = fitStructure(o, false);
@@ -1933,23 +1990,22 @@
         if (fg) { o.prim = fg; cnt.generic[0]++; }
       }
     });
-    items.forEach(function (o) {                       // 設備：依名稱辨識簡化外型
+    await eachItem(items, "設備", function (o) {                       // 設備：依名稱辨識簡化外型
       if (o.kind !== "equipment" || o.prim.type !== "box") return;
       cnt.equip[1]++;
       var fit = fitEquipment(o);
       if (fit) { o.prim = fit; cnt.equip[0]++; }
     });
-    items.forEach(function (o) {                       // 管支撐：依名稱辨識外型
+    await eachItem(items, "支撐", function (o) {                       // 管支撐：依名稱辨識外型
       if (o.kind !== "support") return;
       cnt.support[1]++;
-      var fit = fitSupport(o) || fitPipeSaddle(o, pipeItems);
-      if (!fit && sectionSpec(supportName(o))) fit = fitSteel(o, items.filter(function (q) { return q.kind === "structure" || q.kind === "support"; }), diagAssigned);
+      var fit = fitSupport(o) || fitPipeSaddle(o, byPipe(o));
+      if (!fit && sectionSpec(supportName(o))) fit = fitSteel(o, frame, diagAssigned, false, nearFrame);
       if (fit) { o.prim = fit; cnt.support[0]++; }
     });
     stat.fit = cnt;
 
     var center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
-    items.forEach(function (o) { o.faces = makeFaces(o, center); });
     var radius = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1;
     var sc = { items: items, center: center, radius: radius, scale: scale, unitsKnown: unitsKnown, skippedNoBox: skippedNoBox, pipeStat: stat,
              meta: data.meta || {}, total: data.items.length };
@@ -2371,7 +2427,7 @@
   // 每個面 = { pts: [[x,y,z]...], n: [nx,ny,nz], obj }，座標已減去場景中心（避免大座標精度問題）
   // 截頭圓錐（r0 = r1 即圓柱）：P0、P1 為絕對座標，輸出座標已減去場景中心 c
   function loftFaces(P0, P1, r0, r1, o, c, axisDir) {
-    var faces = [], N = SEG, k, m;
+    var faces = [], N = segN(), k, m;
     var d = axisDir || norm([P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]]);
     var ref = Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
     var u = norm(cross(d, ref)), v = cross(d, u);
@@ -2406,8 +2462,19 @@
     return inner.concat(shell);
   }
 
+  // 擬合形狀的面：用到時才算。物件太多時（bigScene）算完不留著，十萬個物件的面會佔好幾 GB
+  var BIG = 20000;
+  function bigScene() { return !!scene && scene.items.length > BIG; }
+  function facesOf(o) {
+    if (o.fc) return o.fc;
+    var f = makeFaces(o, scene.center);
+    if (!bigScene() || o.kind === "generic") o.fc = f;       // generic（線、點）每次點選都要找，數量少，留著
+    return f;
+  }
+  function resetFaces() { if (scene) scene.items.forEach(function (o) { o.fc = null; }); geoDirty = true; }   // 圓周分段、保溫層開關改變後重算
+  function segN() { return bigScene() ? Math.min(SEG, 12) : SEG; }                                      // 大模型的擬合形狀減少分段，省顯示卡記憶體
   function makeFaces(o, c) {
-    var faces = [];
+    var faces = [], SEG = segN();
     o.ins = (o.kind === "fitting" || isValveKind(o.kind)) ? insOf(o.sp) : 0;
     var lo = [o.bmin[0] - c[0], o.bmin[1] - c[1], o.bmin[2] - c[2]];
     var hi = [o.bmax[0] - c[0], o.bmax[1] - c[1], o.bmax[2] - c[2]];
@@ -2724,28 +2791,35 @@
     return out;
   }
 
-  function GeoSet() { this.a = []; this.kind = {}; this.item = {}; this.buf = null; this.vao = null; this.count = 0; }
+  function GeoSet() { this.f = new Float32Array(1 << 14); this.n = 0; this.kind = {}; this.item = {}; this.buf = null; this.vao = null; this.count = 0; }
   GeoSet.prototype.vertex = function (p, n, c, id) {
-    this.a.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], c[3], id);
+    this.put(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], c[3], id);
+  };
+  // 直接寫進會加倍成長的 Float32Array：一般陣列在大模型會超過長度上限
+  GeoSet.prototype.put = function (a, b, c, d, e, f, g, h, i, j, k) {
+    var q = this.n, F = this.f;
+    if (q + STRIDE > F.length) { this.f = new Float32Array(F.length * 2); this.f.set(F); F = this.f; }
+    F[q] = a; F[q + 1] = b; F[q + 2] = c; F[q + 3] = d; F[q + 4] = e; F[q + 5] = f; F[q + 6] = g; F[q + 7] = h; F[q + 8] = i; F[q + 9] = j; F[q + 10] = k;
+    this.n = q + STRIDE;
   };
 
   function buildGeo() {
     initGL();
     destroyGeo();
     var sets = { opq: new GeoSet(), trn: new GeoSet(), edgeFlat: new GeoSet(), edgeAll: new GeoSet(), line: new GeoSet() };
-    var kindFaces = {}, i, k;
+    var kindFaces = {}, i, k, withAll = wireOnly || !bigScene();   // edgeAll 只有線框和選取物件的邊線用到：大模型切到線框時才建
     var buckets = {};
     scene.items.forEach(function (o, idx) { (buckets[o.kind] = buckets[o.kind] || []).push(idx); });
     KINDS.forEach(function (kd) {
       var list = buckets[kd.id] || [], starts = {};
-      Object.keys(sets).forEach(function (s) { starts[s] = sets[s].a.length / STRIDE; });
+      Object.keys(sets).forEach(function (s) { starts[s] = sets[s].n / STRIDE; });
       var nf = 0;
       list.forEach(function (idx) {
         var o = scene.items[idx], s0 = {};
         if (o.hid) return;                              // 選集樹／來源檔／集合隱藏的物件不建
-        Object.keys(sets).forEach(function (s) { s0[s] = sets[s].a.length / STRIDE; });
+        Object.keys(sets).forEach(function (s) { s0[s] = sets[s].n / STRIDE; });
         var rgb = objRGB(o), oa = objAlpha(o);
-        (useMeshes && o.mesh && !meshLoading ? [] : o.faces).forEach(function (f) {
+        (useMeshes && o.mesh && !meshLoading ? [] : facesOf(o)).forEach(function (f) {
           nf++;
           var alpha = f.ins ? insAlpha : f.alpha || (kd.id === "volume" ? 0.18 : oa);
           var col = [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, alpha];
@@ -2754,7 +2828,7 @@
           if (f.line) {                                  // 線段（兩點相同時是點）
             var P = pts[0], Q = pts[1], lc = [col[0], col[1], col[2], 1], L = sets.line;
             var quad = [[P, Q, 1], [P, Q, -1], [Q, P, -1], [Q, P, -1], [P, Q, -1], [Q, P, 1]];
-            quad.forEach(function (v) { L.a.push(v[0][0], v[0][1], v[0][2], v[1][0], v[1][1], v[1][2], v[2], lc[0], lc[1], lc[2], lc[3]); });
+            quad.forEach(function (v) { L.put(v[0][0], v[0][1], v[0][2], v[1][0], v[1][1], v[1][2], v[2], lc[0], lc[1], lc[2], lc[3]); });
             return;
           }
           var set = alpha < 1 ? sets.trn : sets.opq, tri = triangulate(pts, f.n);
@@ -2763,29 +2837,29 @@
             var ea = sets.edgeAll, ef = sets.edgeFlat, ec = [col[0], col[1], col[2], 0.9], dk = [0, 0, 0, 0.25];
             for (k = 0; k < pts.length; k++) {
               var a = pts[k], b = pts[(k + 1) % pts.length];
-              ea.vertex(a, f.n, ec, idx); ea.vertex(b, f.n, ec, idx);
+              if (withAll) { ea.vertex(a, f.n, ec, idx); ea.vertex(b, f.n, ec, idx); }
               if (!f.smooth && !f.alpha) { ef.vertex(a, f.n, dk, idx); ef.vertex(b, f.n, dk, idx); }
             }
           }
         });
         Object.keys(sets).forEach(function (s) {
-          var n = sets[s].a.length / STRIDE - s0[s];
+          var n = sets[s].n / STRIDE - s0[s];
           if (n > 0) sets[s].item[idx] = [s0[s], n];
         });
       });
       Object.keys(sets).forEach(function (s) {
-        var n = sets[s].a.length / STRIDE - starts[s];
+        var n = sets[s].n / STRIDE - starts[s];
         if (n > 0) sets[s].kind[kd.id] = [starts[s], n];
       });
       kindFaces[kd.id] = nf;
     });
     Object.keys(sets).forEach(function (name) {
       var S = sets[name];
-      S.count = S.a.length / STRIDE;
+      S.count = S.n / STRIDE;
       S.vao = gl.createVertexArray(); gl.bindVertexArray(S.vao);
       S.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, S.buf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(S.a), gl.STATIC_DRAW);
-      S.a = null;
+      gl.bufferData(gl.ARRAY_BUFFER, S.f.subarray(0, S.n), gl.STATIC_DRAW);
+      S.f = null;
       var B = STRIDE * 4;
       if (name === "line") {
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, B, 0);
@@ -2801,7 +2875,7 @@
     });
     gl.bindVertexArray(null);
     var meshGeo = buildMeshGeo(buckets, kindFaces);
-    geo = { sets: sets, kindFaces: kindFaces, mesh: meshGeo };
+    geo = { sets: sets, kindFaces: kindFaces, mesh: meshGeo, withAll: withAll };
     geoScene = scene; geoDirty = false;
   }
   // 保溫殼辨識（結果存在 m.shellMask，1＝保溫殼三角形；找不到就不標記）。兩種方法依序嘗試：
@@ -3498,7 +3572,7 @@
   function insEditable(o) {
     if (!(insOf(o.sp) > 0) || isValveKind(o.kind) || pipeEditable(o)) return false;
     if (useMeshes && o.mesh) return !!findShell(o);
-    return (o.faces || []).some(function (f) { return f.ins; });
+    return facesOf(o).some(function (f) { return f.ins; });
   }
   function insAxisBox(o) {                          // 保溫殼外框（網格）或物件外框 → { lo, hi, ax }
     var lo = o.bmin.slice(), hi = o.bmax.slice(), m = o.mesh, k;
@@ -4134,7 +4208,14 @@
     Object.keys(geo.sets).forEach(function (n) { gl.deleteBuffer(geo.sets[n].buf); gl.deleteVertexArray(geo.sets[n].vao); });
     geo = null;
   }
-  function ensureGeo() { if (!geo || geoScene !== scene || geoDirty) buildGeo(); }
+  var gpuFull = false;                                // 上一次上傳時顯示卡記憶體不足（畫面會缺一部分或整個空白）
+  function ensureGeo() {
+    if (geo && geoScene === scene && !geoDirty) return;
+    while (gl.getError() && !gl.isContextLost()) { /* 清掉之前的錯誤 */ }
+    buildGeo();
+    var full = gl.getError() === gl.OUT_OF_MEMORY || gl.isContextLost();
+    if (full !== gpuFull) { gpuFull = full; showMeshStat(); }
+  }
 
   // 依顯示中的類別畫出一組幾何；mode：TRIANGLES / LINES，tint 用於選取高亮
   function drawKinds(S, mode, verts, only) {
@@ -4403,8 +4484,9 @@
   function pickLine(x, y) {   // 線段很細，id 緩衝不易點中，另外用螢幕距離判斷
     var vp = viewProj(basis()), hit = null, best = 1e9;
     scene.items.forEach(function (o) {
-      if (!vis(o) || !o.faces[0] || !o.faces[0].line) return;
-      var a = project(o.faces[0].pts[0], vp), c = project(o.faces[0].pts[1], vp);
+      if (o.kind !== "generic" || !vis(o)) return;            // 只有 generic 會畫成線段（fitGeneric）
+      var f0 = facesOf(o)[0]; if (!f0 || !f0.line) return;
+      var a = project(f0.pts[0], vp), c = project(f0.pts[1], vp);
       if (a && c && nearSeg(x, y, a, c, 5)) { var d = Math.hypot((a[0] + c[0]) / 2 - x, (a[1] + c[1]) / 2 - y); if (d < best) { best = d; hit = o; } }
     });
     return hit;
@@ -4614,7 +4696,7 @@
       var P = function (i) { var q = (vb + i) * 5; return [f[q], f[q + 1], f[q + 2]]; };
       for (k = 0; k < ix.length; k += 3) test(P(ix[k]), P(ix[k + 1]), P(ix[k + 2]));
     } else {
-      (o.faces || []).forEach(function (fc) {
+      facesOf(o).forEach(function (fc) {
         if (fc.line || (fc.ins && !document.getElementById("insul").checked)) return;
         var pts = o.edit ? editPts(o, fc.pts, fc.ins) : fc.pts, tri = triangulate(pts, fc.n);
         for (var j = 0; j < tri.length; j += 3) test(pts[tri[j]], pts[tri[j + 1]], pts[tri[j + 2]]);
@@ -4862,7 +4944,7 @@
     if (fb) fb.addEventListener("click", function () {
       o.flip = !o.flip;
       var np = o.prim.type === "prismF" ? fitSteel(o, scene.items.filter(function (q) { return q.kind === "structure"; }), [], o.flip) : fitStructure(o, o.flip);
-      if (np) { o.prim = np; o.faces = makeFaces(o, scene.center); geoDirty = true; }
+      if (np) { o.prim = np; o.fc = null; geoDirty = true; }
       requestDraw();
     });
   }
@@ -4883,7 +4965,7 @@
     });
   }
 
-  document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; requestDraw(); });
+  document.getElementById("wire").addEventListener("change", function (e) { wireOnly = e.target.checked; if (wireOnly && geo && !geo.withAll) geoDirty = true; requestDraw(); });
   ["wire", "insul", "nwColor", "measMode"].forEach(function (id) {          // 工具列切換按鈕：開啟時亮起
     var cb = document.getElementById(id);
     cb.addEventListener("change", function () { cb.parentNode.classList.toggle("on", cb.checked); });
@@ -4913,7 +4995,7 @@
   try { if (localStorage.getItem("nwColor") === "1") setNwColor(true, false); } catch (e) {}
   document.getElementById("useMesh").addEventListener("change", function (e) { useMeshes = e.target.checked; geoDirty = true; requestDraw(); });
   document.getElementById("insul").addEventListener("change", function () {
-    if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; requestDraw(); }
+    if (scene) { resetFaces(); requestDraw(); }
   });
   var insTimer = 0;
   function setInsAlpha(v, save) {
@@ -4980,7 +5062,7 @@
   try { var sv = parseFloat(localStorage.getItem("insAlpha")); if (isFinite(sv)) { document.getElementById("insA").value = sv; insAlpha = Math.min(1, Math.max(0.05, sv)); document.getElementById("insAv").textContent = insAlpha.toFixed(2); } } catch (e) {}
   document.getElementById("seg").addEventListener("change", function (e) {
     SEG = parseInt(e.target.value, 10);
-    if (scene) { scene.items.forEach(function (o) { o.faces = makeFaces(o, scene.center); }); geoDirty = true; }
+    resetFaces();
     requestDraw();
   });
   document.getElementById("reset").addEventListener("click", resetClip);   // 重設視角時截面也回到自動
@@ -5192,7 +5274,7 @@
         }
         stat.mesh++;
       } else {
-        (o.faces || []).forEach(function (f) {
+        facesOf(o).forEach(function (f) {
           if (f.ins && !showIns) return;
           var pts = o.edit ? editPts(o, f.pts) : f.pts;
           var wp = pts.map(function (p) { return [p[0] + c[0], p[1] + c[1], p[2] + c[2]]; });
@@ -5571,7 +5653,7 @@
         for (i = 0; i < m.vcount; i++) { meshVertex(o, i, xf, v); W.push([v[0] + c[0], v[1] + c[1], v[2] + c[2]]); }
         for (i = 0; i < m.idx.length; i += 3) if (!(mask && mask[i / 3]) && !(mt && mt[i / 3])) F.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]);
         if (mask || mt) { use = new Uint8Array(m.vcount); F.forEach(function (j) { use[j] = 1; }); }   // 沒畫的部分連頂點也不留，視圖範圍才不會被撐大
-      } else (o.faces || []).forEach(function (f) {
+      } else facesOf(o).forEach(function (f) {
         if (f.line || (f.ins && (!showIns || insHidden(o)))) return;
         var pts = o.edit ? editPts(o, f.pts, f.ins) : f.pts, b = W.length, tri = triangulate(pts, f.n);
         pts.forEach(function (p) { W.push([p[0] + c[0], p[1] + c[1], p[2] + c[2]]); });
@@ -10742,7 +10824,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     function put(a, name, id, b) { I.push({ index: I.length, path: [bm.name || "Volume 總表", a.name, name], displayName: name, classDisplayName: "", boundingBox: { min: { x: b[0], y: b[2], z: b[4] }, max: { x: b[1], y: b[3], z: b[5] } }, categories: [{ name: "SP3D", displayName: "Volume 總表", properties: [["Name", name], ["System Path", (a.grp || a.name) + "\\" + id]].map(function (p) { return { name: p[0], displayName: p[0], displayValue: p[1], value: p[1] }; }) }] }); }
     var had = {}; bm.areas.forEach(function (a) { a.cols.forEach(function (c, i) { var k = c.b.join(); if (had[k]) return; had[k] = 1; put(a, c.nm || "柱 " + (i + 1), "C" + ("0000" + i).slice(-5), c.b); }); var R = a.set.range; if (!a.cols.length) put(a, a.name + " 範圍", "S00000", [R[0], R[1], R[2], R[3], R[4], R[4] + 0.02]); });
     loading = true; lastPropsName = "";
-    return loadData(JSON.stringify({ meta: { modelUnits: "Meters", unitsToMeters: 1, bm: true }, items: I }), "", null).then(function () { endProgress(); requestAnimationFrame(function () { requestAnimationFrame(function () { requestAnimationFrame(function () { bmLook(); }); }); }); syncSheetBtn(); if (!sheetEl.hidden && sheetKind === "plan") renderSheet(); }, function (e) { endProgress(); alert("載入失敗：" + e.message); });
+    return loadData({ meta: { modelUnits: "Meters", unitsToMeters: 1, bm: true }, items: I }, "", null).then(function () { endProgress(); requestAnimationFrame(function () { requestAnimationFrame(function () { requestAnimationFrame(function () { bmLook(); }); }); }); syncSheetBtn(); if (!sheetEl.hidden && sheetKind === "plan") renderSheet(); }, function (e) { endProgress(); alert("載入失敗：" + e.message); });
   }
 
   // ---------- 清單：範圍 › Volume，選取、改名、刪除 ----------
@@ -11089,7 +11171,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // 7. 檔案載入
   // ============================================================
   // ---------- 載入進度：各階段占總進度的比例（讀檔最久，其次是保溫殼辨識） ----------
-  var STAGES = { read: [0, 0.45], parse: [0.45, 0.55], scene: [0.55, 0.62], shell: [0.62, 0.95], gpu: [0.95, 1] };
+  var STAGES = { read: [0, 0.55], scene: [0.55, 0.62], shell: [0.62, 0.95], gpu: [0.95, 1] };
   var loading = false;
   function fmtMB(b) { return (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB"; }
   var miniLoad = false, meshLoading = false;          // miniLoad：網格在背景載入，進度框縮到右下角、不擋操作；meshLoading：還不能用網格畫
@@ -11103,28 +11185,101 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.querySelector("#loadBar div").style.width = ((r[0] + (r[1] - r[0]) * Math.max(0, Math.min(1, frac))) * 100).toFixed(1) + "%";
   }
   function endProgress() { loading = false; var el = document.getElementById("loading"); el.classList.add("hidden"); el.classList.remove("mini"); }
-  // 讓瀏覽器先把進度畫出來再繼續（JSON.parse、建場景這類同步工作中間沒辦法更新畫面）
+  // 讓瀏覽器先把進度畫出來再繼續（建場景這類同步工作中間沒辦法更新畫面）
   function paint() { return new Promise(function (res) { requestAnimationFrame(function () { setTimeout(res, 0); }); }); }
-  // 讀多個檔案並回報合計的已讀位元組
-  function readFiles(list) {
-    var total = 0, done = list.map(function () { return 0; });
-    list.forEach(function (x) { total += x.file.size; });
-    var t0 = 0;
-    function report() {
-      var now = performance.now(); if (now - t0 < 50) return; t0 = now;
-      var got = done.reduce(function (a, b) { return a + b; }, 0);
-      progress("read", total ? got / total : 1, "讀取檔案…", fmtMB(got) + " / " + fmtMB(total) + "（" + list.map(function (x) { return x.file.name; }).join("、") + "）");
+  // 讀網格二進位檔：依物件切成最多約 256 MB 的幾段（瀏覽器一次讀不了 2 GB 以上的檔案），回傳 [{ at: 起點位元組, buf }]
+  var BIN_PART = 256 << 20;
+  function readBin(file, items) {
+    var L = items.map(function (e) { return [e.o, e.o + e.v * 12 + e.t * 12]; }).filter(function (r) { return r[0] >= 0 && r[1] <= file.size; }).sort(function (a, b) { return a[0] - b[0]; });
+    var R = [], got = 0;
+    L.forEach(function (r) {
+      var q = R[R.length - 1];
+      if (q && r[1] - q[0] <= BIN_PART) q[1] = Math.max(q[1], r[1]); else R.push([r[0], r[1]]);
+    });
+    function show() { progress("read", file.size ? got / file.size : 1, "讀取檔案…", fmtMB(got) + " / " + fmtMB(file.size) + "（" + file.name + "）"); }
+    show();
+    return R.reduce(function (p, r) {
+      return p.then(function (out) { return file.slice(r[0], r[1]).arrayBuffer().then(function (b) { out.push({ at: r[0], buf: b }); got = r[1]; show(); return out; }); });
+    }, Promise.resolve([]));
+  }
+  // 讀 JSON 檔：不能整份讀成一個字串，Chrome 的單一字串上限約 512 MB，超過時 FileReader 不報錯、只給空字串（整廠的屬性檔會超過）。
+  // 所以一次讀 8 MB，最外層物件裡的大陣列（items、tree…）湊到幾個完整元素就先解析一批，其他成員整個一起解析。
+  // slim(鍵, 這一批元素)：每批解析完先瘦身，不用的欄位不會累積在記憶體裡
+  var JSON_BLOCK = 8 << 20;
+  function readJson(file, slim) {
+    var out = {}, buf = new Uint8Array(0), pos = 0, base = 0, dec = new TextDecoder("utf-8", { fatal: false }), t0 = 0;
+    var depth = 0, seen = false, inStr = false, from = 0, cut = -1, key = null, arr = null;   // from：還沒解析的開頭；cut：這一批最後一個完整元素的結尾；arr：正在讀的最外層陣列
+    function bad(m) { return new Error(file.name + " 不是有效的 JSON：" + m); }
+    function parse(a, b, pre, post) {
+      try { return JSON.parse(pre + dec.decode(buf.subarray(a, b)) + post); } catch (e) { throw bad("第 " + Math.floor((base + a) / 1048576) + " MB 附近，" + e.message); }
     }
-    report();
-    return Promise.all(list.map(function (x, i) {
-      return new Promise(function (res, rej) {
-        var fr = new FileReader();
-        fr.onprogress = function (e) { done[i] = e.loaded; report(); };
-        fr.onload = function () { done[i] = x.file.size; t0 = 0; report(); res(fr.result); };
-        fr.onerror = function () { rej(fr.error || new Error("讀取失敗：" + x.file.name)); };
-        if (x.bin) fr.readAsArrayBuffer(x.file); else fr.readAsText(x.file);
+    function batch(end) {
+      var L = parse(from, end, "[", "]"); if (slim) slim(key, L);
+      for (var i = 0; i < L.length; i++) arr.push(L[i]);
+    }
+    function member(end) {                                                        // 不是陣列的成員，例如 "meta": {…}
+      var m = parse(from, end, "{", "}"); for (var k in m) out[k] = m[k];
+    }
+    function scan() {
+      var B = buf, n = B.length, c;
+      while (pos < n) {
+        c = B[pos];
+        if (inStr) {
+          if (c === 34) inStr = false;
+          else if (c === 92) { if (pos + 1 >= n) return; pos++; }                 // 跳過跳脫字元的下一個字；剛好在區塊結尾就等下一塊
+        } else if (c === 34) inStr = true;
+        else if (c === 123 || c === 91) {                                         // { [
+          if (!depth && c !== 123) throw bad("最外層不是物件");
+          depth++; seen = true;
+          if (depth === 1) from = pos + 1;
+          else if (depth === 2 && c === 91) { key = Object.keys(parse(from, pos, "{", "0}"))[0]; arr = out[key] = []; from = pos + 1; }
+        } else if (c === 125 || c === 93) {                                       // } ]
+          depth--;
+          if (depth === 1 && arr) { batch(pos); arr = null; from = -1; cut = -1; }
+          else if (!depth) { if (from >= 0) member(pos); from = pos + 1; }
+        } else if (c === 44) {                                                    // ,
+          if (depth === 2 && arr) cut = pos;
+          else if (depth === 1) { if (from >= 0) member(pos); from = pos + 1; }
+        }
+        pos++;
+      }
+    }
+    function step(at) {
+      var now = performance.now();
+      if (at >= file.size || now - t0 > 50) { t0 = now; progress("read", file.size ? at / file.size : 1, "讀取檔案…", fmtMB(at) + " / " + fmtMB(file.size) + "（" + file.name + "）"); }
+      if (at >= file.size) { if (depth || inStr || !seen) throw bad(seen ? "檔案不完整，可能還沒匯出或複製完" : "檔案是空的或內容不對"); return out; }
+      return file.slice(at, at + JSON_BLOCK).arrayBuffer().then(function (ab) {
+        var keep = from >= 0 ? from : pos, rest = buf.subarray(keep), nb = new Uint8Array(rest.length + ab.byteLength);
+        nb.set(rest); nb.set(new Uint8Array(ab), rest.length);
+        base += keep; pos -= keep; if (from >= 0) from = 0; if (cut >= 0) cut -= keep; buf = nb;
+        scan();
+        if (arr && cut > from) { batch(cut); from = cut + 1; cut = -1; }
+        return step(at + ab.byteLength);
       });
-    }));
+    }
+    return Promise.resolve().then(function () { return step(0); });
+  }
+  // 屬性檔瘦身：檢視器只用屬性的 name、displayName、displayValue；重複的字串（屬性名稱、單位、日期、使用者…）共用同一份
+  function propSlimmer() {
+    var T = new Map();
+    function one(s) {
+      if (typeof s !== "string") return s;
+      var q = T.get(s); if (q !== undefined) return q;
+      if (T.size < 300000) T.set(s, s);
+      return s;
+    }
+    return function (key, L) {
+      if (key !== "items") return;
+      L.forEach(function (it) {
+        if (!it) return;
+        if (it.path) it.path = it.path.map(one);
+        it.classDisplayName = one(it.classDisplayName); it.color = one(it.color); it.originalColor = one(it.originalColor);
+        (it.categories || []).forEach(function (c) {
+          c.name = one(c.name); c.displayName = one(c.displayName);
+          if (c.properties) c.properties = c.properties.map(function (p) { return { displayName: one(p.displayName), name: one(p.name), displayValue: one(p.displayValue) }; });
+        });
+      });
+    };
   }
   // 預先辨識保溫殼（每個有網格、有保溫厚度的物件都要跑一次，是載入大檔最慢的一段）：分批做，每批之間更新進度
   function precomputeShells() {
@@ -11141,15 +11296,11 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     });
   }
   // 把載入流程串起來：解析 → 建場景 → 掛網格 → 保溫殼 → 上傳 GPU → 自動置中
-  function loadData(text, name, mesh) {
-    var data;
-    progress("parse", 0, "解析屬性檔…", fmtMB(text.length));
-    return paint().then(function () {
-      try { data = JSON.parse(text); } catch (err) { alert("不是有效的 JSON：" + err.message); return; }
+  function loadData(data, name, mesh) {
+    return Promise.resolve().then(function () {
       if (!data || !data.items) { alert("找不到 items，請選擇外掛匯出的 properties.json。"); return; }
       progress("scene", 0, "建立場景…", data.items.length + " 個物件");
-      return paint().then(function () {
-        var sc = buildScene(data);
+      return paint().then(function () { return buildScene(data); }).then(function (sc) {
         if (!sc) { alert("沒有可繪製的物件（都沒有外框）。"); return; }
         scene = sc; meshData = null;
         selected = null; group = null; isolate = null; manHid = {}; treeOpen = {}; treeSelN = {}; treeAnchor = -1; measure.pts = []; showInfo(null);
@@ -11212,15 +11363,16 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (loading) return;
     loading = true;
     // 先只讀屬性檔：用外框與屬性擬合的形狀馬上畫出整廠，可以開始操作；網格在背景讀取、辨識保溫層後再換成真實形狀
-    var first = props ? readFiles([{ file: props }]).then(function (r) { lastPropsName = props.name; return loadData(r[0], props.name, null); }) : Promise.resolve();
+    var first = props ? readJson(props, propSlimmer()).then(function (d) { lastPropsName = props.name; return loadData(d, props.name, null); }) : Promise.resolve();
     first.then(function () {
       if (!(idxF && binF) || !scene) return;
       miniLoad = true; meshLoading = true; showMeshStat();
-      return readFiles([{ file: idxF }, { file: binF, bin: true }]).then(function (r) {
-        var d; try { d = JSON.parse(r[0]); } catch (err) { alert(idxF.name + " 不是有效的 JSON：" + err.message); }
-        if (d && d.format !== "navis-mesh-v1") { alert(idxF.name + " 不是網格索引檔。"); d = null; }
-        if (!d) return;
-        attachMeshes({ index: d, buf: r[1] });
+      var d;
+      return readJson(idxF).then(function (x) {
+        if (x.format !== "navis-mesh-v1") throw new Error(idxF.name + " 不是網格索引檔。");
+        d = x; return readBin(binF, d.items || []);
+      }).then(function (parts) {
+        attachMeshes({ index: d, parts: parts });
         return precomputeShells().then(function () { progress("gpu", 0, "建立繪圖資料…", meshData.tris.toLocaleString() + " 個三角形"); return paint(); })
           .then(function () { meshLoading = false; geoDirty = true; ensureGeo(); showMeshStat(); if (selected) showInfo(selected); else syncSheet(); requestDraw(); });
       });
@@ -11242,13 +11394,14 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
 
   // 把 meshes.bin 的每段資料掛到對應物件（以 properties.json 的 index 對應）
   function attachMeshes(mesh) {
-    var d = mesh.index, buf = mesh.buf, byIndex = {}, ok = 0, bad = 0, tris = 0;
+    var d = mesh.index, parts = mesh.parts, pi = 0, byIndex = {}, ok = 0, bad = 0, tris = 0;
     scene.items.forEach(function (o) { o.mesh = null; byIndex[o.src.index] = o; });
     meshData = { origin: [d.origin && d.origin.x || 0, d.origin && d.origin.y || 0, d.origin && d.origin.z || 0], count: 0, tris: 0, bad: 0 };
     (d.items || []).forEach(function (e) {
-      var o = byIndex[e.i];
-      if (!o || e.o + e.v * 12 + e.t * 12 > buf.byteLength || e.o % 4) { bad++; return; }
-      o.mesh = { pos: new Float32Array(buf, e.o, e.v * 3), idx: new Uint32Array(buf, e.o + e.v * 12, e.t * 3), vcount: e.v, segs: e.c || null };
+      var o = byIndex[e.i], end = e.o + e.v * 12 + e.t * 12, P = parts[pi], at;
+      if (!P || e.o < P.at || end > P.at + P.buf.byteLength) { for (pi = 0; pi < parts.length && !(e.o >= parts[pi].at && end <= parts[pi].at + parts[pi].buf.byteLength); pi++); P = parts[pi]; }
+      if (!o || !P || (at = e.o - P.at) % 4) { bad++; return; }
+      o.mesh = { pos: new Float32Array(P.buf, at, e.v * 3), idx: new Uint32Array(P.buf, at + e.v * 12, e.t * 3), vcount: e.v, segs: e.c || null };
       ok++; tris += e.t;
     });
     meshData.count = ok; meshData.tris = tris; meshData.bad = bad;
@@ -11260,9 +11413,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     var idxName = meta && meta.meshIndexFile ? meta.meshIndexFile : (old || !pre ? "meshes.json" : pre + ".meshes.json");
     var binName = meta && meta.meshBinFile ? meta.meshBinFile : (old || !pre ? "meshes.bin" : pre + ".meshes.bin");
     var unitWarn = scene && !scene.unitsKnown ? "⚠ 不認得模型單位「" + (meta && meta.modelUnits) + "」，暫時當作公尺。" : "";
-    el.textContent = meta && meta.bm ? "Volume 總表：只有柱位與 Volume，沒有載入模型。" : unitWarn + (meshLoading ? "網格載入中，先顯示推測的形狀…" : meshData ? (meshData.bad ? "⚠ 網格有 " + meshData.bad + " 筆對不上屬性檔而略過" : "")   // 正常載入時不顯示數量，只留警告
+    var gpuWarn = gpuFull ? "⚠ 顯示卡記憶體不足，模型可能顯示不完整。請關閉其他分頁，或分區匯出後再載入。" : "";
+    el.textContent = gpuWarn ? gpuWarn : meta && meta.bm ? "Volume 總表：只有柱位與 Volume，沒有載入模型。" : unitWarn + (meshLoading ? "網格載入中，先顯示推測的形狀…" : meshData ? (meshData.bad ? "⚠ 網格有 " + meshData.bad + " 筆對不上屬性檔而略過" : "")   // 正常載入時不顯示數量，只留警告
       : (scene ? "⚠ 未載入網格：目前是推測的形狀，管件可能對不齊。" + (meta && meta.meshesExported === false ? "（這次匯出沒有勾選網格）" : "請連同 " + idxName + "、" + binName + " 一起選取，或用「匯入資料夾」。") : ""));
-    el.style.color = (meshData && !meshData.bad && !unitWarn) || meshLoading || !scene || (meta && meta.bm) ? "" : "#d97706";
+    el.style.color = gpuWarn ? "#d97706" : (meshData && !meshData.bad && !unitWarn) || meshLoading || !scene || (meta && meta.bm) ? "" : "#d97706";
   }
   // 選資料夾：Chrome／Edge 的 File System Access API，一次讀入固定檔名的三個檔案（資料仍只在本機瀏覽器內）
   if (window.showDirectoryPicker) {
