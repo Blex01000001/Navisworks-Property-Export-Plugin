@@ -6853,7 +6853,7 @@
   }
   // ---------- 支撐圖的材料表與立體圖上的編號（只有名稱是 VSH、SPS 開頭的支撐）----------
   // 每個零件 → 一列 { part, desc, qty, items, est }：規格取自 BOM description；空白的板件由網格量（est）。說明相同的合成一列、數量相加，照模型裡的順序
-  var SUP_BOM = /^(VSH|SPS)/i, SUP_BT = { w: [10.6, 10.2, 15.8, 88.6, 19.8], h: 10, z: 2.5, m: 3 };   // 表格各欄寬、表頭高、字高、離圖框的距離（mm）
+  var SUP_BOM = /^(VSH|SPS)/i, SUP_BT = { w: [10.6, 10.2, 15.8, 0, 19.8], max: 58.5, min: 44, h: 10, z: 2.5, m: 3 };   // 表格各欄寬（說明欄 0＝貼著最長的一行，文字寬 min～max）、表頭高、字高、離圖框的距離（mm）
   function supPlate(o) {                                              // 方形平板的 [厚, 寬, 長]（mm，由小到大），不是六面的方塊就回傳 null
     var M = sheetMesh([o]), A = [], ok;
     M.T.forEach(function (t) { if (A.length < 3 && A.every(function (a) { return Math.abs(dot(a, t.n)) < 0.01; })) A.push(t.n); });
@@ -6886,20 +6886,24 @@
     return String(Math.round(((+m[1] || 0) * 12 + (+m[2] || 0) + (m[3] ? m[3] / m[4] : 0)) * 25.4));
   }
   function supBomTable(pen, L, x1, y) {                               // 右緣 x1、上緣 y → 外框；L 沒有內容時 null。pen＝null：只算大小
-    var T = SUP_BT, z = T.z, X = [x1], i, y0 = y; if (!L.length) return null; for (i = T.w.length - 1; i >= 0; i--) X.unshift(X[0] - T.w[i]);
-    function wrap(s, w) {                                             // 在逗號、空白後面換行；DXF 的大寫字約寬 1.5 倍，照它換行兩邊才一樣
-      var out = [], cur = ""; function wide(q) { return textW(q.trim(), z) * 1.5 > w; }
+    var T = SUP_BT, z = T.z, X = [x1], i, y0 = y, W = T.w.slice(), D; if (!L.length) return null;
+    function wrap(s, w) {                                             // 在逗號、空白後面換行
+      var out = [], cur = ""; function wide(q) { return textW(q.trim(), z) > w; }
       (s.match(/[^\s,]*[\s,]+|[^\s,]+/g) || []).forEach(function (p) { if (cur && wide(cur + p)) { out.push(cur.trim()); cur = ""; } while (wide(p)) { var n = p.length; while (n > 1 && wide(p.slice(0, n))) n--; out.push(p.slice(0, n)); p = p.slice(n); } cur += p; });
       if (cur.trim()) out.push(cur.trim()); return out;
     }
-    function mid(k, b, s, o) { if (pen) pen.text((X[k] + X[k + 1]) / 2, b, s, z, Object.assign({ mid: 1, fit: T.w[k] - 1 }, o)); }
+    D = L.map(function (r) { return wrap(r.desc, T.max); });
+    W[3] = D.reduce(function (m, d) { return d.reduce(function (n, t) { return Math.max(n, textW(t, z)); }, m); }, T.min) * 1.1 + 2;   // 大寫字比 textW 的估計寬一點
+    for (i = W.length - 1; i >= 0; i--) X.unshift(X[0] - W[i]);
+    // fit＝估計字寬：DXF 的字才會縮成和畫面一樣大，每一格同樣字高，也不會超出欄寬
+    function mid(k, b, s, o) { if (pen) pen.text((X[k] + X[k + 1]) / 2, b, s, z, Object.assign({ mid: 1, fit: textW(String(s), z) }, o)); }
     function line(b) { if (pen) pen.line("thin", X[0], b, X[5], b); }
     var c = y + T.h / 2 + z * 0.36; mid(0, c, "NO.", { b: 1 }); mid(1, c, "QTY", { b: 1 }); mid(2, c - 2, "PART", { b: 1 }); mid(2, c + 2, "NAME", { b: 1 }); mid(3, c, "SIZE　　DESCRIPTION", { b: 1 }); mid(4, c, "REMARK", { b: 1 });
     line(y); y += T.h; line(y);
     L.forEach(function (r, n) {
-      var D = wrap(r.desc, T.w[3] - 1.5), h = Math.max(6, D.length * z * 1.4 + 2.2), b = y + h / 2 + z * 0.36;
+      var d = D[n], h = Math.max(6, d.length * z * 1.4 + 2.2), b = y + h / 2 + z * 0.36;
       mid(0, b, n + 1); mid(1, b, r.qty); mid(2, b, r.part);
-      if (pen) D.forEach(function (s, i) { pen.text(X[3] + 1, b + (i - (D.length - 1) / 2) * z * 1.4, s, z, { fit: T.w[3] - 1.5 }); });
+      if (pen) d.forEach(function (s, i) { pen.text(X[3] + 1, b + (i - (d.length - 1) / 2) * z * 1.4, s, z, { fit: textW(s, z) }); });
       y += h; line(y);
     });
     if (pen) X.forEach(function (x) { pen.line("thin", x, y0, x, y); });
