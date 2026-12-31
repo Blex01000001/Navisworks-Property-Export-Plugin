@@ -257,6 +257,9 @@
     #sheetPaper svg { width: var(--pw, 420mm); height: var(--ph, 297mm); max-width: none; max-height: none; transform: none !important; }
   }
   #prAll { display: none; }
+  #fnDlg { width: 420px; max-width: calc(100% - 40px); box-sizing: border-box; padding: 14px 16px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.25); font-size: 13px; } #fnDlg::backdrop { background: rgba(0,0,0,.3); }
+  #fnDlg h2 { margin: 0 0 6px; font-size: 14px; } #fnDlg p { margin: 0 0 8px; color: var(--muted); } #fnDlg label { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; } #fnDlg input[type=radio], #fnDlg input[type=checkbox] { flex: none; margin: 2px 0 0; }
+  #fnOpt label > span { min-width: 0; flex: 1; } #fnOpt b { display: block; overflow-wrap: anywhere; } #fnOpt small { color: var(--muted); font-size: 12px; } #fnOpt .plt { width: 100%; max-width: none; box-sizing: border-box; } #fnDlg .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
   /* 管線平面圖：分圖的小地圖 */
   .bmMsg { font-size: 12px; color: var(--muted); } #plBm [hidden] { display: none; }
   #bmPane { position: absolute; left: 0; right: 0; bottom: 0; height: var(--bmH, 42%); z-index: 7; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); } #bmPane[hidden], #bmPane [hidden] { display: none; }
@@ -503,7 +506,7 @@
         <button class="rb" id="plPdf" title="把所有圖一次列印或存成一個 PDF"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z M14 3v5h5"/><path class="a" d="M12.5 11v6 M10 14.5l2.5 2.5 2.5-2.5"/></svg><span class="bl">全部 PDF</span></button>
         <button class="rb" id="plDxf" title="把所有圖的 DXF 打包成一個 ZIP"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z M14 3v5h5"/><path class="a" d="M9.5 17.5v-5h5 M9.5 17.5l5.5-5"/></svg><span class="bl">全部 DXF</span></button>
       </div>
-      <div class="gt">匯出<span class="help" tabindex="0">?<span class="tip">一次輸出目前範圍所有要出的圖，相鄰圖號、上下層圖號、索引圖都自動帶入。<br>・「全部 PDF」會開啟列印，一張一頁，印表機選「另存為 PDF」。<br>・「全部 DXF」打包成一個 ZIP。<br>・計算中按鈕變成「停止」，再按一次就停。</span></span><span id="plMsg" role="status"></span></div>
+      <div class="gt">匯出<span class="help" tabindex="0">?<span class="tip">一次輸出目前範圍所有要出的圖，相鄰圖號、上下層圖號、索引圖都自動帶入。<br>・「全部 PDF」會開啟列印，一張一頁，印表機選「另存為 PDF」，檔名是第一張到最後一張的圖號。<br>・「全部 DXF」打包成一個 ZIP，裡面每張圖用自己的圖號當檔名。<br>・公司與業主圖號都有，或還沒填圖號時，會先問要用哪一個。<br>・計算中按鈕變成「停止」，再按一次就停。</span></span><span id="plMsg" role="status"></span></div>
     </div>
     <div id="plColP" class="pop shPane plp" role="dialog" aria-label="柱子與柱號" hidden><h2>柱子與柱號</h2><div class="row"><span id="plColMsg" role="status"></span></div><details class="fold" id="plColFold"><summary></summary><div id="plColList" role="group" aria-label="柱位"></div></details><div class="tkc"><span>西→東</span><input type="text" id="plAx0" class="plt" placeholder="自動：1,2,3…" aria-label="由西到東的柱號"></div>
       <div class="tkc"><span>南→北</span><input type="text" id="plAx1" class="plt" placeholder="自動：A,B,C…" aria-label="由南到北的柱號"></div></div>
@@ -565,7 +568,7 @@
   <div id="measLbl"></div>
   <div id="tkLbl"></div>
   <div id="sheet" role="region" aria-label="工程圖紙" hidden>
-    <div class="shBar"><b>預覽</b><span class="shInfo"><b id="shName" title="這張圖的圖名"></b><span id="sheetMsg" role="status"></span><select id="shScale" aria-label="這張圖的比例" title="這張圖的比例：改了就記住這張是手動比例，其他張不變；選「自動」恢復" hidden></select></span><span id="plOpt"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetDxf" title="下載這張圖的 DXF：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
+    <div class="shBar"><b>預覽</b><span class="shInfo"><b id="shName" title="這張圖的圖名"></b><span id="sheetMsg" role="status"></span><select id="shScale" aria-label="這張圖的比例" title="這張圖的比例：改了就記住這張是手動比例，其他張不變；選「自動」恢復" hidden></select></span><span id="plOpt"></span><button id="sheetFit" title="縮放回整張圖紙">整頁</button><button id="sheetFn" title="檔名">檔名…</button><button id="sheetDxf" title="下載這張圖的 DXF（檔名是圖號）：三視圖為 1:1（mm），圓是真正的圓／橢圓，尺寸可在 AutoCAD 編輯">下載 DXF</button><button id="sheetPrint" title="列印，或在印表機選「另存為 PDF」（紙張選圖面的圖幅、橫式、比例選 100%）">列印／PDF</button></div>
     <div id="sheetPaper"></div>
     <b id="shSize" title="這張圖的圖紙大小"></b>
   </div>
@@ -588,6 +591,7 @@
 <div id="plBldP" class="pop" role="menu" aria-label="依結構建立範圍" hidden></div>
 <div id="modelsPanel" class="pop" role="dialog" aria-label="來源檔" hidden><div class="tree" id="models"><div class="tf">尚未載入。</div></div></div>
 <div id="rstPop" class="pop" role="alertdialog" aria-labelledby="rstMsg" hidden><div id="rstMsg">要清除這個物件的所有調整嗎？</div><div class="btns"><button id="rstNo">取消</button><button id="rstYes">重設</button></div></div>
+<dialog id="fnDlg" aria-labelledby="fnT"><form method="dialog"><h2 id="fnT">檔名</h2><p id="fnWhy"></p><div id="fnOpt" role="radiogroup" aria-labelledby="fnT"></div><label id="fnKeepL"><input type="checkbox" id="fnKeep"><span>記住這個選擇，以後不再問（可以從預覽上方的「檔名…」改）</span></label><div class="btns"><button type="button" id="fnNo">取消</button><button type="submit" id="fnYes">輸出</button></div></form></dialog>
 <div id="tip" role="tooltip"></div>
 
 <aside class="right">
@@ -8812,7 +8816,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       var fitted = sel.items.filter(function (o) { return !(useMeshes && o.mesh); }).length;
       msg.textContent = (r.warn ? "⚠ " + r.warn + "；" : "") + sel.name + "（" + sel.items.length + " 個零件" + (fitted ? "，其中 " + fitted + " 個沒有網格，用推測形狀" : "") + (tank ? "；" + r.nozzles.length + " 個 Nozzle、" + r.platforms.length + " 塊平台、" + r.ladders.length + " 座爬梯" + (r.lost ? "；⚠ 表格有 " + r.lost + " 列放不下，請改用 A1" : "") : "") + (!r.around ? "" : r.around.err ? "；⚠ Volume 裡的周圍物件太多，請把 Volume 縮小" : "；周圍 " + r.around.items.length + " 個物件") + "）";
     }
-    sheetNow = r.svg ? r : null; supMarks();
+    sheetNow = r.svg ? r : null; if (sheetNow) sheetNow.fn = plan ? pl.ix ? fnIndex() : fnPlan(pl.cur) : tank ? fnItem("tank", "", [["co", "設備名稱（這種圖沒有圖號）", sel.name, false]]) : fnSup(sel); fnBtn(); supMarks();
     if (plan && pl.ix) ixFill(); else fillScale(plan && !scene.meta.bm ? pl.cur : null);
     var P = (r.svg && r.S) || SHEET;                               // 列印的紙張大小跟著圖幅（CSS 沒有 A1 這個名稱，要寫 mm）
     pageCss.textContent = "@page { size: " + P.w + "mm " + P.h + "mm; margin: 0; }"; sheetPaper.style.setProperty("--pw", P.w + "mm"); sheetPaper.style.setProperty("--ph", P.h + "mm");
@@ -8865,17 +8869,75 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   document.getElementById("sheetHid").addEventListener("change", function () { sheetHidOn[sheetKind] = this.checked; renderSheet(); });
   document.getElementById("sheetDim").addEventListener("change", renderSheet);
   document.getElementById("sheetFit").addEventListener("click", resetSheetView);
+  // ---------- 輸出的檔名＝圖號 ----------
+  // 一張圖 → { kind, key, c: [{ k 哪一種（co 公司／own 業主）, lab, v, real 是使用者定的圖號，不是自動湊的 }…] }。只有一個 real 就直接用，兩個或沒有就問；
+  // 「以後不再問」存 localStorage fileNo（鍵：圖種:both｜none），自己輸入的檔名 fnCus 只留在這次開啟
+  var fnCus = {}, fnPref = {}, fnGo = null, fnDlg = document.getElementById("fnDlg"), fnTitle = null;
+  try { fnPref = JSON.parse(localStorage.getItem("fileNo") || "null") || {}; } catch (e) {}
+  function fnSafe(s) { s = String(s || "").replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, "_").replace(/\s+/g, " ").slice(0, 120).replace(/^\s+|[. ]+$/g, ""); return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s) ? "_" + s : s; }
+  function fnItem(kind, id, L) {
+    var c = L.map(function (q) { return { k: q[0], lab: q[1], v: String(q[2] || "").trim(), real: q[3] }; }).filter(function (q, i, A) { return fnSafe(q.v) && !(i && q.v === A[0].v); });
+    return { kind: kind, key: kind + "|" + id + "|" + c.map(function (q) { return q.v; }).join("|"), c: c };
+  }
+  function fnPlan(c) {                                                 // 沒填起始圖號時，公司圖號是用模型檔名或範圍名稱湊的（planGrid、bmAssign）
+    var a = pl.area, g = bmG(a ? a.gid : bm.gid), man = g ? g.no.pre || g.no.start || g.no.suf : pl.set.name.trim(), auto = !man && [pl.src || "PLAN", a ? a.name : ""].some(function (b) { return b && c.no.indexOf(b) === 0 && /^(-\d+)?$/.test(c.no.slice(b.length)); }) || g && !man && /^\d{1,3}$/.test(c.no);
+    return fnItem("plan", "", [["co", auto ? "自動編號（還沒填公司的起始圖號）" : "公司圖號", c.no, !auto], ["own", "業主圖號", c.own, true]]);
+  }
+  function fnIndex() { var x = ixAt(pl.ixId), L = [["co", "公司圖號", x.no, true], ["own", "業主圖號", x.own, true]].filter(function (q) { return q[2].trim(); }), g = bmG(pl.ixId); return fnItem("index", pl.ixId, L.length ? L : [["co", "圖名（還沒填圖號）", x.title.trim() || ixTitle(g ? g.name : "", pl.ixId), false]]); }
+  function fnSup(sel) { var q = supTbAt(sel), real = !!(q.no.trim() || q.sn.trim() || planTbLoad("support").pre.trim()); return fnItem("support", supKey(sel), [["co", real ? "支撐圖號" : "支撐名稱（還沒填圖號）", supTbOpt(sel).no, real]]); }
+  function fnReal(x) { return x.c.filter(function (q) { return q.real; }); }
+  function fnCase(L) { var n = L.filter(function (x) { return !fnCus[x.key]; }).map(function (x) { return fnReal(x).length; }); return n.indexOf(0) >= 0 ? "none" : n.indexOf(2) >= 0 ? "both" : ""; }
+  function fnOf(x, k) {                                                // k：選了哪一種；這張沒有那一種就用它有的
+    var R = fnReal(x), q = x.c.filter(function (q) { return q.k === k; })[0]; return fnSafe(fnCus[x.key] || (R.length === 1 ? R[0] : q || R[0] || x.c[0] || { v: x.kind }).v);
+  }
+  function fnSpan(L) {                                                 // 好幾張合成一個檔：第一張～最後一張
+    var a = L[0], b = L[L.length - 1], i = a.lastIndexOf("-") + 1; return a === b ? a : a + "~" + (i && b.slice(0, i) === a.slice(0, i) ? b.slice(i) : b);
+  }
+  // L 要輸出的圖 → go(檔名陣列)；set＝由「檔名…」打開，只設定不輸出
+  function fnAsk(L, go, set) {
+    var w = fnCase(L), pk = L[0].kind + ":" + w, k = fnPref[pk], n = L.length, opt = [], cus = n === 1 && fnCus[L[0].key] || "";
+    if (!set && (!w || k)) { go(L.map(function (x) { return fnOf(x, k); })); return; }
+    ["co", "own"].forEach(function (d) { var H = []; L.forEach(function (x) { x.c.forEach(function (q) { if (q.k === d) H.push(q); }); }); if (H.length) opt.push([d, (H.filter(function (q) { return !q.real; })[0] || H[0]).lab, fnSpan([fnSafe(H[0].v), fnSafe(H[H.length - 1].v)])]); });
+    var at = cus ? "cus" : opt.some(function (o) { return o[0] === k; }) ? k : opt.length ? opt[0][0] : "cus";
+    document.getElementById("fnWhy").textContent = set && !w ? "這張圖輸出 PDF 或 DXF 時用的檔名。" : w === "both" ? "公司圖號和業主圖號都有，檔名要用哪一個？" : (n > 1 ? "有圖" : "這張圖") + "還沒有圖號，檔名要用什麼？";
+    document.getElementById("fnOpt").innerHTML = opt.concat([["cus", n > 1 ? "自己輸入起始圖號，往後編" : "自己輸入", ""]]).map(function (o) {
+      return "<label><input type='radio' name='fnK' value='" + o[0] + "'" + (o[0] === at ? " checked" : "") + "><span>" + (o[0] === "cus" ? "<input type='text' class='plt' id='fnCus' value='" + esc(cus).replace(/'/g, "&#39;") + "' placeholder='例如 XX-0001' aria-label='" + o[1] + "'>" : "<b>" + esc(o[2]) + "</b>") + "<small>" + esc(o[1]) + "</small></span></label>";
+    }).join("");
+    document.getElementById("fnKeepL").hidden = !w; document.getElementById("fnKeep").checked = set ? !!k : w === "both"; document.getElementById("fnYes").textContent = set ? "確定" : "輸出";
+    fnGo = function (d, text) {
+      var keep = w && d !== "cus" && document.getElementById("fnKeep").checked;
+      if (w && (set || keep) && d !== "cus") { if (keep) fnPref[pk] = d; else delete fnPref[pk]; try { localStorage.setItem("fileNo", JSON.stringify(fnPref)); } catch (e) {} }
+      if (n === 1) { if (d === "cus") fnCus[L[0].key] = text; else delete fnCus[L[0].key]; }
+      go(L.map(function (x, i) { return d !== "cus" ? fnOf(x, d) : n === 1 ? fnSafe(text) : fnSafe(planNumber(text, i, true)); }));
+    };
+    fnSync(); fnDlg.showModal();
+  }
+  function fnSync() { var d = fnDlg.querySelector("[name=fnK]:checked").value, c = document.getElementById("fnCus"); document.getElementById("fnYes").disabled = d === "cus" && !fnSafe(c.value); document.getElementById("fnKeep").disabled = d === "cus"; }
+  fnDlg.addEventListener("input", function (e) { if (e.target.id === "fnCus") fnDlg.querySelector("[value=cus]").checked = true; fnSync(); });
+  fnDlg.addEventListener("focusin", function (e) { if (e.target.id === "fnCus") { fnDlg.querySelector("[value=cus]").checked = true; fnSync(); } });
+  fnDlg.addEventListener("keydown", function (e) { e.stopPropagation(); });   // Esc 只關這個視窗，圖紙留著
+  document.getElementById("fnNo").addEventListener("click", function () { fnDlg.close(); });
+  fnDlg.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); var go = fnGo, d = fnDlg.querySelector("[name=fnK]:checked").value, t = document.getElementById("fnCus").value; fnDlg.close(); go(d, t); });
+  function fnBtn() { var b = document.getElementById("sheetFn"); b.disabled = !sheetNow; if (!sheetNow) return; var x = sheetNow.fn, w = fnCase([x]), k = fnPref[x.kind + ":" + w]; b.title = w && !k ? "檔名：輸出時會問。按這裡先選好" : "檔名：" + fnOf(x, k) + "。按這裡改"; }
+  document.getElementById("sheetFn").addEventListener("click", function () { if (sheetNow) fnAsk([sheetNow.fn], fnBtn, true); });
+  // 瀏覽器用網頁標題當 PDF 的預設檔名：列印時換成圖號，印完換回來
+  function fnPrint(name) { if (fnTitle == null) fnTitle = document.title; document.title = name; window.print(); }
+  window.addEventListener("beforeprint", function () { if (fnTitle == null && sheetNow && !sheetEl.hidden) { fnTitle = document.title; document.title = fnOf(sheetNow.fn, fnPref[sheetNow.fn.kind + ":" + fnCase([sheetNow.fn])]); } });   // 直接按 Ctrl＋P
+  window.addEventListener("afterprint", function () { if (fnTitle != null) document.title = fnTitle; fnTitle = null; });
   document.getElementById("sheetDxf").addEventListener("click", function () {
     if (pl.ix && sheetKind === "plan" && ixFlush()) renderSheet();
-    if (!sheetNow) return;
-    try {
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob(sheetDxf(sheetNow.list, sheetNow.scale, sheetNow.S), { type: "application/dxf" })); a.download = (dxfName(sheetNow.name, 60) || sheetKind.toUpperCase()) + "." + sheetKind + ".dxf";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-    } catch (err) { alert("匯出 DXF 失敗：" + err.message); }
+    var r = sheetNow; if (!r) return;
+    fnAsk([r.fn], function (N) {
+      fnBtn();
+      try {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(sheetDxf(r.list, r.scale, r.S), { type: "application/dxf" })); a.download = N[0] + ".dxf";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      } catch (err) { alert("匯出 DXF 失敗：" + err.message); }
+    });
   });
-  document.getElementById("sheetPrint").addEventListener("click", function () { if (pl.ix && sheetKind === "plan" && ixFlush()) renderSheet(); window.print(); });
+  document.getElementById("sheetPrint").addEventListener("click", function () { if (pl.ix && sheetKind === "plan" && ixFlush()) renderSheet(); if (sheetNow) fnAsk([sheetNow.fn], function (N) { fnBtn(); fnPrint(N[0]); }); });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !sheetEl.hidden && !tipFor && !e.defaultPrevented) { if (shMode === "sheet") shView("split"); else if (sheetKind === "tank") closeSheet(); else if (sheetKind === "support") { if (!supOff()) { if (supPg.hidden) closeSheet(); else supView("model"); } } else if (!planOff()) { if (plPane.hidden) closeSheet(); else planShow(pl.ix); } }
   });
@@ -9784,9 +9846,13 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   });
   // ---------- 全部輸出：一張一張算，中間讓畫面更新；再按一次按鈕就停止 ----------
   function planBatch(btn, done) {
-    var msg = document.getElementById("plMsg"), lb = btn.querySelector(".bl"), lab = lb.textContent, other = document.getElementById(btn.id === "plPdf" ? "plDxf" : "plPdf");
     if (pl.busy) { pl.busy = 0; return; }
     if (!scene || !pl.grid) return;
+    if (!pl.grid.on.length) { planRun(btn, done, []); return; }
+    fnAsk(pl.grid.on.map(fnPlan), function (N) { fnBtn(); planRun(btn, done, N); });
+  }
+  function planRun(btn, done, names) {
+    var msg = document.getElementById("plMsg"), lb = btn.querySelector(".bl"), lab = lb.textContent, other = document.getElementById(btn.id === "plPdf" ? "plDxf" : "plPdf");
     var run = pl.busy = {}, sc = scene, L = pl.grid.on.slice(), O = L.map(planOpt), out = [], bad = [], i = 0; lb.textContent = "停止"; other.disabled = true;
     function end(text) { pl.busy = null; lb.textContent = lab; if (scene) { fillMap(); if (text) msg.textContent = text; } }
     (function step() {
@@ -9799,7 +9865,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       setTimeout(function () {
         if (pl.busy !== run) { end("已停止"); return; }
         var c = L[i], r; try { r = buildPlan(O[i], pl.cache); } catch (err) { r = { err: err.message }; }
-        if (r.err) bad.push(c.no + "（" + r.err.replace(/。$/, "") + "）"); else out.push({ no: c.no, r: btn.id === "plPdf" ? r.svg : new TextEncoder().encode(sheetDxf(r.list, r.scale, r.S).join("")) });
+        if (r.err) bad.push(c.no + "（" + r.err.replace(/。$/, "") + "）"); else out.push({ no: names[i], r: btn.id === "plPdf" ? r.svg : new TextEncoder().encode(sheetDxf(r.list, r.scale, r.S).join("")) });
         i++; step();
       }, 20);
     })();
@@ -9807,14 +9873,14 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   document.getElementById("plPdf").addEventListener("click", function () {
     planBatch(this, function (L) {
       var box = document.getElementById("prAll"), A = SHEETS.A1; box.innerHTML = L.map(function (x) { return x.r; }).join(""); box.style.setProperty("--pw", A.w + "mm"); box.style.setProperty("--ph", A.h + "mm");
-      pageCss.textContent = "@page { size: " + A.w + "mm " + A.h + "mm; margin: 0; }"; document.body.classList.add("prAll"); window.print();
+      pageCss.textContent = "@page { size: " + A.w + "mm " + A.h + "mm; margin: 0; }"; document.body.classList.add("prAll"); fnPrint(fnSpan(L.map(function (x) { return x.no; })));
     });
   });
   window.addEventListener("afterprint", function () { document.body.classList.remove("prAll"); document.getElementById("prAll").innerHTML = ""; });
   document.getElementById("plDxf").addEventListener("click", function () {
     planBatch(this, function (L) {
       var used = {}, a = document.createElement("a");
-      a.href = URL.createObjectURL(zipStore(L.map(function (x) { var n = x.no.replace(/[\\\/:*?"<>|]/g, "_"), m = n, i = 2; while (used[m.toLowerCase()]) m = n + "_" + i++; used[m.toLowerCase()] = 1; return { name: m + ".dxf", data: x.r }; }))); a.download = (pl.src || "plan") + ".plans.zip";
+      a.href = URL.createObjectURL(zipStore(L.map(function (x) { var n = x.no, m = n, i = 2; while (used[m.toLowerCase()]) m = n + "_" + i++; used[m.toLowerCase()] = 1; return { name: m + ".dxf", data: x.r }; }))); a.download = fnSpan(L.map(function (x) { return x.no; })) + ".zip";
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
     });
   });
