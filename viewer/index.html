@@ -309,6 +309,7 @@
   .bmT { display: grid; grid-template-columns: auto 1fr; gap: 5px 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; } .shPane .bmPg { display: block; margin: 6px 0; font-size: 13px; } #bmRuleEx { font-size: 12px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; } #bmOld { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; } #bmOld[hidden] { display: none; } #bmOld span { flex: 1; } #bmOld button { flex: none; padding: 2px 8px; font-size: 12px; }
   .bmJoin label { flex: none; } .bmJoin select { width: 104px; font-size: 13px; padding: 3px 4px; } #bmBody .man { font-style: italic; border-style: dashed; }
   #plMerge { display: flex; flex-wrap: wrap; gap: 6px; } #plMerge:not(:empty) { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; } #plMerge button { padding: 2px 8px; font-size: 12px; } #plMerge p { margin: 0; font-size: 12px; color: var(--muted); }
+  #supPrP fieldset { margin: 0 0 8px; padding: 4px 10px 10px; border: 1px solid var(--line); border-radius: 6px; } #supPrP legend { padding: 0 4px; font-size: 13px; font-weight: 600; } #supPrP .prg { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 4px 0; font-size: 13px; } .prg b { grid-row: span 2; color: var(--muted); font-weight: 400; } .prg label { grid-column: 2; } .prg input { flex: none; margin: 0; } .prg label:has(:disabled) { color: var(--muted); } #supPrP fieldset > button { margin-top: 4px; } #supPrMsg { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .plp { width: 330px; overflow: auto; padding: 8px 12px 10px; user-select: text; } .plp h2 { display: flex; align-items: center; margin: 0 0 6px; font-size: 13px; color: var(--text); }
   .page .plp .row { height: auto; padding: 3px 0; font-size: 13px; } .page .plp select { padding: 3px 6px; font-size: 13px; } #plTb .plt { max-width: none; } #plTb .lgp input[type=number] { width: 100%; box-sizing: border-box; } #plLv { max-width: 215px; min-width: 0; } #plLvRow { flex-wrap: nowrap; } #plLvRow label { flex: none; }
   #plFloat { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 8; max-width: min(560px, calc(100% - 20px)); padding: 6px 12px; border-radius: 6px; color: var(--text); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.18); pointer-events: none; }
@@ -533,6 +534,7 @@
         <div class="st" id="supOpt"><span id="sheetOpt"><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label><label class="supOnly" title="右上角 LOCATION 下面的 NOTE；取消勾選就不畫，所有支撐圖都一樣，填過的文字會保留"><input type="checkbox" id="supNoteOn" checked> NOTE</label></span></div>
         <button class="rb" id="supTbOut" title="把支撐圖的資訊欄（含 LOGO、圖號前綴）、預設 NOTE、視圖比例與位置、每組支撐填過的編號、圖號、圖名、NOTE 存成一個檔案"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z M14 3v4h4"/><path class="a" d="M12 11v7 M9 15l3 3 3-3"/></svg><span class="bl">匯出<br>圖紙資訊</span></button>
         <button class="rb" id="supTbIn" title="讀入「匯出圖紙資訊」的檔案，也可以讀平面圖的資訊欄檔案或 Volume 總表檔"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z M14 3v4h4"/><path class="a" d="M12 18v-7 M9 14l3-3 3 3"/></svg><span class="bl">匯入<br>圖紙資訊</span></button>
+        <button class="rb" id="supPrPB" title="PDF、DXF 分開設定：輸出目前這張或 LIST 裡全部，PDF 一張一個檔或全部合成一份" aria-haspopup="dialog" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6 M7 17H4V9h16v8h-3"/><path class="a" d="M7 14h10v7H7z M10 17.500h4"/></svg><span class="bl">列印選項</span></button>
       </div>
       <div class="gt">圖紙</div>
     </div>
@@ -542,6 +544,10 @@
       </div>
       <div class="gt">周圍物件<span class="help" tabindex="0">?<span class="tip">把支撐旁邊的管子、CRADLE、土木結構也畫進各視圖，用<b>假想線</b>（兩點鏈線）表示不屬於這組支撐。<br>・只畫落在 Volume 裡的部分，超出的切掉，所以大型結構不會整個畫出來。<br>・預設包住支撐、它托住的管子和直接接觸的 CRADLE；數值是由支撐外緣往外的距離（mm），方向同前視圖，模型上的 Volume 會跟著動。<br>・每組支撐各自記住調整，按「自動」改回預設。<br>・不想畫的物件，在選集樹把它隱藏即可。不畫保溫。</span></span></div>
     </div>
+    <div id="supPrP" class="pop shPane plp" role="dialog" aria-label="列印選項" hidden><h2>列印選項<span class="help" tabindex="0">?<span class="tip">PDF 和 DXF 各自設定、各自輸出，設定記在瀏覽器。<br>・「LIST 裡全部」：先按「LIST」把要出的支撐加進去，照 LIST 的順序輸出。<br>・一張一個檔時，兩張以上會打包成<b>一個 ZIP</b>，裡面每張用自己的圖號當檔名。<br>・PDF 直接下載，不經過列印視窗；A3 橫式，列印時比例選 100%。<br>・圖上要不要尺寸、隱藏線、NOTE，照「圖紙」群組目前的勾選。<br>・計算中按鈕變成「停止」，再按一次就停。</span></span></h2>
+      <fieldset data-pr="pdf"><legend>PDF</legend><div class="prg" role="radiogroup" aria-label="PDF 範圍"><b>範圍</b><label><input type="radio" name="prPdf" value="cur"> <span>目前這張</span></label><label><input type="radio" name="prPdf" value="all"> <span>LIST 裡全部<span class="prN"></span></span></label></div><div class="prg" role="radiogroup" aria-label="PDF 檔案"><b>檔案</b><label><input type="radio" name="prFile" value="each"> <span>一張一個 PDF</span></label><label><input type="radio" name="prFile" value="one"> <span>全部合成一份 PDF</span></label></div><button id="supPrPdf">輸出 PDF</button></fieldset>
+      <fieldset data-pr="dxf"><legend>DXF</legend><div class="prg" role="radiogroup" aria-label="DXF 範圍"><b>範圍</b><label><input type="radio" name="prDxf" value="cur"> <span>目前這張</span></label><label><input type="radio" name="prDxf" value="all"> <span>LIST 裡全部<span class="prN"></span></span></label></div><button id="supPrDxf">輸出 DXF</button></fieldset>
+      <div id="supPrMsg" role="status"></div></div>
   </div>
 </header>
 
@@ -6296,6 +6302,144 @@
     return "<svg class='shs" + (S.plan ? " halo" : "") + "' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + S.w + " " + S.h + "' width='" + S.w + "mm' height='" + S.h + "mm'><style>" + css + "</style><rect width='" + S.w + "' height='" + S.h + "' style='fill:#fff;stroke:none'/>" +
       Object.keys(paths).map(function (c) { return "<path class='" + c + "' d='" + paths[c].join("") + "'/>"; }).join("") + txt + "</svg>";
   }
+  // ---------- SVG 圖紙 → PDF（向量、離線）：瀏覽器列印一次只能存一個檔，所以自己寫 ----------
+  // 直接讀 sheetSvg 的結果（樣式用 getComputedStyle），和預覽、列印同一份圖；只認得 sheetSvg／logoSvg 會產生的 path（M L A Z）、rect、text、image、g。
+  // 文字：瀏覽器拿不到字型檔，把用到的字用 canvas 畫大、描出外框，做成 PDF 的 Type 3 字型（向量、可搜尋、不必裝字型）
+  var pdfGlyphs = {}, pdfCv = null, PDF_EM = 200, PDF_BOX = 400, PDF_OX = 90, PDF_OY = 270;
+  function pdfN(x) { var r = Math.round(x * 1e4) / 1e4; return r === 0 ? "0" : String(r).indexOf("e") < 0 ? String(r) : r.toFixed(4); }
+  function pdfCtx(font, px) { if (!pdfCv) { pdfCv = document.createElement("canvas"); pdfCv.width = pdfCv.height = PDF_BOX; pdfCv = pdfCv.getContext("2d", { willReadFrequently: true }); } pdfCv.font = font.replace("$", px + "px"); return pdfCv; }
+  function pdfGlyph(font, ch) {                                       // → { w 字寬, d 外框的 PDF 路徑 }，單位 1/1000 字高
+    var key = font + "|" + ch; if (pdfGlyphs[key]) return pdfGlyphs[key];
+    var g = pdfCtx(font, PDF_EM), W = PDF_BOX, k = 1000 / PDF_EM, w = g.measureText(ch).width * k, out = "", x, y, i, j;
+    g.clearRect(0, 0, W, W); g.fillStyle = "#000"; g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillText(ch, PDF_OX, PDF_OY);
+    var D = g.getImageData(0, 0, W, W).data, A = new Uint8Array(W * W), next = new Int32Array(2 * W * W).fill(-1), T = 127.5;
+    for (i = 0; i < A.length; i++) A[i] = D[4 * i + 3];
+    // 等值線（marching squares）：格子邊的編號＝2×像素＋（0 往右｜1 往下）；每格把「進入內側」的邊接到「離開內側」的邊
+    for (y = 0; y < W - 1; y++) for (x = 0; x < W - 1; x++) {
+      i = y * W + x; var c = [A[i] > T, A[i + 1] > T, A[i + W + 1] > T, A[i + W] > T]; if (c[0] === c[1] && c[1] === c[2] && c[2] === c[3]) continue;
+      var e = [2 * i, 2 * (i + 1) + 1, 2 * (i + W), 2 * i + 1];
+      for (j = 0; j < 4; j++) if (!c[j] && c[(j + 1) % 4]) { var z = j + 1; while (c[(z + 1) % 4]) z++; next[e[j]] = e[z % 4]; }
+    }
+    function at(q) { var p = q >> 1, d = q & 1 ? W : 1, t = (T - A[p]) / (A[p + d] - A[p]), px = p % W, py = (p - px) / W; return q & 1 ? [px, py + t] : [px + t, py]; }
+    for (i = 0; i < next.length; i++) {
+      if (next[i] < 0) continue; var P = [], q = i; while (next[q] >= 0) { P.push(at(q)); var n = next[q]; next[q] = -1; q = n; }
+      var far = 0, fd = -1; P.forEach(function (p, m) { var d = Math.hypot(p[0] - P[0][0], p[1] - P[0][1]); if (d > fd) { fd = d; far = m; } });
+      P.push(P[0]); var S = pdfThin(P.slice(0, far + 1)).concat(pdfThin(P.slice(far)).slice(1, -1)); if (S.length < 3) continue;
+      out += S.map(function (p, m) { return Math.round((p[0] - PDF_OX) * k) + " " + Math.round((PDF_OY - p[1]) * k) + (m ? " l" : " m"); }).join(" ") + " h ";
+    }
+    return pdfGlyphs[key] = { w: Math.round(w * 100) / 100, d: out };
+  }
+  function pdfThin(P) {                                               // Douglas–Peucker，容許 0.12 像素（約字高的 1/1700）
+    var keep = new Uint8Array(P.length), st = [[0, P.length - 1]]; keep[0] = keep[P.length - 1] = 1;
+    while (st.length) {
+      var s = st.pop(), a = P[s[0]], b = P[s[1]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), m = 0.12, at = -1;
+      for (var i = s[0] + 1; i < s[1]; i++) { var d = l ? Math.abs((P[i][0] - a[0]) * dy - (P[i][1] - a[1]) * dx) / l : Math.hypot(P[i][0] - a[0], P[i][1] - a[1]); if (d > m) { m = d; at = i; } }
+      if (at >= 0) { keep[at] = 1; st.push([s[0], at], [at, s[1]]); }
+    }
+    return P.filter(function (p, i) { return keep[i]; });
+  }
+  function pdfPath(d) {                                               // SVG 路徑（絕對座標 M L A Z）→ PDF；弧用貝茲曲線
+    var K = d.match(/[a-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || [], i = 0, c = "", x = 0, y = 0, o = []; function n() { return parseFloat(K[i++]); }
+    while (i < K.length) {
+      if (/[a-z]/i.test(K[i])) c = K[i++];
+      if (c === "Z") { o.push("h"); continue; }
+      if (c === "M" || c === "L") { x = n(); y = n(); o.push(pdfN(x) + " " + pdfN(y) + (c === "M" ? " m" : " l")); if (c === "M") c = "L"; continue; }
+      if (c !== "A") throw new Error("PDF 不支援的路徑指令 " + c);
+      var rx = n(), ry = n(), f = n() * Math.PI / 180, big = n(), sw = n(), X = n(), Y = n(), cs = Math.cos(f), sn = Math.sin(f), hx = (x - X) / 2, hy = (y - Y) / 2, u = cs * hx + sn * hy, v = cs * hy - sn * hx;
+      if (!rx || !ry || (!hx && !hy)) { o.push(pdfN(X) + " " + pdfN(Y) + " l"); x = X; y = Y; continue; }
+      var L = u * u / rx / rx + v * v / ry / ry; if (L > 1) { rx *= Math.sqrt(L); ry *= Math.sqrt(L); }
+      var q = rx * rx * v * v + ry * ry * u * u, h = Math.sqrt(Math.max(0, (rx * rx * ry * ry - q) / q)) * (big === sw ? -1 : 1), cu = h * rx * v / ry, cv = -h * ry * u / rx;
+      var cx = cs * cu - sn * cv + (x + X) / 2, cy = sn * cu + cs * cv + (y + Y) / 2, a = Math.atan2((v - cv) / ry, (u - cu) / rx), b = Math.atan2((-v - cv) / ry, (-u - cu) / rx) - a;
+      if (sw && b < 0) b += 2 * Math.PI; else if (!sw && b > 0) b -= 2 * Math.PI;
+      var m = Math.max(1, Math.ceil(Math.abs(b) / (Math.PI / 4) - 1e-6)), s = b / m, t = 4 / 3 * Math.tan(s / 4);
+      var pt = function (p, r) { return pdfN(cx + cs * rx * p - sn * ry * r) + " " + pdfN(cy + sn * rx * p + cs * ry * r); };
+      for (var j = 0; j < m; j++) { var g = a + s * j, w = g + s, cg = Math.cos(g), sg = Math.sin(g), cw = Math.cos(w), sw2 = Math.sin(w); o.push(pt(cg - t * sg, sg + t * cg) + " " + pt(cw + t * sw2, sw2 - t * cw) + " " + pt(cw, sw2) + " c"); }
+      x = X; y = Y;
+    }
+    return o.join("\n");
+  }
+  function pdfImage(src) {                                            // 圖片檔的 LOGO → 白底 RGB
+    return new Promise(function (ok, no) {
+      var m = new Image(); m.onerror = function () { no(new Error("LOGO 圖片讀不出來")); };
+      m.onload = function () {
+        try {
+          var w = m.naturalWidth || 600, h = m.naturalHeight || 300, k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement("canvas"), g, D, B, i, j; c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+          g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(m, 0, 0, c.width, c.height); D = g.getImageData(0, 0, c.width, c.height).data; B = new Uint8Array(c.width * c.height * 3);
+          for (i = j = 0; i < D.length; i += 4) { B[j++] = D[i]; B[j++] = D[i + 1]; B[j++] = D[i + 2]; } ok({ w: c.width, h: c.height, data: B });
+        } catch (err) { no(err); }
+      };
+      m.src = src;
+    });
+  }
+  function pdfZip(b) { return typeof CompressionStream === "undefined" ? Promise.resolve(null) : new Response(new Blob([b]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer().then(function (a) { return new Uint8Array(a); }); }
+  function pdfHex(s) { var h = ""; for (var i = 0; i < s.length; i++) h += ("000" + s.charCodeAt(i).toString(16)).slice(-4); return h.toUpperCase(); }
+  function pdfDoc(title) {                                            // .page(svg 字串, 圖幅 mm)、.bytes()，都是 Promise
+    var pages = [], G = [], gid = {}, imgs = {}, iN = [], R = { title: title, page: page, bytes: bytes };   // G：用到的字，每 255 個一個字型
+    function rgb(c) { var m = /^rgba?\(([^)]+)\)/.exec(c); return m ? m[1].split(/[ ,\/]+/).slice(0, 3).map(function (x) { return pdfN(x / 255); }).join(" ") : ""; }
+    function text(el, st, out) {
+      var s = el.textContent.replace(/\s+/g, " ").trim(), col = rgb(st.fill), size = parseFloat(st.fontSize); if (!s || !col || !(size > 0)) return;
+      var font = st.fontWeight + " $ " + st.fontFamily, C = Array.from(s), g = pdfCtx(font, 100), at = [0], pre = "", i; C.forEach(function (c) { pre += c; at.push(g.measureText(pre).width * 10); });
+      var w = at[C.length], tl = parseFloat(el.getAttribute("textLength")), h = tl > 0 && w ? tl / (w * size / 1000) : 1, an = st.textAnchor, x = +(el.getAttribute("x") || 0) - (an === "middle" ? 0.5 : an === "end" ? 1 : 0) * w * size / 1000 * h, y = +(el.getAttribute("y") || 0);
+      var o = "BT " + col + " rg " + pdfN(h) + " 0 0 -1 " + pdfN(x) + " " + pdfN(y) + " Tm", F = -1, run = "";
+      C.forEach(function (c, n) {
+        var key = font + "|" + c, id = gid[key]; if (id == null) { id = gid[key] = G.length; G.push({ c: c, g: pdfGlyph(font, c) }); }
+        var f = Math.floor(id / 255), code = id % 255 + 1, adj = Math.round(G[id].g.w - (at[n + 1] - at[n])); if (f !== F) { if (run) o += " [" + run + "] TJ"; run = ""; o += " /F" + f + " " + pdfN(size) + " Tf"; F = f; }
+        run += "<" + (code < 16 ? "0" : "") + code.toString(16) + ">" + (adj ? adj : "");
+      });
+      out.push(o + " [" + run + "] TJ ET");
+    }
+    function walk(el, out) {
+      var tag = el.tagName.toLowerCase(); if (tag === "style" || tag === "title") return;
+      var st = getComputedStyle(el), tf = tag !== "svg" && el.transform && el.transform.baseVal.numberOfItems ? el.transform.baseVal.consolidate().matrix : null;
+      if (tf) out.push("q " + [tf.a, tf.b, tf.c, tf.d, tf.e, tf.f].map(function (v) { return pdfN(v); }).join(" ") + " cm");
+      if (tag === "svg" || tag === "g") Array.prototype.forEach.call(el.children, function (c) { walk(c, out); });
+      else if (tag === "text") text(el, st, out);
+      else if (tag === "image") {
+        var im = imgs[el.getAttribute("href")], X = +el.getAttribute("x"), Y = +el.getAttribute("y"), w = +el.getAttribute("width"), h = +el.getAttribute("height"), k = Math.min(w / im.w, h / im.h), a = im.w * k, b = im.h * k;   // 等比例置中，同 SVG 的預設
+        out.push("q " + [a, 0, 0, -b, X + (w - a) / 2, Y + (h + b) / 2].map(pdfN).join(" ") + " cm /I" + im.n + " Do Q");
+      } else if (tag === "path" || tag === "rect") {
+        var d = tag === "path" ? pdfPath(el.getAttribute("d") || "") : [+(el.getAttribute("x") || 0), +(el.getAttribute("y") || 0), +el.getAttribute("width"), +el.getAttribute("height")].map(pdfN).join(" ") + " re", F = rgb(st.fill), S = rgb(st.stroke), eo = st.fillRule === "evenodd" ? "*" : "";
+        if (d && (F || S)) {
+          var o = "q"; if (F) o += " " + F + " rg";
+          if (S) { var ds = st.strokeDasharray === "none" ? "" : st.strokeDasharray.split(/[ ,]+/).map(function (v) { return pdfN(parseFloat(v)); }).join(" "); o += " " + S + " RG " + pdfN(parseFloat(st.strokeWidth)) + " w " + ({ round: 1, square: 2 }[st.strokeLinecap] || 0) + " J " + ({ round: 1, bevel: 2 }[st.strokeLinejoin] || 0) + " j [" + ds + "] 0 d"; }
+          out.push(o + "\n" + d + "\n" + (F && S ? "B" + eo : F ? "f" + eo : "S") + " Q");
+        }
+      }
+      if (tf) out.push("Q");
+    }
+    function page(svg, S) {
+      var host = document.createElement("div"); host.hidden = true; host.innerHTML = svg; document.body.appendChild(host);
+      var need = Array.prototype.map.call(host.querySelectorAll("image"), function (e) { return e.getAttribute("href"); }).filter(function (h, i, A) { return !imgs[h] && A.indexOf(h) === i; });
+      return Promise.all(need.map(function (h) { return pdfImage(h).then(function (m) { m.n = iN.length; iN.push(m); imgs[h] = m; }); })).then(function () {
+        var k = 72 / 25.4, out = [pdfN(k) + " 0 0 " + pdfN(-k) + " 0 " + pdfN(S.h * k) + " cm"]; walk(host.firstChild, out); pages.push({ w: S.w * k, h: S.h * k, c: out.join("\n") }); host.remove();
+      }, function (err) { host.remove(); throw err; }).catch(function (err) { host.remove(); throw err; });
+    }
+    function bytes() {
+      var enc = new TextEncoder(), parts = [], len = 0, off = [], nObj = 0, job = Promise.resolve(); function id() { return ++nObj; }
+      function put(b) { if (typeof b === "string") b = enc.encode(b); parts.push(b); len += b.length; }
+      function obj(n, s) { job = job.then(function () { off[n] = len; put(n + " 0 obj\n" + s + "\nendobj\n"); }); }
+      function stream(n, dict, data) { job = job.then(function () { var b = typeof data === "string" ? enc.encode(data) : data; return pdfZip(b).then(function (z) { off[n] = len; put(n + " 0 obj\n<<" + dict + (z ? "/Filter/FlateDecode" : "") + "/Length " + (z || b).length + ">>\nstream\n"); put(z || b); put("\nendstream\nendobj\n"); }); }); }
+      put("%PDF-1.4\n"); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
+      var cat = id(), tree = id(), info = id(), res = id(), kids = [], fonts = [], f;
+      pages.forEach(function (p) { var a = id(), c = id(); kids.push(a + " 0 R"); obj(a, "<</Type/Page/Parent " + tree + " 0 R/MediaBox[0 0 " + pdfN(p.w) + " " + pdfN(p.h) + "]/Resources " + res + " 0 R/Contents " + c + " 0 R>>"); stream(c, "", p.c); });
+      for (f = 0; f * 255 < G.length; f++) {
+        var L = G.slice(f * 255, f * 255 + 255), n = id(), u = id(), procs = "", names = "", map = [];
+        L.forEach(function (x, i) { var c = id(), h = (i + 1 < 16 ? "0" : "") + (i + 1).toString(16); stream(c, "", pdfN(x.g.w) + " 0 d0\n" + (x.g.d ? x.g.d + "f*" : "")); procs += "/g" + i + " " + c + " 0 R"; names += "/g" + i; map.push("<" + h + "> <" + pdfHex(x.c) + ">"); });
+        obj(n, "<</Type/Font/Subtype/Type3/FontBBox[0 0 0 0]/FontMatrix[.001 0 0 .001 0 0]/Resources<<>>/FirstChar 1/LastChar " + L.length + "/Widths[" + L.map(function (x) { return pdfN(x.g.w); }).join(" ") + "]/Encoding<</Type/Encoding/Differences[1" + names + "]>>/CharProcs<<" + procs + ">>/ToUnicode " + u + " 0 R>>");
+        var bf = ""; for (var i = 0; i < map.length; i += 100) { var m = map.slice(i, i + 100); bf += m.length + " beginbfchar\n" + m.join("\n") + "\nendbfchar\n"; }
+        stream(u, "", "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /NW def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange\n" + bf + "endcmap CMapName currentdict /CMap defineresource pop end end"); fonts.push("/F" + f + " " + n + " 0 R");
+      }
+      var xo = iN.map(function (m, i) { var n = id(); stream(n, "/Type/XObject/Subtype/Image/Width " + m.w + "/Height " + m.h + "/ColorSpace/DeviceRGB/BitsPerComponent 8", m.data); return "/I" + i + " " + n + " 0 R"; });
+      obj(res, "<</Font<<" + fonts.join("") + ">>/XObject<<" + xo.join("") + ">>>>"); obj(tree, "<</Type/Pages/Count " + pages.length + "/Kids[" + kids.join(" ") + "]>>");
+      obj(cat, "<</Type/Catalog/Pages " + tree + " 0 R/ViewerPreferences<</PrintScaling/None/DisplayDocTitle true>>>>"); obj(info, "<</Title<FEFF" + pdfHex(R.title || "") + ">>>");
+      return job.then(function () {
+        var x = len, t = "xref\n0 " + (nObj + 1) + "\n0000000000 65535 f \n"; for (var i = 1; i <= nObj; i++) t += ("000000000" + off[i]).slice(-10) + " 00000 n \n";
+        put(t + "trailer\n<</Size " + (nObj + 1) + "/Root " + cat + " 0 R/Info " + info + " 0 R>>\nstartxref\n" + x + "\n%%EOF\n");
+        var B = new Uint8Array(len), p = 0; parts.forEach(function (b) { B.set(b, p); p += b.length; }); return B;
+      });
+    }
+    return R;
+  }
   // 圖元 → DXF（AutoCAD 2000 格式：R12 沒有橢圓）。三視圖為 1:1（模型 mm），圖框、文字依圖面比例放大；列印時用 1:比例。
   // 直線＝LINE、圓＝CIRCLE／ARC、斜視的圓＝ELLIPSE、尺寸＝可編輯的 DIMENSION、認不出圓的曲線＝LWPOLYLINE；中文寫成 \U+XXXX。
   var SHEET_LAYERS = [["SUP-VISIBLE", 7, "CONTINUOUS", 35], ["SUP-HIDDEN", 8, "HIDDEN", 18], ["SUP-CENTER", 1, "CENTER", 13], ["SUP-PIPE", 6, "PHANTOM", 18],
@@ -9123,7 +9267,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     put("supList", mine.map(function (k) { return row(supL.by[k], "<button data-del title='從 LIST 移除' aria-label='移除 " + at(supL.by[k].name) + "'>✕</button>"); }).join(""));
     put("supMiss", lost ? "<span>另有 " + lost + " 組不在這個模型裡</span><button title='把不在這個模型裡的從 LIST 刪掉'>移除</button>" : "");
   }
-  function supListSet(keys, undo) { supL.keys = keys; supL.undo = undo || null; try { localStorage.setItem("supList", JSON.stringify(keys)); } catch (e) {} supListFill(); }
+  function supListSet(keys, undo) { supL.keys = keys; supL.undo = undo || null; try { localStorage.setItem("supList", JSON.stringify(keys)); } catch (e) {} supListFill(); supPrFill(); }
   function supListAdd(a) { supListSet(supL.keys.concat(a.filter(function (s) { return supL.keys.indexOf(s.key) < 0; }).map(function (s) { return s.key; }))); }
   function supGoto(s) {                                               // 換到這組的支撐圖（預覽關著就打開），鏡頭對準它
     if (supOff()) shView("split"); shZoom = true; selectObject(s.o);     // 圖由 selectObject → syncSheet 重畫
@@ -9140,6 +9284,59 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     if (e.key === "Enter" && this.value.trim() && !e.isComposing) supListAdd(supFind()); else if (e.key === "Escape" && this.value) { e.preventDefault(); this.value = ""; supListFill(); }
   });
   function supRedraw(ms) { clearTimeout(sheetTimer); sheetTimer = setTimeout(function () { if (!sheetEl.hidden && sheetKind === "support") renderSheet(); }, ms); }
+  // 列印選項：PDF、DXF 各自的範圍（cur 目前這張／all LIST 裡全部）與 PDF 的檔案（each 一張一個／one 合成一份），存 localStorage supPrint
+  var supPr = { pdf: "cur", dxf: "cur", file: "each" }, supPrRun = null, supPrBtn = document.getElementById("supPrPB"), supPrP = document.getElementById("supPrP"), supPrMsg = document.getElementById("supPrMsg"), SUP_PR = { prPdf: "pdf", prDxf: "dxf", prFile: "file" };
+  try { (function (o) { if (o) { ["pdf", "dxf"].forEach(function (k) { if (o[k] === "all") supPr[k] = "all"; }); if (o.file === "one") supPr.file = "one"; } })(JSON.parse(localStorage.getItem("supPrint") || "null")); } catch (e) {}
+  function supPrList() { supAll(); return supL.keys.filter(function (k) { return supL.by[k]; }).map(function (k) { return supL.by[k]; }); }
+  function supPrFill() {
+    if (supPrP.hidden) return; var n = supPrList().length, cur = !!supPick();
+    supPrP.querySelectorAll(".prN").forEach(function (e) { e.textContent = n ? "（" + n + " 張）" : "（LIST 是空的）"; });
+    supPrP.querySelectorAll("input").forEach(function (e) { e.checked = supPr[SUP_PR[e.name]] === e.value; e.disabled = !!supPrRun || e.name === "prFile" && supPr.pdf !== "all"; });
+    [["supPrPdf", "pdf", "輸出 PDF"], ["supPrDxf", "dxf", "輸出 DXF"]].forEach(function (q) { var b = document.getElementById(q[0]), on = supPrRun && supPrRun.fmt === q[1]; b.textContent = on ? "停止" : q[2]; b.disabled = supPrRun ? !on : supPr[q[1]] === "all" ? !n : !cur; });
+    if (!supPrRun && !supPrMsg.textContent && !cur && supPr.pdf === "cur" && supPr.dxf === "cur") supPrMsg.textContent = "先在模型或選集樹點選一組支撐，或改成「LIST 裡全部」。";
+  }
+  supPrP.addEventListener("change", function (e) { var k = SUP_PR[e.target.name]; if (!k) return; supPr[k] = e.target.value; supPrMsg.textContent = ""; try { localStorage.setItem("supPrint", JSON.stringify(supPr)); } catch (x) {} supPrFill(); });
+  function supPrGo(fmt) {
+    if (supPrRun) { supPrRun = null; return; }                         // 正在算：停止
+    if (!scene) return; if (useMeshes && meshLoading) { supPrMsg.textContent = "網格還在載入，載入完再輸出。"; return; }
+    var all = supPr[fmt] === "all", L = all ? supPrList().map(function (s) { return sheetItems(s.o, null); }) : [supPick()], bad = [], out = [], sc = scene, i = 0, run;
+    L = L.filter(function (t) { if (t && t.items.length) return true; if (t) bad.push(t.name + "（目前是隱藏的）"); return false; });
+    if (!L.length) { supPrMsg.textContent = bad.length ? "沒有可以輸出的圖；⚠ 略過 " + bad.join("、") : "沒有可以輸出的圖。"; return; }
+    fnAsk(L.map(fnSup), function (N) {
+      if (scene !== sc) return; fnBtn(); run = supPrRun = { fmt: fmt }; var lab = supPrBtn.querySelector(".bl"), one = fmt === "pdf" && all && supPr.file === "one", doc = null;
+      function end(text) { if (supPrRun === run) supPrRun = null; lab.textContent = "列印選項"; supPrMsg.textContent = text; if (bad.length && supPrP.hidden && !supPg.hidden) supPrBtn.click(); supPrFill(); }
+      function live() { return supPrRun === run && scene === sc; }
+      function step() {
+        if (!live()) { end("已停止"); return; }
+        if (i >= L.length) { finish(); return; }
+        supPrMsg.textContent = "第 " + (i + 1) + "／" + L.length + " 張…"; lab.textContent = (i + 1) + "／" + L.length + " 張…";
+        setTimeout(function () {
+          if (!live()) { end("已停止"); return; }
+          var t = L[i], no = N[i], r; i++;
+          try { r = buildSheet(t, sheetHidOn.support, document.getElementById("sheetDim").checked, supSet.adj ? supFrame(t) : null, supTbOpt(t)); } catch (err) { r = { err: err.message }; }
+          if (r.err || !r.svg) { bad.push(no + "（" + String(r.err || "沒有內容").replace(/。$/, "") + "）"); step(); return; }
+          if (fmt === "dxf") { try { out.push({ no: no, r: new TextEncoder().encode(sheetDxf(r.list, r.scale, r.S).join("")) }); } catch (err) { bad.push(no + "（" + err.message + "）"); } step(); return; }
+          if (!one || !doc) doc = pdfDoc(one ? "" : no);
+          doc.page(r.svg, r.S || SHEET).then(function () { return one ? null : doc.bytes(); }).then(function (b) { out.push({ no: no, r: b }); }, function (err) { bad.push(no + "（" + err.message + "）"); }).then(step);
+        }, 20);
+      }
+      function finish() {
+        var n = out.length, name = n ? fnSpan(out.map(function (x) { return x.no; })) : "", note = bad.length ? "；⚠ 略過 " + bad.join("、") : "", f = "";
+        if (!n) { end("沒有可以輸出的圖" + note); return; }
+        (one ? (doc.title = name, doc.bytes()) : Promise.resolve(null)).then(function (b) {
+          if (!live()) { end("已停止"); return; }
+          if (one) fnSave(new Blob([b], { type: "application/pdf" }), f = name + ".pdf");
+          else if (n === 1) fnSave(new Blob([out[0].r], { type: "application/" + fmt }), f = name + "." + fmt);
+          else fnSave(fnZip(out, "." + fmt), f = name + ".zip");
+          end("完成 " + n + " 張：" + f + note);
+        }).catch(function (err) { end("輸出失敗：" + err.message); });
+      }
+      supPrFill(); step();
+    });
+  }
+  document.getElementById("supPrPdf").addEventListener("click", function () { supPrGo("pdf"); });
+  document.getElementById("supPrDxf").addEventListener("click", function () { supPrGo("dxf"); });
+  supPrBtn.addEventListener("click", function () { setTimeout(supPrFill, 0); });   // setupPopup 比較晚註冊：等它打開面板再填
   // 周圍物件的 Volume：設定欄六個方向的距離、模型上的半透明方塊
   var supNow = null, supSet = { adj: true, box: true, note: true }, SUP_DIR = ["左", "右", "前", "後", "下", "上"], supRows = document.getElementById("supExt");
   try { (function (o) { if (o) ["adj", "box", "note"].forEach(function (k) { if (typeof o[k] === "boolean") supSet[k] = o[k]; }); })(JSON.parse(localStorage.getItem("supSet") || "null")); } catch (e) {}
@@ -9879,11 +10076,13 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   window.addEventListener("afterprint", function () { document.body.classList.remove("prAll"); document.getElementById("prAll").innerHTML = ""; });
   document.getElementById("plDxf").addEventListener("click", function () {
     planBatch(this, function (L) {
-      var used = {}, a = document.createElement("a");
-      a.href = URL.createObjectURL(zipStore(L.map(function (x) { var n = x.no, m = n, i = 2; while (used[m.toLowerCase()]) m = n + "_" + i++; used[m.toLowerCase()] = 1; return { name: m + ".dxf", data: x.r }; }))); a.download = fnSpan(L.map(function (x) { return x.no; })) + ".zip";
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      fnSave(fnZip(L, ".dxf"), fnSpan(L.map(function (x) { return x.no; })) + ".zip");
     });
   });
+  function fnZip(L, ext) {                                            // [{ no 檔名, r 內容 }] → ZIP；檔名重複的加 _2、_3
+    var used = {}; return zipStore(L.map(function (x) { var n = x.no, m = n, i = 2; while (used[m.toLowerCase()]) m = n + "_" + i++; used[m.toLowerCase()] = 1; return { name: m + ext, data: x.r }; }));
+  }
+  function fnSave(blob, name) { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
   // 不壓縮的 ZIP（檔名 UTF-8）：[{ name, data: Uint8Array }…] → Blob
   function zipStore(F) {
     var T = [], parts = [], dir = [], at = 0, i, k, c, d = new Date(), tm = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, dt = d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate();
@@ -10922,7 +11121,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     btn.addEventListener("click", function () { show(panel.hidden); });
     // 用捕獲階段的 pointerdown：點 3D 畫面、側欄或另一個面板的按鈕都會關，且不影響該次點擊原本的動作
     document.addEventListener("pointerdown", function (e) {
-      if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target) && !tipEl.contains(e.target)) show(false);
+      if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target) && !tipEl.contains(e.target) && !fnDlg.contains(e.target)) show(false);
     }, true);
     [btn, panel].forEach(function (el) {
       el.addEventListener("keydown", function (e) {
@@ -10945,7 +11144,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   selBtn.addEventListener("click", function () { if (!selPanel.hidden) selPanel.querySelector("[aria-checked=true]").focus(); });
   var bldBtn = document.getElementById("plBldPB"), bldPanel = document.getElementById("plBldP"); pops.push(setupPopup(bldBtn, bldPanel, below(bldBtn, bldPanel)));
   bldBtn.addEventListener("click", function () { if (!bldPanel.hidden) (bldPanel.querySelector("[aria-checked=true]") || bldPanel.firstChild).focus(); });
-  document.querySelectorAll("#page-plan .plp").forEach(function (p) { var b = document.getElementById(p.id + "B"); pops.push(setupPopup(b, p, below(b, p))); });
+  document.querySelectorAll("#page-plan .plp, #page-sup .plp").forEach(function (p) { var b = document.getElementById(p.id + "B"); pops.push(setupPopup(b, p, below(b, p))); });
   function closePops() { if (pops) pops.forEach(function (f) { f(false); }); }
 
   // 上方工具列：點分頁切換功能頁（左右方向鍵也可）；「▴」或雙擊分頁收合成只剩分頁列，收合時點分頁會展開
