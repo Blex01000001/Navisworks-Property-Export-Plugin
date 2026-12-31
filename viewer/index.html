@@ -577,7 +577,7 @@
   <div id="prAll" aria-hidden="true"></div>
   <div id="bmPane" role="region" aria-label="Volume 總表" hidden>
     <div id="bmSplit" role="separator" aria-orientation="horizontal" aria-label="總表與上方畫面的分界" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="上下拖曳調整總表的高度；雙擊恢復預設"></div>
-    <div class="bmBar"><b>Volume 總表</b><input type="text" id="bmName" class="plt" placeholder="名稱" aria-label="總表名稱"><button id="bmOpenB" title="開啟 .boxes.json">開啟</button><button id="bmSave" title="存回同一個檔案；第一次會問存在哪裡">存檔</button><button id="bmSaveAs">另存</button><button id="bmCsv" title="下載 CSV，Excel 可以直接開">匯出 CSV</button><input type="file" id="bmFile" accept=".json" hidden>
+    <div class="bmBar"><b>Volume 總表</b><input type="text" id="bmName" class="plt" placeholder="名稱" aria-label="總表名稱"><button id="bmOpenB" title="開啟 .boxes.json">開啟</button><button id="bmSave" title="存回同一個檔案；第一次會問存在哪裡">存檔</button><button id="bmSaveAs">另存</button><button id="bmCsv" title="下載 CSV，Excel 可以直接開">匯出 CSV</button><button id="bmIfc" title="把要出圖的 Volume 存成 IFC 檔，在 Navisworks 用「附加」加到整廠模型上看：半透明方塊，選取樹依區域、範圍、圖號排列">輸出到 Navisworks</button><input type="file" id="bmFile" accept=".json" hidden>
       <select id="bmArea" aria-label="範圍"></select><span id="bmAreaSet" hidden><input type="text" id="bmAreaName" class="plt" aria-label="範圍名稱"><button id="bmRenum" title="這個範圍由起始圖號重新編號">重新編號</button><button id="bmDel" title="從總表刪除這個範圍">刪除</button></span><button id="bmUndo2" title="回到總表上一步的樣子" disabled>復原</button>
       <label><input type="checkbox" id="bmBad"> 只看有問題的</label><label><input type="checkbox" class="bmShow"> 在 3D 顯示</label><button id="bmAll" title="3D 畫面對準全部 Volume">看全廠</button><button id="bmShut" title="關閉表格" aria-label="關閉表格">✕</button></div>
     <div class="bmInfo"><span id="bmSum"></span> <span class="bmMsg" role="status"></span></div>
@@ -10588,7 +10588,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.getElementById("bmAreaSet").hidden = !ar; var nm = document.getElementById("bmAreaName"), pn = document.getElementById("bmName"); if (ar && nm !== document.activeElement) nm.value = ar.name; if (pn !== document.activeElement) pn.value = bm.name;
     var rows = bmRows(), bad = rows.filter(function (r) { return r.P.length; }).length; rows = rows.filter(function (r) { return (!ar || r.q.a === ar) && (!only || r.P.length); });
     document.getElementById("bmSum").textContent = bm.areas.length ? n + " 張" + (bad ? "，⚠ " + bad + " 張有問題" : "") + (bm.dirty ? "；● 有修改還沒存檔" : "") + (bm.warn ? "；⚠ " + bm.warn : "") : "";
-    ["bmSave", "bmSaveAs", "bmCsv", "bmAll"].forEach(function (id) { document.getElementById(id).disabled = !bm.areas.length; });
+    ["bmSave", "bmSaveAs", "bmCsv", "bmIfc", "bmAll"].forEach(function (id) { document.getElementById(id).disabled = !bm.areas.length; });
     var f = document.activeElement, key = f && f.closest && f.closest("#bmBody") && f.dataset.f ? [f.closest("tr").dataset.id, f.dataset.f] : null, body = document.getElementById("bmBody");
     body.innerHTML = !rows.length ? "<p class=\"hint\">" + (bm.areas.length ? "沒有符合的 Volume。" : "總表還是空的。載入模型，在「平面圖」頁分好圖，再按「加入總表」；或按上方「開啟」開既有的總表檔。") + "</p>" : "<table><thead><tr><th></th>" + BM_COL.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" + rows.map(function (r) {
       return "<tr data-id=\"" + r.q.id + "\" class=\"" + (r.q.id === bm.sel ? "sel" : "") + (r.on ? "" : " off") + "\"><td><button data-look title=\"3D 畫面對準這個 Volume\" aria-label=\"對準 " + esc(r.no) + "\">" + BM_AIM + "</button></td>" + BM_COL.map(function (c) {
@@ -10607,6 +10607,50 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       return [r.q.id].concat(BM_COL.map(function (k) { k = k[0]; return k === "on" ? (r.on ? "是" : "否") : /^n[NSWE]$/.test(k) && r.on && !r[k] ? "DRAWING LIMIT" : r[k]; }));
     })).map(function (r) { return r.map(c).join(","); }).join("\r\n") + "\r\n";
   }
+  // 要出圖的 Volume → IFC2X3 文字檔，給 Navisworks 附加：單位公尺、座標同模型；階層 總表 › 區域（Site）› 範圍（Building）› Volume（Proxy），資料放在屬性組「Volume」
+  function ifcStr(x) {                                                // IFC 字串只能是 ASCII：中文寫成 \X2\…\X0\
+    function hex(c, n) { return ("0000000" + c.toString(16).toUpperCase()).slice(-n); }
+    return "'" + String(x == null ? "" : x).replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\\/g, "\\\\").replace(/'/g, "''").replace(/[\ud800-\udbff][\udc00-\udfff]/g, function (c) { return "\\X4\\" + hex(c.codePointAt(0), 8) + "\\X0\\"; }).replace(/[\u0080-\uffff]+/g, function (t) { return "\\X2\\" + t.split("").map(function (c) { return hex(c.charCodeAt(0), 4); }).join("") + "\\X0\\"; }) + "'";
+  }
+  function ifcId(s) {                                                 // 同一個 Volume 每次輸出的識別碼都相同
+    var C = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$", h = 2166136261, o = "", i, k;
+    for (k = 0; k < 22; k++) { for (i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15) ^ k, 2246822519); h ^= h >>> 13; o += C[(h >>> 0) % (k ? 64 : 4)]; }   // 第一個字只有 2 個位元
+    return "'" + o + "'";
+  }
+  function bmIfc() {
+    var E = [], all = bmList(), L = all.filter(function (q) { return q.on; }), sty = {}, sites = {}, order = [];
+    function e(s) { E.push(s); return "#" + E.length; }
+    function n(x) { return (Math.round(x * 1e4) / 1e4 || 0).toFixed(4); }
+    function at(x, y, z) { return e("IFCAXIS2PLACEMENT3D(" + e("IFCCARTESIANPOINT((" + n(x) + "," + n(y) + "," + n(z) + "))") + ",$,$)"); }
+    function place(up, p) { return e("IFCLOCALPLACEMENT(" + up + "," + p + ")"); }
+    var org = e("IFCORGANIZATION($,'Navisworks Model Review',$,$,$)"), own = e("IFCOWNERHISTORY(" + e("IFCPERSONANDORGANIZATION(" + e("IFCPERSON($,$,'User',$,$,$,$,$)") + "," + org + ",$)") + "," + e("IFCAPPLICATION(" + org + ",'1','Navisworks Model Review','NMR')") + ",$,.ADDED.,$,$,$," + Math.floor(Date.now() / 1000) + ")");
+    var zero = at(0, 0, 0), up = e("IFCDIRECTION((0.,0.,1.))"), unit = e("IFCUNITASSIGNMENT((" + [["LENGTHUNIT", "METRE"], ["AREAUNIT", "SQUARE_METRE"], ["VOLUMEUNIT", "CUBIC_METRE"], ["PLANEANGLEUNIT", "RADIAN"]].map(function (u) { return e("IFCSIUNIT(*,." + u[0] + ".,$,." + u[1] + ".)"); }).join(",") + "))");
+    var ctx = e("IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05," + zero + ",$)"), prj = e("IFCPROJECT(" + ifcId("project") + "," + own + "," + ifcStr(bm.name || "Volume") + ",$,$,$,$,(" + ctx + ")," + unit + ")");
+    function style(k) {                                               // 顏色照 3D 畫面：每層一種，半透明
+      k %= PLAN_PAL.length; if (!sty[k]) sty[k] = e("IFCPRESENTATIONSTYLEASSIGNMENT((" + e("IFCSURFACESTYLE('Level " + (k + 1) + "',.BOTH.,(" + e("IFCSURFACESTYLERENDERING(" + e("IFCCOLOURRGB($," + PLAN_PAL[k].map(n).join(",") + ")") + ",0.75,$,$,$,$,$,$,.NOTDEFINED.)") + "))") + "))"); return sty[k];
+    }
+    L.forEach(function (q) { var g = bmG(q.a.gid), k = g ? g.id : "", s = sites[k]; if (!s) { s = sites[k] = { id: k, name: g ? g.name : "未分區域", A: [] }; order.push(s); } var r = s.A.filter(function (x) { return x.a === q.a; })[0]; if (!r) s.A.push(r = { a: q.a, L: [] }); r.L.push(q); });
+    var S = order.map(function (s) {
+      var sp = place("$", zero), site = e("IFCSITE(" + ifcId("site" + s.id) + "," + own + "," + ifcStr(s.name) + ",$,$," + sp + ",$,$,.ELEMENT.,$,$,$,$,$)");
+      var B = s.A.map(function (r) {
+        var bp = place(sp, zero), bld = e("IFCBUILDING(" + ifcId("range" + r.a.id) + "," + own + "," + ifcStr(r.a.name) + ",$,$," + bp + ",$,$,.ELEMENT.,$,$,$)"), sc = bmScale(r.a);
+        var P = r.L.map(function (q) {
+          var R = q.R, w = R[1] - R[0], d = R[3] - R[2], N = bmNear(q, all), title = bmTitleOf(q.a, q.b, R), name = q.ref || r.a.name + " " + q.cell;
+          var solid = e("IFCEXTRUDEDAREASOLID(" + e("IFCRECTANGLEPROFILEDEF(.AREA.,$," + e("IFCAXIS2PLACEMENT2D(" + e("IFCCARTESIANPOINT((" + n(w / 2) + "," + n(d / 2) + "))") + ",$)") + "," + n(w) + "," + n(d) + ")") + "," + zero + "," + up + "," + n(R[5] - R[4]) + ")");
+          e("IFCSTYLEDITEM(" + solid + ",(" + style(q.at[2]) + "),$)");
+          var box = e("IFCBUILDINGELEMENTPROXY(" + ifcId("volume" + q.id) + "," + own + "," + ifcStr(name) + "," + (title ? ifcStr(title) : "$") + ",'Volume'," + place(bp, at(R[0], R[2], R[4])) + "," + e("IFCPRODUCTDEFINITIONSHAPE($,$,(" + e("IFCSHAPEREPRESENTATION(" + ctx + ",'Body','SweptSolid',(" + solid + "))") + "))") + ",$,$)");
+          var V = [["公司圖號", q.no], ["業主圖號", q.own], ["圖名", title], ["區域", s.id ? s.name : ""], ["範圍", r.a.name], ["樓層", q.at[2] + 1], ["下 EL (mm)", tkMm(R[4])], ["上 EL (mm)", tkMm(R[5])], ["西 (mm)", tkMm(R[0])], ["東 (mm)", tkMm(R[1])], ["南 (mm)", tkMm(R[2])], ["北 (mm)", tkMm(R[3])], ["比例", "1:" + (q.b.sc || sc)]]
+            .concat(BM_SIDE.map(function (c) { var A = N[c[0]].filter(function (x) { return x.q; }); return [c[2] + "接", bmRefs(A).join("、") || (A.length ? "未編號" : "DRAWING LIMIT")]; }), [["上層", bmRefs(N.up).join("、")], ["下層", bmRefs(N.down).join("、")], ["備註", q.b.note], ["Volume 識別碼", q.id]]).filter(function (v) { return v[1] !== "" && v[1] != null; });
+          var set = e("IFCPROPERTYSET(" + ifcId("pset" + q.id) + "," + own + ",'Volume',$,(" + V.map(function (v) { return e("IFCPROPERTYSINGLEVALUE(" + ifcStr(v[0]) + ",$,IFCTEXT(" + ifcStr(v[1]) + "),$)"); }).join(",") + "))");
+          e("IFCRELDEFINESBYPROPERTIES(" + ifcId("rel" + q.id) + "," + own + ",$,$,(" + box + ")," + set + ")"); return box;
+        });
+        e("IFCRELCONTAINEDINSPATIALSTRUCTURE(" + ifcId("in" + r.a.id) + "," + own + ",$,$,(" + P.join(",") + ")," + bld + ")"); return bld;
+      });
+      e("IFCRELAGGREGATES(" + ifcId("ranges" + s.id) + "," + own + ",$,$," + site + ",(" + B.join(",") + "))"); return site;
+    });
+    if (S.length) e("IFCRELAGGREGATES(" + ifcId("areas") + "," + own + ",$,$," + prj + ",(" + S.join(",") + "))");
+    return ["ISO-10303-21;", "HEADER;", "FILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');", "FILE_NAME(" + ifcStr(bmName() + ".volumes.ifc") + ",'" + new Date().toISOString().slice(0, 19) + "',(''),(''),'','Navisworks Model Review','');", "FILE_SCHEMA(('IFC2X3'));", "ENDSEC;", "DATA;"].concat(E.map(function (s, i) { return "#" + (i + 1) + "=" + s + ";"; }), ["ENDSEC;", "END-ISO-10303-21;", ""]).join("\r\n");
+  }
   function bmShowPane(on) {
     bmPane.hidden = !on; document.body.classList.toggle("bmOn", on); document.getElementById("bmBtn").classList.toggle("on", on); resize(); resetSheetView(); bmTable(); requestDraw();
   }
@@ -10619,6 +10663,10 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   document.getElementById("bmSave").addEventListener("click", function () { bmSave(false); });
   document.getElementById("bmSaveAs").addEventListener("click", function () { bmSave(true); });
   document.getElementById("bmCsv").addEventListener("click", function () { bmDown(bmCsv(), bmName() + ".boxes.csv", "text/csv"); bmSay("已下載 " + bmName() + ".boxes.csv"); });
+  document.getElementById("bmIfc").addEventListener("click", function () {
+    var n = bmList().filter(function (q) { return q.on; }).length; if (!n) { bmSay("總表裡沒有要出圖的 Volume，沒有東西可以輸出"); return; }
+    bmDown(bmIfc(), bmName() + ".volumes.ifc", "application/x-step"); bmSay("已下載 " + bmName() + ".volumes.ifc（" + n + " 個 Volume）。在 Navisworks 開整廠模型，用「附加」加入這個檔");
+  });
   document.getElementById("bmAll").addEventListener("click", function () { if (scene) bmLook(); else bmScene(); });
   document.getElementById("bmOpenB").addEventListener("click", function () {
     if (!window.showOpenFilePicker) { document.getElementById("bmFile").click(); return; }
