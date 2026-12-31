@@ -298,6 +298,7 @@
   .supL { max-height: 32vh; overflow: auto; margin: 0 -10px; padding: 2px 6px; } #supList { max-height: 46vh; } .supL > div { display: flex; align-items: center; gap: 4px; padding: 0 4px; border-radius: 5px; } .supL > div:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); } .supL > .cur { background: color-mix(in srgb, var(--accent) 24%, transparent); }
   .supL button { flex: none; min-width: 26px; padding: 0 6px; font-size: 12px; line-height: 20px; } .supL .sn { flex: 1; min-width: 0; padding: 3px 2px; border: 0; background: none; color: inherit; text-align: left; font-size: 13px; line-height: 1.35; } .supL .sn span, .supL .sn small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .supL .sn small { color: var(--muted); font-size: 11px; }
   .svw { display: grid; grid-template-columns: auto 1.35fr 1fr 1fr; gap: 5px 6px; align-items: center; font-size: 13px; } .svw b { font-size: 12px; font-weight: 400; color: var(--muted); } .svw span { white-space: nowrap; } .shPane .svw .plt, .shPane .svw select { width: 100%; min-width: 0; max-width: none; box-sizing: border-box; }
+  .svm { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 6px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); } .svm > span { grid-column: 1 / -1; } .shPane .svm label { gap: 4px; min-width: 0; }
   .shPane .svw + .row { justify-content: flex-start; gap: 6px; margin-top: 8px; } #supVwBox .row button { padding: 2px 8px; font-size: 12px; } #supPane #supVwBox { margin-top: 12px; } #supVwBox[inert] { opacity: .45; }
   /* 「視圖比例與位置」開著時，圖紙上每個視圖有虛線框可以拖曳；不列印 */
   .shv rect { fill: transparent; stroke: #1a73e8; stroke-width: .35; stroke-dasharray: 2 1.5; cursor: move; } .shv rect:hover, .shv rect.drag { fill: rgba(26, 115, 232, .08); stroke-dasharray: none; } .shv line { stroke: #1a73e8; stroke-width: .25; stroke-dasharray: 1 1; } @media print { .shv { display: none; } }
@@ -530,7 +531,7 @@
       <div class="gb">
         <button class="rb" data-side="one" title="這組支撐的編號、圖號、圖名、NOTE（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z"/><path class="a" d="M8 7.500h8 M8 11.500h8 M8 15.500h5"/></svg><span class="bl">編號與<br>NOTE</span></button>
         <button class="rb" data-side="tb" title="圖紙右下角的業主、公司、簽核、版次、圖號前綴，所有支撐圖共用（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path class="a" d="M11 13h9 M11 13v7 M11 16.500h9 M15 16.500V20"/></svg><span class="bl">資訊欄</span></button>
-        <button class="rb" data-side="view" title="每個視圖、北向圖、LOCATION 各自的比例和位置：全部支撐圖共用的設定，或只改這一張（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v7H3z M3 14h7v6H3z M13 14h8v6h-8z"/><path class="a" d="M17 3v8 M13 7h8 M15.500 4.500L17 3l1.500 1.500 M15.500 9.500L17 11l1.500-1.500 M14.500 5.500L13 7l1.500 1.500 M19.500 5.500L21 7l-1.500 1.500"/></svg><span class="bl">視圖比例<br>與位置</span></button>
+        <button class="rb" data-side="view" title="每個視圖、北向圖、LOCATION 各自的比例和位置，以及圖紙邊界留白：全部支撐圖共用的設定，或只改這一張（右邊欄位，切換）" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v7H3z M3 14h7v6H3z M13 14h8v6h-8z"/><path class="a" d="M17 3v8 M13 7h8 M15.500 4.500L17 3l1.500 1.500 M15.500 9.500L17 11l1.500-1.500 M14.500 5.500L13 7l1.500 1.500 M19.500 5.500L21 7l-1.500 1.500"/></svg><span class="bl">視圖比例<br>與位置</span></button>
         <div class="st" id="supOpt"><span id="sheetOpt"><label title="標出主要尺寸（mm）、管中心與管徑"><input type="checkbox" id="sheetDim" checked> 尺寸</label><label title="用虛線畫出被擋住的線（立體圖不畫）"><input type="checkbox" id="sheetHid" checked> 隱藏線</label><label class="supOnly" title="右上角 LOCATION 下面的 NOTE；取消勾選就不畫，所有支撐圖都一樣，填過的文字會保留"><input type="checkbox" id="supNoteOn" checked> NOTE</label></span></div>
         <button class="rb" id="supTbOut" title="把支撐圖的資訊欄（含 LOGO、圖號前綴）、預設 NOTE、視圖比例與位置、每組支撐填過的編號、圖號、圖名、NOTE 存成一個檔案"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z M14 3v4h4"/><path class="a" d="M12 11v7 M9 15l3 3 3-3"/></svg><span class="bl">匯出<br>圖紙資訊</span></button>
         <button class="rb" id="supTbIn" title="讀入「匯出圖紙資訊」的檔案，也可以讀平面圖的資訊欄檔案或 Volume 總表檔"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z M14 3v4h4"/><path class="a" d="M12 18v-7 M9 14l3-3 3 3"/></svg><span class="bl">匯入<br>圖紙資訊</span></button>
@@ -607,8 +608,8 @@
       <div class="supQ"><label for="supQ">前綴</label><input type="search" id="supQ" class="plt" placeholder="例如 SPS-4000" autocomplete="off" spellcheck="false"></div>
       <div class="supM"><span id="supHitN" role="status"></span><button id="supAddAll">全部加入</button></div><div class="supL" id="supHits" role="group" aria-label="符合前綴的支撐"></div>
       <div class="supM" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><b id="supListN" role="status"></b><button id="supClear">清空</button></div><div class="supL" id="supList" role="group" aria-label="LIST"></div><div class="supM" id="supMiss"></div></section>
-    <div class="plSec" data-side="view" hidden><section class="tkg"><h2>全部支撐圖<span class="help" tabindex="0">?<span class="tip">四個視圖、北向圖（指北箭頭）和 LOCATION 的比例和位置，所有支撐圖都用這裡的設定，除非在下面「只有這一張」另外指定。<br>・<b>比例</b>：「自動」＝放得下的最大標準比例。改了某個視圖的比例，它以原來的中心放大或縮小，其他視圖不動。北向圖和 LOCATION 不是照模型的比例畫，用百分比改大小；「四個一起」不含這兩項。<br>・<b>往右、往上</b>：離自動位置多遠（圖紙上的 mm），負數就是往左、往下。</span></span></h2><div class="svw" data-vw="all"></div><div class="row"><button id="supVwRst0" title="全部支撐圖的比例與位置都改回自動">恢復自動</button></div></section>
-      <section class="tkg" id="supVwBox"><h2>只有這一張<span class="help" tabindex="0">?<span class="tip">只影響目前這組支撐，優先於上面的「全部支撐圖」；空白或「同全部」就跟著上面。<br>・也可以直接在圖紙上<b>拖曳虛線框</b>，放開後就記成這一張的位置。前視圖和俯視圖左右對齊、和右側視圖上下對齊時會吸住。<br>・「套到全部」：把這一張現在的樣子當成全部支撐圖的設定（已經另外指定的其他張不變）。</span></span></h2><div class="tkn" id="supVwName"></div><div class="svw" data-vw="one"></div><div class="row"><button id="supVwAll" title="把這一張目前的比例與位置變成全部支撐圖的設定">套到全部</button><button id="supVwRst1" title="這一張改回和全部支撐圖一樣">恢復預設</button></div></section></div>
+    <div class="plSec" data-side="view" hidden><section class="tkg"><h2>全部支撐圖<span class="help" tabindex="0">?<span class="tip">四個視圖、北向圖（指北箭頭）和 LOCATION 的比例和位置，所有支撐圖都用這裡的設定，除非在下面「只有這一張」另外指定。<br>・<b>比例</b>：「自動」＝放得下的最大標準比例。改了某個視圖的比例，它以原來的中心放大或縮小，其他視圖不動。北向圖和 LOCATION 不是照模型的比例畫，用百分比改大小；「四個一起」不含這兩項。<br>・<b>往右、往上</b>：離自動位置多遠（圖紙上的 mm），負數就是往左、往下。<br>・<b>圖紙邊界留白</b>：最外圈的框線離紙邊多遠，預設左 15、其他 5。留白變大時繪圖區變小，自動比例可能跟著變；太小時印表機可能印不到最外圈的框線。</span></span></h2><div class="svw" data-vw="all"></div><div class="row"><button id="supVwRst0" title="全部支撐圖的比例、位置與留白都改回自動">恢復自動</button></div></section>
+      <section class="tkg" id="supVwBox"><h2>只有這一張<span class="help" tabindex="0">?<span class="tip">只影響目前這組支撐，優先於上面的「全部支撐圖」；空白或「同全部」就跟著上面。<br>・也可以直接在圖紙上<b>拖曳虛線框</b>，放開後就記成這一張的位置。前視圖和俯視圖左右對齊、和右側視圖上下對齊時會吸住。<br>・「套到全部」：把這一張現在的樣子當成全部支撐圖的設定（已經另外指定的其他張不變）。</span></span></h2><div class="tkn" id="supVwName"></div><div class="svw" data-vw="one"></div><div class="row"><button id="supVwAll" title="把這一張目前的比例、位置與留白變成全部支撐圖的設定">套到全部</button><button id="supVwRst1" title="這一張改回和全部支撐圖一樣">恢復預設</button></div></section></div>
     <section class="tkg plSec" data-side="adj" hidden><h2 class="edh">Volume 大小（mm）<button id="supAuto" title="改回自動判定的範圍">自動</button></h2>
       <div class="row"><label><input type="checkbox" id="supAdj"> 畫出 Volume 裡的周圍物件</label></div>
       <div id="supExt"></div><p class="hint" id="supExtNo">點選一組支撐並勾選上面的選項，就能調整大小。</p></section>
@@ -6866,7 +6867,7 @@
         A[k].vis = A[k].vis.filter(short).concat(sheetClean(R[k].vis, A[k].vis.filter(function (s) { return !short(s); })).hid);
       }
     })();
-    var S = SUP_S, x0 = S.l, y0 = S.m, x1 = S.w - S.m, y1 = S.h - S.m, dx = x1 - S.tb;   // 圖框與繪圖區右界
+    var S = SUP_S, mg = Object.assign({}, SUP_MG, tb.vw && tb.vw.m), x0 = mg.l + S.z, y0 = mg.t + S.z, x1 = S.w - mg.r - S.z, y1 = S.h - mg.b - S.z, dx = x1 - S.tb;   // 圖框（留白可調）與繪圖區右界
     var aw = dx - x0, ah = y1 - y0 - SUP_REV * S.tb / 505, GAP = 14, LB = 14;               // 視圖間距、視圖名稱與比例兩行的高度（mm）；下面留給版次表
     var DL = showDim ? 15 : 0, DB = showDim ? 14 : 0, DT = showDim ? 7 : 0, DR = showDim ? 10 : 0;   // 尺寸要的空間：前視圖左、下、上（直徑引線）、右（高程）
     function pickScale(w, h, W, H) { for (var i = 0; i < SHEET_SCALES.length; i++) { var s = SHEET_SCALES[i]; if (w * 1000 / s <= W && h * 1000 / s <= H) return s; } return SHEET_SCALES[SHEET_SCALES.length - 1]; }
@@ -7964,7 +7965,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
   // 每個物件各自取線並記住（planGeo），跨出 Volume 的才切開重算 → 合成一份網格算遮擋，再依類別分圖層投影。
   //   標註（planPlacer）：把畫好的線條點陣化，每個標註試不同方向與距離，挑壓到圖面、引線、其他標註最少的位置。
   // 版面（mm，放大到 A1 之前）：四周留給柱號、尺寸、連接資訊、圖名；w、h＝圖面可用的寬高
-  var SUP_S = { name: "A3", w: SHEET.w, h: SHEET.h, l: 21, m: 11, z: 6, tb: 78, frame: true };   // 支撐圖：外框離紙邊和 A1 一樣（左 15、其他 5），格線、字高和平面圖排版時相同
+  var SUP_S = { name: "A3", w: SHEET.w, h: SHEET.h, z: 6, tb: 78, frame: true }, SUP_MG = { t: 5, b: 5, l: 15, r: 5 };   // 支撐圖：SUP_MG＝外框離紙邊的預設留白，和 A1 一樣（左 15、其他 5），格線、字高和平面圖排版時相同
   var PLAN_S = { w: SHEETS.A1.w / SHEETS.A1.f, h: SHEETS.A1.h / SHEETS.A1.f, l: 23.5 / SHEETS.A1.f, m: 13.5 / SHEETS.A1.f, z: 8.5 / SHEETS.A1.f, name: "A1" }, PLAN_M = { tb: 78, l: 38, t: 38, r: 61, b: 70 };   // l、m＝內框離紙邊，z＝內外框之間格線的寬度
   PLAN_M.w = PLAN_S.w - PLAN_S.l - PLAN_S.m - PLAN_M.tb - PLAN_M.l - PLAN_M.r; PLAN_M.h = PLAN_S.h - 2 * PLAN_S.m - PLAN_M.t - PLAN_M.b;
   var PLAN_CO = { bend: 9, dim: 13, txt: 16.5, w: 34, end: 51, run: 7, size: 2.2 };   // 外側 PipeRun 標註，離圖面邊界的距離：引線轉折、尺寸線、文字起點、文字寬、整區寬；run＝一條占的高度、size＝字高
@@ -9137,18 +9138,19 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.getElementById("supNoteDef").disabled = document.getElementById("supNoteRst").disabled = !sel || q.note == null;
   }
   // 每個視圖的比例與位置：supVw＝全部支撐圖共用（localStorage supViews），每組支撐另外指定的放在 supTbs[鍵].vw，優先於共用的。
-  // { top｜front｜right｜iso｜north｜loc: { s 比例分母（0＝自動；north、loc 是大小百分比，0＝100%）, x 往右, y 往上（圖紙 mm，離自動位置） } }，沒指定的欄位不存
+  // { top｜front｜right｜iso｜north｜loc: { s 比例分母（0＝自動；north、loc 是大小百分比，0＝100%）, x 往右, y 往上（圖紙 mm，離自動位置） } }，另有 m: { t 上, b 下, l 左, r 右 }＝外框離紙邊的留白（mm，預設 SUP_MG）；沒指定的欄位不存
   function supVwRead(o) {
     var out = {}, k, q, any = false; if (!o || typeof o !== "object") return null;
     for (k in SUP_ALL) { var w = o[k]; if (!w || typeof w !== "object") continue; q = {};
       if (w.s === 0 || (SUP_EX[k] ? SUP_PCT : SHEET_SCALES).indexOf(w.s) >= 0) q.s = w.s; ["x", "y"].forEach(function (f) { if (typeof w[f] === "number" && isFinite(w[f])) q[f] = Math.max(-400, Math.min(400, Math.round(w[f] * 10) / 10)); });
       if (Object.keys(q).length) { out[k] = q; any = true; } }
+    if (o.m && typeof o.m === "object") { q = {}; for (k in SUP_MG) if (typeof o.m[k] === "number" && isFinite(o.m[k])) q[k] = Math.max(0, Math.min(50, Math.round(o.m[k] * 10) / 10)); if (Object.keys(q).length) { out.m = q; any = true; } }
     return any ? out : null;
   }
   var supVw = {}, supVwSel = null, supVwDrag = null;
   try { supVw = supVwRead(JSON.parse(localStorage.getItem("supViews") || "null")) || {}; } catch (e) {}
   function supVwStore() { try { localStorage.setItem("supViews", JSON.stringify(supVw)); } catch (e) {} }
-  function supVwOpt(sel) { var o = supTbAt(sel).vw || {}, out = {}; for (var k in SUP_ALL) out[k] = Object.assign({ s: 0, x: 0, y: 0 }, supVw[k], o[k]); return out; }
+  function supVwOpt(sel) { var o = supTbAt(sel).vw || {}, out = {}; for (var k in SUP_ALL) out[k] = Object.assign({ s: 0, x: 0, y: 0 }, supVw[k], o[k]); out.m = Object.assign({}, supVw.m, o.m); return out; }
   function supVwPut(sel, W) {                                         // sel＝null：全部支撐圖；W＝null：清掉
     W = supVwRead(W);
     if (!sel) { supVw = W || {}; for (var k in supVw) { ["s", "x", "y"].forEach(function (f) { if (!supVw[k][f]) delete supVw[k][f]; }); if (!Object.keys(supVw[k]).length) delete supVw[k]; } supVwStore(); }
@@ -9161,7 +9163,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
       function sel(k, n) { return "<select data-k='" + k + "' data-f='s' aria-label='" + who + "：" + n + "的比例'>" + (k === "*" ? "<option value='-' hidden>不同</option>" : "") + (one ? "<option value=''>同全部</option>" : "") + (SUP_EX[k] ? "<option value='0'>100%</option>" + SUP_PCT.map(function (x) { return "<option value='" + x + "'>" + x + "%</option>"; }).join("") : "<option value='0'>自動</option>" + sc) + "</select>"; }
       box.innerHTML = "<i></i><b>比例</b><b>往右 mm</b><b>往上 mm</b><span>四個一起</span>" + sel("*", "四個視圖") + "<i></i><i></i>" + Object.keys(SUP_ALL).map(function (k) {
         return "<span>" + SUP_ALL[k] + "</span>" + sel(k, SUP_ALL[k]) + ["x", "y"].map(function (f) { return "<input type='number' class='plt' step='1' min='-400' max='400' data-k='" + k + "' data-f='" + f + "' aria-label='" + who + "：" + SUP_ALL[k] + (f === "x" ? "往右" : "往上") + "（mm）'>"; }).join("");
-      }).join("");
+      }).join("") + "<div class='svm'><span>圖紙邊界留白（mm）</span>" + [["t", "上"], ["b", "下"], ["l", "左"], ["r", "右"]].map(function (q) { return "<label>" + q[1] + "<input type='number' class='plt' step='1' min='0' max='50' data-k='m' data-f='" + q[0] + "' aria-label='" + who + "：" + q[1] + "邊留白（mm）'></label>"; }).join("") + "</div>";
       box.addEventListener("input", function (e) {
         var t = e.target, k = t.dataset.k, f = t.dataset.f, s = one ? supVwSel : null; if (!k || (one && !s)) return;
         if (t.validity.badInput) return;                              // 只打了「-」，還沒打完
@@ -9178,7 +9180,7 @@ var s1 = e.name + "分界", s2 = tankCoord(v, e.id, off, s);
     document.querySelectorAll("[data-vw] [data-k]").forEach(function (e) {
       var o = e.closest("[data-vw]").dataset.vw === "one", W = o ? one : supVw, k = e.dataset.k, f = e.dataset.f;
       function at(q) { var v = W[q] && W[q][f]; return v == null ? (o ? "" : f === "s" ? "0" : "") : String(v); }
-      if (f !== "s") e.placeholder = o && supVw[k] && supVw[k][f] || 0;
+      if (f !== "s") { var d = o && supVw[k] ? supVw[k][f] : null; e.placeholder = d != null ? d : k === "m" ? SUP_MG[f] : 0; }
       if (e === document.activeElement && f !== "s") return;
       var v = k === "*" ? Object.keys(SUP_VW).map(at).reduce(function (a, b) { return a === b ? a : "-"; }) : at(k);
       if (f === "s" && !Array.prototype.some.call(e.options, function (x) { return x.value === v; })) e.add(new Option("1:" + v, v));
